@@ -62,5 +62,9 @@ Seeds are fixed in every script (Table II: episode seeds 0-49, noise 0.20; mixed
 
 - The comfort metric is the peak jerk of the executed acceleration after an 8 m/s^3 actuator rate limit
   (`benchmark.rollout`, `J_ACT`); `jerk_unfiltered.py` reports it without the limit.
+- The asynchronous planner caps each primary solve at 6 ms of **wall-clock** time, so which cycles time out depends
+  on the host's load: `async_rerun.py`, `async_latency.py` and `adversarial.py` are not bit-repeatable (across our
+  runs: success always 100 %, 99th-percentile latency <= 12.4 ms, maximum 20-31 ms, peak jerk 5-8 m/s^3 in D).
+  Run them one at a time on an otherwise idle machine. The synchronous tables (`coupled_tables.py`) are repeatable.
 - `benchmark.rollout` executes the first planned state exactly (`X = lon_traj[0]`), so a planner must always plan
   from the state it is given; both the asynchronous planner and the SSC fallback check this.
