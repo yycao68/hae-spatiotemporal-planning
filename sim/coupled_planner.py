@@ -388,6 +388,19 @@ class CoupledSingleStage:
     name = "Coupled single-stage QP (no HAE)"
     use_hae = False
 
+    # HAE trigger thresholds and L1 parameters (the values used for every table;
+    # threshold_sensitivity.py perturbs them on the class, one per process). The asynchronous
+    # planner reads the same attributes.
+    STALL_DS = 0.02        # sigma_1: per-cycle displacement below which a cycle counts as stagnant (m)
+    STALL_COUNT = 3        # sigma_1: stagnant cycles before L1 fires
+    STALL_V = 0.5          # sigma_2: planned speed at step 9 below which the plan is a predicted stall (m/s)
+    CLEAR_RANGE = 30.0     # clear-road test: obstacles farther ahead than this are ignored (m)
+    CLEAR_LAT = 2.5        # clear-road test: obstacles laterally farther than this are ignored (m)
+    L1_LAMBDA = 12.0       # L1 linear-cost weight lambda
+    L1_VREF = 5.0          # L1 speed reference (m/s)
+    L2_RATIO = 0.65        # L2 trigger: planned speed at step 14 below this fraction of v_des
+    L2_GAIN = 1.0          # L2 adoption: reconstructed plan must be this much faster at step 14 (m/s)
+
     def __init__(self, model, v_des=16.7):
         self.m = model
         self.v_des = v_des
@@ -416,7 +429,7 @@ class CoupledSingleStage:
         t_start = time.perf_counter()
         ego_s = X0_lon[0]
         x6 = self._x6(X0_lon, X0_lat)
-        v_des = 5.0 if self.l1_active else getattr(scn, "desired_speed", self.v_des)
+        v_des = self.L1_VREF if self.l1_active else getattr(scn, "desired_speed", self.v_des)
         info = {"escaped": False, "escape_level": 0, "aeb": False}
 
         results = self._solve_candidates(scn, X0_lon, t0, x6, v_des)
@@ -434,28 +447,28 @@ class CoupledSingleStage:
         if (self.use_hae and self.max_escape_level >= 2 and X is not None
                 and scn.allow_lane_change
                 and getattr(scn, "min_avg_speed", 3.0) > 3.0
-                and X[1, min(14, self.m.N)] < 0.65 * max(1.0, v_des)):
+                and X[1, min(14, self.m.N)] < self.L2_RATIO * max(1.0, v_des)):
             h2, X2, st2 = self._topology(scn, X0_lon, t0, x6, v_des)
-            if X2 is not None and X2[1, min(14, self.m.N)] > X[1, min(14, self.m.N)] + 1.0:
+            if X2 is not None and X2[1, min(14, self.m.N)] > X[1, min(14, self.m.N)] + self.L2_GAIN:
                 homo, X, status = h2, X2, st2
                 info["escaped"] = True
                 info["escape_level"] = max(info["escape_level"], 2)
 
         # L1: stagnation watchdog (pure linear-cost injection)
-        if self.last_s is not None and abs(ego_s - self.last_s) < 0.02:
+        if self.last_s is not None and abs(ego_s - self.last_s) < self.STALL_DS:
             self.stagnation += 1
         else:
             self.stagnation = max(0, self.stagnation - 1)
         self.last_s = ego_s
         clear_ahead = all(ob.state(t0)[0] < ego_s or
-                          abs(ob.state(t0)[1] - X0_lat[0]) >= 2.5 or
-                          ob.state(t0)[0] - ego_s > 30.0
+                          abs(ob.state(t0)[1] - X0_lat[0]) >= self.CLEAR_LAT or
+                          ob.state(t0)[0] - ego_s > self.CLEAR_RANGE
                           for ob in scn.obstacles)
-        predicted_stall = X is not None and X[1, min(9, self.m.N)] < 0.5
+        predicted_stall = X is not None and X[1, min(9, self.m.N)] < self.STALL_V
         if (self.use_hae and self.max_escape_level >= 1 and X is not None
-                and clear_ahead and (self.stagnation >= 3 or predicted_stall)):
-            c_hae = -12.0 * np.ones(self.m.N)
-            res = self._solve_candidates(scn, X0_lon, t0, x6, 5.0, c_hae=c_hae)
+                and clear_ahead and (self.stagnation >= self.STALL_COUNT or predicted_stall)):
+            c_hae = -self.L1_LAMBDA * np.ones(self.m.N)
+            res = self._solve_candidates(scn, X0_lon, t0, x6, self.L1_VREF, c_hae=c_hae)
             f = [r for r in res if r[1] is not None]
             if f:
                 homo, X, status, _ = min(f, key=lambda r: r[3])

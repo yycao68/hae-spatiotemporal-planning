@@ -29,6 +29,8 @@ host, its load and the solver versions; run one timing script at a time.
 | Asynchronous primary-loop latency (Table "Primary-Loop Latency") | `python3 async_latency.py` | `async_latency.json` | ~10 min |
 | Adversarial events F / G1 / G2 and the 24 randomized reveals | `python3 adversarial.py` | stdout | ~10 min |
 | Lemmas 1-2, Theorem 1 numbers, Fig. 3 (L4 stopping envelope and safe set) | `python3 reachability.py` | stdout, `figs/reach_combined.png` | seconds |
+| Robustness map of the cut-in family (Fig. "robustness map", 1632 cells) and the SSC box-duration check on it | `python3 robustness_map.py --workers 9 --ssc-boxes 0.2 0.4 1.0` (`--plot-only` redraws from the JSON) | `robustness_map.json`, `figs/robustness_map.png` | ~35 min (9 workers) |
+| Threshold sensitivity (Section "Threshold sensitivity", 37 configurations) | `python3 threshold_sensitivity.py --workers 9` | `threshold_sensitivity.json` | ~5 h (9 workers, loaded host) |
 | L3 cut-in severity sweep | `python3 l3_sweep.py --n-mc 12` | stdout | ~20 min |
 | Bicycle closed-loop replay | `python3 bicycle_closed_loop.py` | `bicycle_closed_loop.json` | minutes |
 | Lane-change steering / tire numbers | `python3 -c "from bicycle import run_lane_change; ..."` (see `bicycle.py`) | stdout | seconds |
@@ -46,7 +48,9 @@ Seeds are fixed in every script (Table II: episode seeds 0-49, noise 0.20; mixed
 - `common.py` — triple integrator with precomputed batch matrices, collision box, comfort metrics.
 - `scenarios.py` — scenarios A-E, obstacle model, the time-aware corridor (`build_homotopy`).
 - `coupled_planner.py` — the coupled QP (`DirectCoupledOSQP`: OSQP fast path; `CoupledQP`: CVXPY/SCS backstop),
-  the synchronous HAE ladder (`CoupledSingleStageHAE`) and the coupled recovery baselines.
+  the synchronous HAE ladder (`CoupledSingleStageHAE`) and the coupled recovery baselines. The nine HAE trigger
+  thresholds and L1 parameters are class attributes of `CoupledSingleStage` (`STALL_DS`, ..., `L2_GAIN`); the
+  asynchronous planner reads the same attributes.
 - `async_coupled_planner.py` — the asynchronous schedule (`CoupledAsyncHAE`): only the escape's level is reused
   and re-solved from the current state.
 - `planners.py` — the classical decoupled baseline (`DecoupledBaseline`), the L4 brake primitive, and the earlier

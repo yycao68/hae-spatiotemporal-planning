@@ -1,0 +1,2522 @@
+[
+ {
+  "label": "default",
+  "param": null,
+  "value": null,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "STALL_DS=0.01",
+  "param": "STALL_DS",
+  "value": 0.01,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "STALL_DS=0.014",
+  "param": "STALL_DS",
+  "value": 0.014,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "STALL_DS=0.026",
+  "param": "STALL_DS",
+  "value": 0.026,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "STALL_DS=0.03",
+  "param": "STALL_DS",
+  "value": 0.03,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "STALL_COUNT=2",
+  "param": "STALL_COUNT",
+  "value": 2,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "STALL_COUNT=4",
+  "param": "STALL_COUNT",
+  "value": 4,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "STALL_COUNT=5",
+  "param": "STALL_COUNT",
+  "value": 5,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "STALL_V=0.25",
+  "param": "STALL_V",
+  "value": 0.25,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "STALL_V=0.35",
+  "param": "STALL_V",
+  "value": 0.35,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "STALL_V=0.65",
+  "param": "STALL_V",
+  "value": 0.65,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "STALL_V=0.75",
+  "param": "STALL_V",
+  "value": 0.75,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "CLEAR_RANGE=15",
+  "param": "CLEAR_RANGE",
+  "value": 15.0,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "CLEAR_RANGE=21",
+  "param": "CLEAR_RANGE",
+  "value": 21.0,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "CLEAR_RANGE=39",
+  "param": "CLEAR_RANGE",
+  "value": 39.0,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "CLEAR_RANGE=45",
+  "param": "CLEAR_RANGE",
+  "value": 45.0,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "CLEAR_LAT=1.25",
+  "param": "CLEAR_LAT",
+  "value": 1.25,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "CLEAR_LAT=1.75",
+  "param": "CLEAR_LAT",
+  "value": 1.75,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "CLEAR_LAT=3.25",
+  "param": "CLEAR_LAT",
+  "value": 3.25,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "CLEAR_LAT=3.75",
+  "param": "CLEAR_LAT",
+  "value": 3.75,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L1_LAMBDA=6",
+  "param": "L1_LAMBDA",
+  "value": 6.0,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L1_LAMBDA=8.4",
+  "param": "L1_LAMBDA",
+  "value": 8.4,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L1_LAMBDA=15.6",
+  "param": "L1_LAMBDA",
+  "value": 15.6,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L1_LAMBDA=18",
+  "param": "L1_LAMBDA",
+  "value": 18.0,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L1_VREF=2.5",
+  "param": "L1_VREF",
+  "value": 2.5,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L1_VREF=3.5",
+  "param": "L1_VREF",
+  "value": 3.5,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L1_VREF=6.5",
+  "param": "L1_VREF",
+  "value": 6.5,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L1_VREF=7.5",
+  "param": "L1_VREF",
+  "value": 7.5,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L2_RATIO=0.325",
+  "param": "L2_RATIO",
+  "value": 0.325,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 0.0,
+    "median_jerk": 5.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 80.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     10,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 80.0,
+   "under": 20.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L2_RATIO=0.455",
+  "param": "L2_RATIO",
+  "value": 0.455,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 0.0,
+    "median_jerk": 5.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 88.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     4,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     3,
+     0,
+     3,
+     0,
+     10
+    ]
+   ],
+   "exact": 88.0,
+   "under": 12.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L2_RATIO=0.845",
+  "param": "L2_RATIO",
+  "value": 0.845,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L2_RATIO=0.975",
+  "param": "L2_RATIO",
+  "value": 0.975,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L2_GAIN=0.5",
+  "param": "L2_GAIN",
+  "value": 0.5,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L2_GAIN=0.7",
+  "param": "L2_GAIN",
+  "value": 0.7,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L2_GAIN=1.3",
+  "param": "L2_GAIN",
+  "value": 1.3,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L2_GAIN=1.5",
+  "param": "L2_GAIN",
+  "value": 1.5,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.001
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.003
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 100.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ }
+]

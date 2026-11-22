@@ -76,8 +76,9 @@ class CoupledAsyncHAE:
         if mode == 2:                                  # adjacent-lane topology
             return self._fast_topology(scn, ego_s, t0, x6, v_des), False
         amin = A_EMERGENCY if mode == 3 else -5.0
-        ref_v = 0.0 if mode == 3 else (5.0 if mode == 1 else v_des)
-        c_hae = (-12.0 * np.ones(self.m.N)) if mode == 1 else None
+        o = self._oracle                               # one source for the HAE parameters
+        ref_v = 0.0 if mode == 3 else (o.L1_VREF if mode == 1 else v_des)
+        c_hae = (-o.L1_LAMBDA * np.ones(self.m.N)) if mode == 1 else None
         best = None
         for homo in enumerate_homotopies(scn, ego_s, t0, self.m):
             X, st, _ = self.qp.solve(x6, homo.s_lb, homo.s_ub, homo.l_target,
@@ -121,10 +122,11 @@ class CoupledAsyncHAE:
         """Velocity-stagnation trigger (sigma_2): the planned trajectory stalls on
         a clear road. Mirrors the synchronous L1 watchdog."""
         ego_s, ego_l = X0_lon[0], X0_lat[0]
-        predicted_stall = X[1, min(9, self.m.N)] < 0.5
+        o = self._oracle
+        predicted_stall = X[1, min(9, self.m.N)] < o.STALL_V
         clear_ahead = all(ob.state(t0)[0] < ego_s or
-                          abs(ob.state(t0)[1] - ego_l) >= 2.5 or
-                          ob.state(t0)[0] - ego_s > 30.0
+                          abs(ob.state(t0)[1] - ego_l) >= o.CLEAR_LAT or
+                          ob.state(t0)[0] - ego_s > o.CLEAR_RANGE
                           for ob in scn.obstacles)
         return predicted_stall and clear_ahead
 
@@ -133,7 +135,7 @@ class CoupledAsyncHAE:
         far below desired while an adjacent lane is available."""
         return (getattr(scn, "allow_lane_change", False)
                 and getattr(scn, "min_avg_speed", 3.0) > 3.0
-                and X[1, min(14, self.m.N)] < 0.65 * max(1.0, v_des))
+                and X[1, min(14, self.m.N)] < self._oracle.L2_RATIO * max(1.0, v_des))
 
     def plan(self, scn, X0_lon, X0_lat, t0):
         t_start = time.perf_counter()
