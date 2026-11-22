@@ -1,0 +1,81 @@
+{
+  "n_mc": 1,
+  "noise": 0.0,
+  "scenarios": {
+    "A: parallel blocking": {
+      "success_rate": 100.0,
+      "success_count": 1,
+      "n": 1,
+      "collisions": 0,
+      "deadlocks": 0,
+      "median_peak_jerk": 5.000461383113075,
+      "max_peak_friction": 0.69924559037857,
+      "median_peak_friction": 0.69924559037857,
+      "max_steer_deg": 4.250320346102608,
+      "max_abs_lat_err": 0.016403200937681772,
+      "median_rms_lat_err": 0.007807591542344504,
+      "steer_saturation_episodes": 0,
+      "friction_saturation_episodes": 0
+    },
+    "B: moderate cut-in": {
+      "success_rate": 100.0,
+      "success_count": 1,
+      "n": 1,
+      "collisions": 0,
+      "deadlocks": 0,
+      "median_peak_jerk": 5.000170362048673,
+      "max_peak_friction": 0.599955291478957,
+      "median_peak_friction": 0.599955291478957,
+      "max_steer_deg": 4.964996702394233e-16,
+      "max_abs_lat_err": 5.6280597190658774e-18,
+      "median_rms_lat_err": 1.7568791249547736e-18,
+      "steer_saturation_episodes": 0,
+      "friction_saturation_episodes": 0
+    },
+    "C: stale intent": {
+      "success_rate": 100.0,
+      "success_count": 1,
+      "n": 1,
+      "collisions": 0,
+      "deadlocks": 0,
+      "median_peak_jerk": 5.000065950080052,
+      "max_peak_friction": 0.35979214238944,
+      "median_peak_friction": 0.35979214238944,
+      "max_steer_deg": 6.977921778527307e-17,
+      "max_abs_lat_err": 6.695153869387691e-19,
+      "median_rms_lat_err": 1.8366181562400972e-19,
+      "steer_saturation_episodes": 0,
+      "friction_saturation_episodes": 0
+    },
+    "D: topology trap": {
+      "success_rate": 100.0,
+      "success_count": 1,
+      "n": 1,
+      "collisions": 0,
+      "deadlocks": 0,
+      "median_peak_jerk": 0.0,
+      "max_peak_friction": 0.4711321990721755,
+      "median_peak_friction": 0.4711321990721755,
+      "max_steer_deg": 4.3682380180997535,
+      "max_abs_lat_err": 0.01961777722762001,
+      "median_rms_lat_err": 0.008232919948681909,
+      "steer_saturation_episodes": 0,
+      "friction_saturation_episodes": 0
+    },
+    "E: minimum-risk stop": {
+      "success_rate": 100.0,
+      "success_count": 1,
+      "n": 1,
+      "collisions": 0,
+      "deadlocks": 0,
+      "median_peak_jerk": 7.999999999999607,
+      "max_peak_friction": 0.9594051687953469,
+      "median_peak_friction": 0.9594051687953469,
+      "max_steer_deg": 6.6083633111383785e-12,
+      "max_abs_lat_err": 9.707606906284268e-14,
+      "median_rms_lat_err": 2.0000034988942836e-14,
+      "steer_saturation_episodes": 0,
+      "friction_saturation_episodes": 0
+    }
+  }
+}

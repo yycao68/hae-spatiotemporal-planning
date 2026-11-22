@@ -1,0 +1,530 @@
+"""
+Three planners that share the SAME vehicle model and corridor front-end, so that
+the only thing being compared is the optimization architecture:
+
+  1. DecoupledBaseline   -- the known/production method:
+        DP lattice path search  ->  piecewise-jerk path QP  ->  piecewise-jerk
+        speed QP.  Lane (homotopy) is committed on a time-blind snapshot and the
+        speed stage cannot revisit it; an infeasible speed stage triggers an
+        emergency-brake (AEB) fallback.
+
+  2. SingleStage         -- single-stage spatiotemporal QP (no HAE):
+        one fixed-matrix QP over the time-aware S-L-T corridor.  If the corridor
+        is infeasible the cycle simply fails (no recovery).
+
+  3. SingleStageHAE      -- proposed four-level Hybrid Adaptive Escape:
+        L1 changes preference inside a feasible set; L2 reconstructs maneuver
+        topology; L3 solves a safety-priority emergency QP; L4 returns a
+        deterministic minimum-risk stop if optimization cannot provide a
+        validated trajectory.
+"""
+
+from __future__ import annotations
+
+import time
+import numpy as np
+import cvxpy as cp
+
+from common import TripleIntegrator
+from scenarios import enumerate_homotopies, build_homotopy, EGO_LANE, ADJ_LANE
+
+BIG = 1e4
+
+
+# --------------------------------------------------------------------------- #
+#  Reusable single-axis QP (used for the longitudinal corridor and, with wide
+#  bounds, for lateral smoothing)
+# --------------------------------------------------------------------------- #
+class AxisQP:
+    def __init__(self, model: TripleIntegrator, k_soft=10,
+                 v_min=0.0, v_max=33.3, a_min=-5.0, a_max=3.0, j_max=5.0,
+                 w_p=1.0, w_v=5.0, w_j=0.1, w_slack=2.0e3):
+        self.m = model
+        N = model.N
+        self.k_soft = k_soft
+        self.v_min, self.v_max = v_min, v_max
+        self.a_min, self.a_max, self.j_max = a_min, a_max, j_max
+
+        self.Mp, self.Mv, self.Ma = model.Mp_u, model.Mv_u, model.Ma_u
+
+        self.J = cp.Variable(N)
+        self.sig = cp.Variable(N, nonneg=True)
+
+        # parameters (effective, free-response already subtracted in numpy)
+        self.pref = cp.Parameter(N)
+        self.vref = cp.Parameter(N)
+        self.ub = cp.Parameter(N)
+        self.lb = cp.Parameter(N)
+        self.vhi = cp.Parameter(N)
+        self.vlo = cp.Parameter(N)
+        self.ahi = cp.Parameter(N)
+        self.alo = cp.Parameter(N)
+        self.smask = cp.Parameter(N, nonneg=True)
+        self.hae = cp.Parameter(N)
+
+        p_dev = self.Mp @ self.J
+        v_dev = self.Mv @ self.J
+        a_dev = self.Ma @ self.J
+
+        cons = [
+            p_dev <= self.ub + self.sig,
+            p_dev >= self.lb - self.sig,
+            self.sig <= self.smask,
+            v_dev <= self.vhi, v_dev >= self.vlo,
+            a_dev <= self.ahi, a_dev >= self.alo,
+            self.J <= j_max, self.J >= -j_max,
+        ]
+        cost = (w_p * cp.sum_squares(p_dev - self.pref)
+                + w_v * cp.sum_squares(v_dev - self.vref)
+                + w_j * cp.sum_squares(self.J)
+                + w_slack * cp.sum_squares(self.sig)
+                + self.hae @ self.J)
+        self.prob = cp.Problem(cp.Minimize(cost), cons)
+
+    def _reachable_band(self, X0):
+        """Cheap min/max station envelope under full brake / full accel.
+        Used to detect a grossly infeasible corridor without invoking the solver."""
+        m = self.m
+        u_brake = np.full(m.N, -self.j_max)
+        u_accel = np.full(m.N, self.j_max)
+        brake = m.propagate(X0, u_brake)
+        accel = m.propagate(X0, u_accel)
+        # This is a conservative precheck only. Clipping widens the envelope and
+        # avoids falsely rejecting a trajectory that the QP could realize.
+        return np.minimum(brake[:, 0], accel[:, 0]), np.maximum(brake[:, 0], accel[:, 0])
+
+    def solve(self, X0, p_ref, v_ref, s_lb, s_ub,
+              soft=True, hae=None, allow_inner_slack=False):
+        """Solve one axis. Returns (traj (N,3) or None, status, solve_time_s)."""
+        m = self.m
+        N = m.N
+        X0 = np.asarray(X0, float).reshape(3)
+        p_free = m.Mp_free @ X0
+        v_free = m.Mv_free @ X0
+        a_free = m.Ma_free @ X0
+
+        # fast reachability precheck (skip when HAE softens everything)
+        if not allow_inner_slack:
+            t0 = time.perf_counter()
+            pmin, pmax = self._reachable_band(X0)
+            kh = self.k_soft if soft else N
+            s_ub_a = np.asarray(s_ub, float); s_lb_a = np.asarray(s_lb, float)
+            if (np.any(pmin[:kh] > s_ub_a[:kh] + 1e-3) or
+                    np.any(pmax[:kh] < s_lb_a[:kh] - 1e-3)):
+                return None, "infeasible", time.perf_counter() - t0
+
+        self.pref.value = np.asarray(p_ref, float) - p_free
+        self.vref.value = np.asarray(v_ref, float) - v_free
+        self.ub.value = np.asarray(s_ub, float) - p_free
+        self.lb.value = np.asarray(s_lb, float) - p_free
+        self.vhi.value = self.v_max - v_free
+        self.vlo.value = self.v_min - v_free
+        self.ahi.value = self.a_max - a_free
+        self.alo.value = self.a_min - a_free
+
+        smask = np.zeros(N)
+        if soft:
+            smask[self.k_soft:] = BIG
+        if allow_inner_slack:                 # HAE: soften inner bounds too
+            smask[:] = BIG
+        self.smask.value = smask
+        self.hae.value = np.zeros(N) if hae is None else np.asarray(hae, float)
+
+        t0 = time.perf_counter()
+        try:
+            self.prob.solve(solver=cp.OSQP, warm_start=True,
+                            max_iter=10000, eps_abs=5e-4, eps_rel=5e-4,
+                            polish=True, verbose=False)
+        except cp.error.SolverError:
+            return None, "solver_error", time.perf_counter() - t0
+        dt_solve = time.perf_counter() - t0
+
+        if self.prob.status not in ("optimal", "optimal_inaccurate"):
+            return None, self.prob.status, dt_solve
+        traj = m.propagate(X0, self.J.value)
+        sig = np.asarray(self.sig.value)
+        tol = 5e-3
+        hard_n = 0 if allow_inner_slack else (self.k_soft if soft else N)
+        if hard_n:
+            pos_upper = np.max(traj[:hard_n, 0] - np.asarray(s_ub)[:hard_n])
+            pos_lower = np.max(np.asarray(s_lb)[:hard_n] - traj[:hard_n, 0])
+        else:
+            pos_upper = pos_lower = -np.inf
+        residual = max(
+            pos_upper,
+            pos_lower,
+            np.max(traj[:, 1] - self.v_max),
+            np.max(self.v_min - traj[:, 1]),
+            np.max(traj[:, 2] - self.a_max),
+            np.max(self.a_min - traj[:, 2]),
+            np.max(np.abs(self.J.value) - self.j_max),
+        )
+        if not np.isfinite(residual) or residual > tol:
+            return None, "residual_violation", dt_solve
+        return traj, "optimal", dt_solve
+
+
+# --------------------------------------------------------------------------- #
+#  Helpers
+# --------------------------------------------------------------------------- #
+def cruise_reference(ego_s, v_des, model):
+    t = (np.arange(model.N) + 1) * model.dt
+    return ego_s + v_des * t, np.full(model.N, v_des)
+
+
+A_EMERGENCY = -7.0             # emergency-brake authority (beyond comfort a_min=-5)
+
+
+def brake_primitive(model, X0, a_target=A_EMERGENCY, j_limit=5.0):
+    """Physically consistent jerk-limited minimum-risk stop (HAE L4).
+
+    The primitive is integrated with small constant-jerk substeps and clamps at
+    zero speed without allowing reverse motion.
+    """
+    p, v, a = float(X0[0]), float(X0[1]), float(X0[2])
+    traj = np.zeros((model.N, 3))
+    dt = model.dt
+    substeps = 20
+    h = dt / substeps
+    for k in range(model.N):
+        for _ in range(substeps):
+            if v <= 0.0:
+                v, a = 0.0, 0.0
+                continue
+            jerk = -j_limit if a > a_target else 0.0
+            if a + jerk * h < a_target:
+                jerk = (a_target - a) / h
+            p_next = p + v * h + 0.5 * a * h ** 2 + jerk * h ** 3 / 6.0
+            v_next = v + a * h + 0.5 * jerk * h ** 2
+            a_next = a + jerk * h
+            if v_next <= 0.0:
+                # Solve v + a*t + 0.5*j*t^2 = 0 inside this substep.
+                roots = np.roots([0.5 * jerk, a, v]) if abs(jerk) > 1e-12 else np.array([-v / a])
+                valid = [float(r.real) for r in roots if abs(r.imag) < 1e-9 and 0.0 <= r.real <= h]
+                tau = min(valid) if valid else h
+                p += v * tau + 0.5 * a * tau ** 2 + jerk * tau ** 3 / 6.0
+                v, a = 0.0, 0.0
+            else:
+                p, v, a = p_next, v_next, a_next
+        traj[k] = [p, v, a]
+    return traj
+
+
+def coast_trajectory(model, X0):
+    """Hold current velocity (no braking) -- one cycle of reaction latency."""
+    p, v = float(X0[0]), float(X0[1])
+    traj = np.zeros((model.N, 3))
+    for k in range(model.N):
+        p += v * model.dt
+        traj[k] = [p, v, 0.0]
+    return traj
+
+
+# --------------------------------------------------------------------------- #
+#  1. Decoupled baseline
+# --------------------------------------------------------------------------- #
+class DecoupledBaseline:
+    name = "Decoupled (DP + PJ-Path + PJ-Speed)"
+
+    def __init__(self, model, v_des=16.7):
+        self.m = model
+        self.v_des = v_des
+        self.lon = AxisQP(model)
+        self.lat = AxisQP(model, k_soft=0, v_min=-10.0, v_max=10.0,
+                          a_min=-8.0, a_max=8.0,
+                          j_max=8.0, w_p=4.0, w_v=0.0, w_j=0.2, w_slack=1e3)
+        self.aeb_latched = False
+
+    def _dp_path(self, scn, ego_s, t0):
+        """Coarse SL lattice path search committing a lane on a time-blind snapshot.
+
+        Genuine (if small) graph search so its latency reflects the real cost of
+        the decoupled path stage.  Obstacles are projected as their *swept* SL
+        footprint over the prediction horizon (the classic SL projection)."""
+        s_grid = np.linspace(ego_s + 2.0, ego_s + 80.0, 24)
+        lat_grid = np.linspace(ADJ_LANE, 0.5, 7)
+        # swept SL occupancy per lane lattice
+        T = self.m.N * self.m.dt
+        ts = np.linspace(0.0, T, 12)
+        cost = np.full((len(s_grid), len(lat_grid)), 0.0)
+        for ob in scn.obstacles:
+            sweep = [ob.state(t0 + t) for t in ts]
+            for (so, lo, _) in sweep:
+                for i, s in enumerate(s_grid):
+                    if abs(s - so) < 6.0:
+                        for j, l in enumerate(lat_grid):
+                            if abs(l - lo) < 2.5:
+                                cost[i, j] += 50.0
+        # lane-keeping + smoothness prior
+        for j, l in enumerate(lat_grid):
+            cost[:, j] += 2.0 * abs(l - EGO_LANE)
+        # DP forward over stations choosing lateral index minimising path cost
+        dp = cost[0].copy()
+        for i in range(1, len(s_grid)):
+            new = np.empty_like(dp)
+            for j in range(len(lat_grid)):
+                trans = dp + 3.0 * (np.arange(len(lat_grid)) - j) ** 2
+                new[j] = cost[i, j] + np.min(trans)
+            dp = new
+        j_best = int(np.argmin(dp))
+        l_commit = lat_grid[j_best]
+        # snap to nearest real lane
+        return EGO_LANE if abs(l_commit - EGO_LANE) < abs(l_commit - ADJ_LANE) else ADJ_LANE
+
+    def plan(self, scn, X0_lon, X0_lat, t0):
+        t_start = time.perf_counter()
+        ego_s = X0_lon[0]
+        # ---- stage 1: path (DP commit + lateral piecewise-jerk QP) ----
+        l_commit = self._dp_path(scn, ego_s, t0)
+        l_ref = np.full(self.m.N, l_commit)
+        lat_traj, _, _ = self.lat.solve(
+            X0_lat, l_ref, np.zeros(self.m.N),
+            np.full(self.m.N, -BIG), np.full(self.m.N, BIG), soft=False)
+        if lat_traj is None:
+            lat_traj = np.tile([X0_lat[0], 0, 0], (self.m.N, 1))
+        # ---- stage 2: speed (time-blind swept SL corridor in committed lane) ----
+        homo = build_homotopy(scn, ego_s, t0, l_commit, self.m, swept=True)
+        v_des = getattr(scn, "desired_speed", self.v_des)
+        p_ref, v_ref = cruise_reference(ego_s, v_des, self.m)
+        lon_traj, status, _ = self.lon.solve(
+            X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub, soft=True)
+        info = {"homotopy": homo.name, "escaped": False, "aeb": False}
+        if lon_traj is None:                  # speed-stage infeasible
+            if not self.aeb_latched:
+                # one cycle of detection latency before the reactive AEB engages
+                self.aeb_latched = True
+                lon_traj = coast_trajectory(self.m, X0_lon)
+                status = "aeb_detect_latency"
+            else:
+                lon_traj = brake_primitive(self.m, X0_lon, j_limit=8.0)  # harsh AEB
+                info["aeb"] = True
+                status = "aeb_fallback"
+        else:
+            self.aeb_latched = False
+        info["status"] = status
+        info["latency_ms"] = (time.perf_counter() - t_start) * 1e3
+        return lon_traj, lat_traj, info
+
+
+# --------------------------------------------------------------------------- #
+#  2/3. Single-stage spatiotemporal QP (+ optional HAE)
+# --------------------------------------------------------------------------- #
+class SingleStage:
+    name = "Single-stage spatiotemporal QP (no HAE)"
+    use_hae = False
+
+    def __init__(self, model, v_des=16.7):
+        self.m = model
+        self.v_des = v_des
+        self.lon = AxisQP(model)
+        self.lat = AxisQP(model, k_soft=0, v_min=-10.0, v_max=10.0,
+                          a_min=-8.0, a_max=8.0,
+                          j_max=8.0, w_p=4.0, w_v=0.0, w_j=0.2, w_slack=1e3)
+        self.stagnation = 0
+        self.last_s = None
+        self.max_escape_level = 0
+        self.l1_active = False
+
+    def _solve_homotopies(self, scn, X0_lon, t0):
+        ego_s = X0_lon[0]
+        v_des = 5.0 if self.l1_active else getattr(scn, "desired_speed", self.v_des)
+        p_ref, v_ref = cruise_reference(ego_s, v_des, self.m)
+        results = []
+        for homo in enumerate_homotopies(scn, ego_s, t0, self.m):
+            traj, status, _ = self.lon.solve(
+                X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub, soft=True)
+            obj = self.lon.prob.value if traj is not None else np.inf
+            results.append((homo, traj, status, obj))
+        return results
+
+    def plan(self, scn, X0_lon, X0_lat, t0):
+        t_start = time.perf_counter()
+        ego_s = X0_lon[0]
+        results = self._solve_homotopies(scn, X0_lon, t0)
+        feasible = [r for r in results if r[1] is not None]
+        info = {"escaped": False, "escape_level": 0, "aeb": False}
+
+        if feasible:
+            homo, lon_traj, status, _ = min(feasible, key=lambda r: r[3])
+        else:
+            homo = results[0][0]
+            lon_traj, status = None, "infeasible"
+            if self.use_hae:
+                homo, lon_traj, status, level = self._hae_escape(
+                    scn, X0_lon, X0_lat, t0, results)
+                info["escaped"] = level > 0
+                info["escape_level"] = level
+
+        # L2 can also replace a feasible but structurally poor topology.
+        if (self.use_hae and self.max_escape_level >= 2 and lon_traj is not None
+                and scn.allow_lane_change
+                and getattr(scn, "min_avg_speed", 3.0) > 3.0
+                and lon_traj[min(14, self.m.N - 1), 1]
+                    < 0.65 * max(1.0, getattr(scn, "desired_speed", self.v_des))):
+            l2_homo, l2_traj, l2_status = self._hae_topology(
+                scn, X0_lon, X0_lat, t0)
+            if l2_traj is not None and l2_traj[min(14, self.m.N - 1), 1] > lon_traj[min(14, self.m.N - 1), 1] + 1.0:
+                homo, lon_traj, status = l2_homo, l2_traj, l2_status
+                info["escaped"] = True
+                info["escape_level"] = max(info["escape_level"], 2)
+
+        # stagnation watchdog (HAE L1)
+        if self.last_s is not None and abs(ego_s - self.last_s) < 0.02:
+            self.stagnation += 1
+        else:
+            self.stagnation = max(0, self.stagnation - 1)
+        self.last_s = ego_s
+        clear_ahead = all(ob.state(t0)[0] < ego_s or
+                          abs(ob.state(t0)[1] - X0_lat[0]) >= 2.5 or
+                          ob.state(t0)[0] - ego_s > 30.0
+                          for ob in scn.obstacles)
+        predicted_stagnation = lon_traj is not None and lon_traj[min(9, self.m.N - 1), 1] < 0.5
+        if (self.use_hae and self.max_escape_level >= 1 and lon_traj is not None
+                and clear_ahead and (self.stagnation >= 3 or predicted_stagnation)):
+            lon_traj, status = self._hae_perturb(scn, X0_lon, t0, homo)
+            if lon_traj is not None:
+                self.l1_active = True
+                info["escaped"] = True
+                info["escape_level"] = max(info["escape_level"], 1)
+
+        # lateral smoothing toward chosen lane
+        l_target = homo.l_target if lon_traj is not None else EGO_LANE
+        l_ref = np.full(self.m.N, l_target)
+        lat_traj, _, _ = self.lat.solve(
+            X0_lat, l_ref, np.zeros(self.m.N),
+            np.full(self.m.N, -BIG), np.full(self.m.N, BIG), soft=False)
+        if lat_traj is None:
+            lat_traj = np.tile([X0_lat[0], 0, 0], (self.m.N, 1))
+
+        info["homotopy"] = homo.name
+        info["status"] = status
+        info["latency_ms"] = (time.perf_counter() - t_start) * 1e3
+        return lon_traj, lat_traj, info
+
+    # ---- HAE escapes (subclass enables) ----
+    def _hae_escape(self, scn, X0_lon, X0_lat, t0, results):
+        return results[0][0], None, "infeasible", 0
+
+    def _hae_perturb(self, scn, X0_lon, t0, homo):
+        return None, "infeasible"
+
+    def _hae_topology(self, scn, X0_lon, X0_lat, t0):
+        return None, None, "infeasible"
+
+
+# --------------------------------------------------------------------------- #
+#  Recovery-architecture baselines (for comparison against the graded HAE ladder)
+# --------------------------------------------------------------------------- #
+class SoftConstrained(SingleStage):
+    """Soft-constrained single QP: every corridor bound is a soft (slack)
+    constraint, so the QP never reports infeasible -- it instead trades a
+    safety-margin violation against the tracking objective. There is no
+    recovery ladder. This isolates whether structured escalation is needed or
+    whether 'just add slack everywhere' suffices."""
+
+    name = "Soft-constrained single QP (slack only)"
+    use_hae = False
+
+    def _solve_homotopies(self, scn, X0_lon, t0):
+        ego_s = X0_lon[0]
+        v_des = getattr(scn, "desired_speed", self.v_des)
+        p_ref, v_ref = cruise_reference(ego_s, v_des, self.m)
+        results = []
+        for homo in enumerate_homotopies(scn, ego_s, t0, self.m):
+            traj, status, _ = self.lon.solve(
+                X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub,
+                soft=True, allow_inner_slack=True)   # soften the hard near-horizon too
+            obj = self.lon.prob.value if traj is not None else np.inf
+            results.append((homo, traj, status, obj))
+        return results
+
+
+class SingleFallback(SingleStage):
+    """Nominal time-aware QP plus a SINGLE emergency stop. When no nominal
+    topology is feasible the planner immediately executes the deterministic
+    minimum-risk stop -- there is no graded L1 preference, L2 topology, or L3
+    emergency-intent layer. This isolates the value of graded escalation versus
+    a single binary nominal/emergency-stop fallback."""
+
+    name = "Time-aware QP + single fallback stop"
+    use_hae = True
+
+    def __init__(self, model, v_des=16.7):
+        super().__init__(model, v_des)
+        self.max_escape_level = 0      # disables the inline L1/L2 blocks in plan()
+
+    def _hae_escape(self, scn, X0_lon, X0_lat, t0, results):
+        ego_s = X0_lon[0]
+        homo = build_homotopy(scn, ego_s, t0, EGO_LANE, self.m)
+        prim = brake_primitive(self.m, X0_lon, a_target=-8.0, j_limit=8.0)
+        return homo, prim, "single_fallback_stop", 1
+
+
+class SingleStageHAE(SingleStage):
+    name = "Proposed: Single-stage QP + HAE"
+    use_hae = True
+
+    def __init__(self, model, v_des=16.7, max_escape_level=4):
+        super().__init__(model, v_des)
+        self.max_escape_level = max_escape_level
+        self.emergency_lon = AxisQP(
+            model, a_min=-8.0, a_max=2.0, j_max=8.0,
+            w_p=0.05, w_v=20.0, w_j=0.05, w_slack=1e5)
+
+    def _hae_escape(self, scn, X0_lon, X0_lat, t0, results):
+        """Escalate through L2 topology, L3 emergency intent, and L4 MRM."""
+        ego_s = X0_lon[0]
+
+        # L2: reconstruct lane-change topology with finite dual-lane occupancy.
+        if self.max_escape_level >= 2 and scn.allow_lane_change:
+            homo, traj, status = self._hae_topology(scn, X0_lon, X0_lat, t0)
+            if traj is not None:
+                return homo, traj, status, 2
+
+        # L3: safety-priority QP with emergency authority and zero target speed.
+        homo = build_homotopy(scn, ego_s, t0, EGO_LANE, self.m)
+        if self.max_escape_level >= 3:
+            p_ref = np.full(self.m.N, ego_s)
+            v_ref = np.zeros(self.m.N)
+            traj, status, _ = self.emergency_lon.solve(
+                X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub, soft=True)
+            if traj is not None:
+                return homo, traj, "l3_emergency_qp", 3
+
+        # L4: deterministic minimum-risk stop, independent of QP availability.
+        if self.max_escape_level >= 4:
+            prim = brake_primitive(self.m, X0_lon, a_target=-8.0, j_limit=8.0)
+            return homo, prim, "l4_minimum_risk_stop", 4
+        return homo, None, "infeasible", 0
+
+    def _hae_topology(self, scn, X0_lon, X0_lat, t0):
+        ego_s = X0_lon[0]
+        p_ref, v_ref = cruise_reference(
+            ego_s, max(5.0, getattr(scn, "desired_speed", self.v_des)), self.m)
+        best = None
+        for target in (ADJ_LANE, EGO_LANE):
+            remaining = abs(target - float(X0_lat[0]))
+            merge_steps = max(1, int(np.ceil(4.0 * remaining / abs(ADJ_LANE))))
+            homo = build_homotopy(
+                scn, ego_s, t0, target, self.m,
+                current_lane=EGO_LANE if abs(X0_lat[0]) < abs(X0_lat[0] - ADJ_LANE)
+                else ADJ_LANE,
+                merge_step=merge_steps)
+            traj, status, _ = self.lon.solve(
+                X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub, soft=True)
+            if traj is not None:
+                score = traj[min(14, self.m.N - 1), 1]
+                if best is None or score > best[0]:
+                    best = (score, homo, traj)
+        if best is None:
+            return None, None, "infeasible"
+        return best[1], best[2], "l2_topology"
+
+    def _hae_perturb(self, scn, X0_lon, t0, homo):
+        """L1: small tangential first-order perturbation to break a deadlock."""
+        ego_s = X0_lon[0]
+        p_ref, v_ref = cruise_reference(ego_s, 5.0, self.m)
+        hae = -12.0 * np.ones(self.m.N)
+        traj, status, _ = self.lon.solve(
+            X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub, soft=True, hae=hae)
+        return (traj, "l1_perturb") if traj is not None else (None, "infeasible")

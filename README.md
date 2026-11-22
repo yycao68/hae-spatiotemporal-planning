@@ -1,0 +1,66 @@
+# Time-Aware Spatiotemporal Corridor Planning with Hybrid Asynchronous Escape
+
+Code and manuscript for the paper *Time-Aware Spatiotemporal Corridor Planning with Hybrid Asynchronous Escape*
+(Y. Cao). Everything is a point-mass / kinematic-bicycle **simulation**; the timings are from a
+single-process Python prototype and validate the algorithm, not a real-time deployment.
+
+- `paper_rewritten_ieee.tex`, `paper_rewritten_ieee.pdf` — the manuscript (IEEEtran; `latexmk -pdf`).
+- `figures/` — Fig. 1 (failure modes of decoupled planning).
+- `sim/` — planners, scenarios, the evaluation scripts, their JSON outputs, and `sim/figs/` (the other figures).
+
+## Setup
+
+```
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cd sim
+```
+
+Python 3.13; the versions in `requirements.txt` are the ones used for the paper. Latency numbers depend on the
+host, its load and the solver versions; run one timing script at a time.
+
+## What reproduces what
+
+| Paper item | Script (run in `sim/`) | Output | Time |
+|---|---|---|---|
+| Table II (main benchmark, 50 episodes), level ablation, Table IV (mixed, 50 episodes), oracle confusion matrix (Fig. 6) | `python3 coupled_tables.py --n-mc 50 --n-per-level 10` | `coupled_tables.json`, `figs/mixed_level_confusion.png` | ~1 h |
+| SSC column / row, SSC box-duration check, SSC adversarial runs | `python3 ssc_compare.py` | `ssc_compare.json` | ~10 min |
+| Asynchronous schedule: success and comfort (50 episodes, noise 0.2) | `python3 async_rerun.py` | `async_tables.json` | ~10 min |
+| Asynchronous primary-loop latency (Table "Primary-Loop Latency") | `python3 async_latency.py` | `async_latency.json` | ~10 min |
+| Adversarial events F / G1 / G2 and the 24 randomized reveals | `python3 adversarial.py` | stdout | ~10 min |
+| Lemmas 1-2, Theorem 1 numbers, Fig. 3 (L4 stopping envelope and safe set) | `python3 reachability.py` | stdout, `figs/reach_combined.png` | seconds |
+| L3 cut-in severity sweep | `python3 l3_sweep.py --n-mc 12` | stdout | ~20 min |
+| Bicycle closed-loop replay | `python3 bicycle_closed_loop.py` | `bicycle_closed_loop.json` | minutes |
+| Lane-change steering / tire numbers | `python3 -c "from bicycle import run_lane_change; ..."` (see `bicycle.py`) | stdout | seconds |
+| Fixed skeleton, coupling, Hessian unchanged by the HAE term | `python3 verify_skeleton.py` | stdout | ~1 min |
+| Batch dynamics vs recursive integration | `python3 -c "import verify_results as v; print(v.check_batch_dynamics())"` | stdout | seconds |
+| Figs. 4-5 (scenarios D, E) | `python3 make_scenario_figs.py` | `figs/scenario_D.png`, `figs/scenario_E.png` | ~1 min |
+| Fig. 2 (architecture) | `python3 make_architecture_fig.py` | `figs/architecture.png` | seconds |
+| Unfiltered peak jerk (Metrics paragraph) | `python3 jerk_unfiltered.py` | stdout | ~15 min |
+| L1 parts and lambda (Section III, L1) | `python3 l1_probe.py` | stdout | ~2 min |
+
+Seeds are fixed in every script (Table II: episode seeds 0-49, noise 0.20; mixed benchmark: seed 2026).
+
+## Code map (`sim/`)
+
+- `common.py` — triple integrator with precomputed batch matrices, collision box, comfort metrics.
+- `scenarios.py` — scenarios A-E, obstacle model, the time-aware corridor (`build_homotopy`).
+- `coupled_planner.py` — the coupled QP (`DirectCoupledOSQP`: OSQP fast path; `CoupledQP`: CVXPY/SCS backstop),
+  the synchronous HAE ladder (`CoupledSingleStageHAE`) and the coupled recovery baselines.
+- `async_coupled_planner.py` — the asynchronous schedule (`CoupledAsyncHAE`): only the escape's level is reused
+  and re-solved from the current state.
+- `planners.py` — the classical decoupled baseline (`DecoupledBaseline`), the L4 brake primitive, and the earlier
+  per-axis planners (legacy).
+- `ssc_planner.py` — the SSC baseline (reimplementation of the core of Ding et al., RA-L 2019).
+- `reachability.py` — closed-form L4 stopping distance and the L4-policy robust safe set.
+- `benchmark.py` — the closed-loop `rollout` used by every evaluation; `mixed_benchmark.py` — the mixed-event sampler.
+- Legacy, kept for reference: `verify_results.py` (except `check_batch_dynamics`), `baselines_ci.py`,
+  `ablation.py`, `direct_osqp_proto.py`, `profile_latency.py`, and the `__main__` of `benchmark.py`
+  exercise the earlier per-axis planners.
+
+## Notes
+
+- The comfort metric is the peak jerk of the executed acceleration after an 8 m/s^3 actuator rate limit
+  (`benchmark.rollout`, `J_ACT`); `jerk_unfiltered.py` reports it without the limit.
+- `benchmark.rollout` executes the first planned state exactly (`X = lon_traj[0]`), so a planner must always plan
+  from the state it is given; both the asynchronous planner and the SSC fallback check this.

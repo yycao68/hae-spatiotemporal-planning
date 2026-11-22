@@ -1,0 +1,8 @@
+# Versions used for the results in the paper (Python 3.13.12)
+numpy==2.4.4
+scipy==1.17.1
+matplotlib==3.10.8
+cvxpy==1.9.1
+osqp==1.1.1
+scs==3.2.11
+clarabel==0.11.1

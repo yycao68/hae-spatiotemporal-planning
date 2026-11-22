@@ -1,0 +1,25 @@
+# LaTeX build files
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+# Python
+__pycache__/
+*.pyc
+# local history, backups and superseded material (kept on disk, not in the repository)
+versions/
+adaptive_hae_snapshot/
+*_backup_*.json
+*_pre_fix_*.json
+autonomous_driving_spatiotemporal_hae_paper.pdf
+paper_rewritten.md
+tvt_cover_note.md
+sim/async_hae_results.md
+sim/results.md
+# figures no longer used by the paper
+sim/figs/scenario_A.png
+sim/figs/reach_invariant.png
+sim/figs/reach_tube.png
+.DS_Store

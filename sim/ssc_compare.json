@@ -1,0 +1,129 @@
+{
+  "box_s": 0.4,
+  "table1": {
+    "A": {
+      "rate": 100.0,
+      "k": 50,
+      "n": 50,
+      "ci": [
+        92.86499658256812,
+        100.0
+      ],
+      "median_jerk": 8.0,
+      "fallback_previous_pct": 2.96,
+      "fallback_stop_pct": 4.0
+    },
+    "B": {
+      "rate": 100.0,
+      "k": 50,
+      "n": 50,
+      "ci": [
+        92.86499658256812,
+        100.0
+      ],
+      "median_jerk": 8.000000000000002,
+      "fallback_previous_pct": 48.0,
+      "fallback_stop_pct": 4.0
+    },
+    "C": {
+      "rate": 0.0,
+      "k": 0,
+      "n": 50,
+      "ci": [
+        0.0,
+        7.135003417431873
+      ],
+      "median_jerk": 0.009656606338878384,
+      "fallback_previous_pct": 30.0,
+      "fallback_stop_pct": 0.0
+    },
+    "D": {
+      "rate": 100.0,
+      "k": 50,
+      "n": 50,
+      "ci": [
+        92.86499658256812,
+        100.0
+      ],
+      "median_jerk": 4.99999999931762,
+      "fallback_previous_pct": 0.0,
+      "fallback_stop_pct": 0.0
+    },
+    "E": {
+      "rate": 100.0,
+      "k": 50,
+      "n": 50,
+      "ci": [
+        92.86499658256812,
+        100.0
+      ],
+      "median_jerk": 8.000000000000002,
+      "fallback_previous_pct": 48.0,
+      "fallback_stop_pct": 4.0
+    }
+  },
+  "mixed": {
+    "rate": 80.0,
+    "ci": [
+      66.96262789551477,
+      88.75637005402612
+    ],
+    "per_family": {
+      "0": 10,
+      "1": 0,
+      "2": 10,
+      "3": 10,
+      "4": 10
+    }
+  },
+  "adversarial": {
+    "F": {
+      "collided": false,
+      "min_gap": 14.730176646252787,
+      "final_v": 16.578042373598787
+    },
+    "G1": {
+      "collided": false,
+      "min_gap": 8.817742807558943,
+      "final_v": 0.1774020362195906
+    },
+    "G2": {
+      "collided": false,
+      "min_gap": 5.533699171088287,
+      "final_v": 0.0
+    },
+    "mc": {
+      "inside": [
+        11,
+        0
+      ],
+      "outside": [
+        13,
+        11
+      ]
+    }
+  },
+  "box_sensitivity": {
+    "0.2": {
+      "A": true,
+      "B": true,
+      "C": false,
+      "D": true,
+      "E": true
+    },
+    "0.4": {
+      "A": true,
+      "B": true,
+      "C": false,
+      "D": true,
+      "E": true
+    },
+    "1.0": {
+      "A": true,
+      "B": true,
+      "C": false,
+      "D": true,
+      "E": true
+    }
+  }
+}

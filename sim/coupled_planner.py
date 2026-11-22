@@ -1,0 +1,596 @@
+"""
+Coupled single-stage spatiotemporal planner (closed-loop).
+
+Unlike the decoupled prototype in planners.py (separate longitudinal and lateral
+QPs), this planner solves ONE quadratic program over a six-state, two-input
+coupled model -- longitudinal [s,vs,as] and lateral [l,vl,al] sharing a single
+decision vector, a single frozen Hessian, and a coupled acceleration-budget
+constraint |a_s|+|a_l| <= A_max. It is the closed-loop realization of the kernel
+verified open-loop in verify_skeleton.py.
+
+The fixed dynamics skeleton is preserved: the QP is built once with cp.Parameter,
+so every cycle (and every HAE recovery attempt) only updates the vectors q, l, u
+and re-solves with the cached factorization. HAE recovery is injected, wherever
+possible, through the linear cost term c_hae (L1) and through parameter-only
+changes to bounds/reference (L3), leaving the Hessian byte-identical.
+
+Interface matches the decoupled planners: plan() returns (lon_traj (N,3),
+lat_traj (N,3), info), so benchmark.rollout / aggregate work unchanged.
+"""
+
+from __future__ import annotations
+
+import time
+import numpy as np
+import cvxpy as cp
+import scipy.sparse as sp
+
+from common import TripleIntegrator, LON_MARGIN, LANE_WIDTH
+from scenarios import (enumerate_homotopies, build_homotopy,
+                       EGO_LANE, ADJ_LANE)
+from planners import brake_primitive, coast_trajectory
+
+BIG = 1e4
+A_BUDGET = 8.0                 # shared |a_s|+|a_l| friction-circle budget (m/s^2)
+A_EMERGENCY = -8.0             # emergency longitudinal deceleration authority
+WHEELBASE = 2.8                # bicycle replay wheelbase (m)
+STEER_MAX = 0.52               # steering angle limit (~30 deg)
+STEER_RATE_MAX = 0.6           # steering-rate limit (rad/s)
+STEER_V_FLOOR = 5.0            # conservative design speed floor for linear caps
+
+# QP backend for the closed-loop planner: "direct" drives OSQP through its C API
+# (sparse CSC assembled once, only q,l,u updated -> ~4x faster per solve); "cvxpy"
+# uses the CVXPY/OSQP+SCS path. Both solve the identical QP (Section V-E).
+QP_BACKEND = "direct"
+
+# Exact (CVXPY/SCS) backstops are expensive to construct (~1 s canonicalization)
+# but stateless between solves, so they are built once and shared across planner
+# instances rather than rebuilt per rollout.
+_BACKSTOP_CACHE = {}
+
+
+def steering_caps(x0_6, ref_v, jl_nominal):
+    """Linear steering-feasibility caps for the point-mass QP.
+
+    The exact bicycle constraints are nonlinear in speed.  To keep the QP row
+    structure fixed, each solve uses a conservative speed floor and updates only
+    the lateral-acceleration and lateral-jerk bounds:
+
+        |a_l| <= v^2 tan(delta_max) / L
+        |j_l| <= v^2 delta_rate_max / L
+
+    The same caps are applied to the direct OSQP fast path and the CVXPY/SCS
+    backstop, so recovery levels solve the same constrained problem.
+    """
+    speed = max(STEER_V_FLOOR, min(abs(float(x0_6[1])), max(STEER_V_FLOOR, float(ref_v))))
+    alat_cap = speed ** 2 * np.tan(STEER_MAX) / WHEELBASE
+    jlat_cap = min(float(jl_nominal), speed ** 2 * STEER_RATE_MAX / WHEELBASE)
+    return float(alat_cap), float(jlat_cap)
+
+
+def make_qp(model, **kw):
+    return (DirectCoupledOSQP(model, **kw) if QP_BACKEND == "direct"
+            else CoupledQP(model, **kw))
+
+
+class CoupledQP:
+    """One coupled six-state QP, compiled once; only parameters change."""
+
+    def __init__(self, model: TripleIntegrator, k_hard=10,
+                 v_max=33.33, a_max=3.0, j_max=5.0, jl_max=8.0,
+                 w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3):
+        self.m = model
+        N = model.N
+        self.N, self.k_hard = N, k_hard
+        self.jl_nominal = jl_max
+        A1 = model.A; B1 = model.B
+        self.A = sp.block_diag([A1, A1]).toarray()      # 6x6
+        self.B = sp.block_diag([B1, B1]).toarray()      # 6x2
+
+        self.X = cp.Variable((6, N + 1))
+        self.U = cp.Variable((2, N))                    # [j_s, j_l]
+        self.sig = cp.Variable(N - k_hard, nonneg=True)  # longitudinal soft slack
+
+        # parameters (enter only q, l, u -- never the Hessian P)
+        self.x0 = cp.Parameter(6)
+        self.s_min = cp.Parameter(N)
+        self.s_max = cp.Parameter(N)
+        self.l_tgt = cp.Parameter(N)                    # lateral target per step
+        self.ref_v = cp.Parameter(nonneg=True)
+        self.amin = cp.Parameter(nonpos=True)           # longitudinal accel floor
+        self.c_hae = cp.Parameter(N)                    # HAE linear cost on station
+        self.alat_abs_max = cp.Parameter(nonneg=True)    # steering-angle feasibility cap
+        self.jl_abs_max = cp.Parameter(nonneg=True)      # steering-rate feasibility cap
+
+        cons = [self.X[:, 0] == self.x0]
+        cost = 0
+        for k in range(N):
+            # DPP-safe tracking: square(var) - 2*param*var (drop param^2 constant)
+            cost += self.w(w_v) * (cp.square(self.X[1, k]) - 2 * self.ref_v * self.X[1, k])
+            cost += w_l * (cp.square(self.X[3, k]) - 2 * self.l_tgt[k] * self.X[3, k])
+            cost += w_j * cp.sum_squares(self.U[:, k])
+            cons += [self.X[:, k + 1] == self.A @ self.X[:, k] + self.B @ self.U[:, k]]
+            cons += [self.X[1, k] >= 0.0, self.X[1, k] <= v_max]
+            cons += [self.X[2, k] <= a_max, self.X[2, k] >= self.amin]
+            cons += [self.X[5, k] <= self.alat_abs_max,
+                     self.X[5, k] >= -self.alat_abs_max]
+            cons += [cp.abs(self.X[2, k]) + cp.abs(self.X[5, k]) <= A_BUDGET]   # coupled budget
+            cons += [self.U[0, k] <= j_max, self.U[0, k] >= -j_max]      # long. jerk (comfort)
+            cons += [self.U[1, k] <= self.jl_abs_max,
+                     self.U[1, k] >= -self.jl_abs_max]                  # lat. jerk / steer rate
+            # longitudinal corridor: hard near-horizon, soft far-horizon
+            kk = k                                       # X[:,k+1] is the predicted state
+            if kk < k_hard:
+                cons += [self.X[0, k + 1] >= self.s_min[kk],
+                         self.X[0, k + 1] <= self.s_max[kk]]
+            else:
+                j = kk - k_hard
+                cost += w_slack * self.sig[j]
+                cons += [self.X[0, k + 1] >= self.s_min[kk] - self.sig[j],
+                         self.X[0, k + 1] <= self.s_max[kk] + self.sig[j]]
+            # keep lateral on the road (wide hard bound)
+            cons += [self.X[3, k + 1] >= ADJ_LANE - 1.0,
+                     self.X[3, k + 1] <= EGO_LANE + 1.0]
+        cost += self.c_hae @ self.X[0, :N]               # HAE linear-cost injection
+
+        self.prob = cp.Problem(cp.Minimize(cost), cons)
+        assert self.prob.is_dpp(), "coupled QP must be DPP for parameter reuse"
+
+    @staticmethod
+    def w(x):
+        return x
+
+    def _residual_ok(self, X, s_lb, s_ub):
+        if X is None:
+            return False
+        if self.k_hard == 0:                    # all-soft variant: nothing hard to check
+            return True
+        s = X[0, 1:self.k_hard + 1]
+        viol = max(float(np.max(s - np.asarray(s_ub)[:self.k_hard])),
+                   float(np.max(np.asarray(s_lb)[:self.k_hard] - s)))
+        return np.isfinite(viol) and viol <= 5e-3
+
+    def solve(self, x0_6, s_lb, s_ub, l_target, ref_v,
+              amin=-5.0, c_hae=None):
+        N = self.N
+        x0_6 = np.asarray(x0_6, float)
+        # Finite corridor bounds: the BIG=1e4 sentinels wreck OSQP's scaling and
+        # cause spurious infeasibility. Clip them to a finite window around the ego;
+        # genuine (finite) obstacle bounds are untouched.
+        s_lb = np.maximum(np.asarray(s_lb, float), x0_6[0] - 80.0)
+        s_ub = np.minimum(np.asarray(s_ub, float), x0_6[0] + 240.0)
+        self.x0.value = x0_6
+        self.s_min.value = s_lb
+        self.s_max.value = s_ub
+        self.l_tgt.value = np.full(N, float(l_target))
+        self.ref_v.value = max(0.0, float(ref_v))
+        self.amin.value = min(0.0, float(amin))
+        self.c_hae.value = np.zeros(N) if c_hae is None else np.asarray(c_hae, float)
+        alat_cap, jlat_cap = steering_caps(x0_6, self.ref_v.value, self.jl_nominal)
+        self.alat_abs_max.value = alat_cap
+        self.jl_abs_max.value = jlat_cap
+
+        t0 = time.perf_counter()
+        # First-order OSQP: fast path, with tight infeasibility tolerances so it is
+        # reluctant to declare a false-infeasible, and accept-by-residual (trust the
+        # validated trajectory, not the status flag).
+        try:
+            self.prob.solve(solver=cp.OSQP, warm_start=True,
+                            eps_abs=5e-4, eps_rel=5e-4, max_iter=6000, polish=True,
+                            eps_prim_inf=1e-8, eps_dual_inf=1e-8)
+        except cp.error.SolverError:
+            pass
+        if self._residual_ok(self.X.value, s_lb, s_ub):
+            self.obj_val = float(self.prob.value)
+            return self.X.value, "optimal", time.perf_counter() - t0
+        # Fallback to the exact (SCS) solver: OSQP can mis-flag this larger coupled
+        # QP as infeasible at states an exact solver handles. Only after SCS also
+        # fails do we treat the cycle as genuinely infeasible.
+        try:
+            self.prob.solve(solver=cp.SCS, eps=1e-4, max_iters=20000)
+        except cp.error.SolverError:
+            self.obj_val = np.inf
+            return None, "solver_error", time.perf_counter() - t0
+        dt = time.perf_counter() - t0
+        if self._residual_ok(self.X.value, s_lb, s_ub):
+            self.obj_val = float(self.prob.value)
+            return self.X.value, "optimal_scs", dt
+        self.obj_val = np.inf
+        return None, self.prob.status, dt
+
+
+class DirectCoupledOSQP:
+    """Same coupled QP as CoupledQP, but driven through OSQP's C API directly:
+    the sparse CSC matrices are assembled once and only q,l,u change each cycle
+    via osqp.update (cached factorization). The CVXPY/SCS path is kept as a lazy
+    exact backstop for the rare states OSQP mis-flags, so success matches CoupledQP
+    while the fast path runs ~4x quicker. Drop-in for CoupledQP (same solve())."""
+
+    OSQP_INF = 1e30
+
+    def __init__(self, model, k_hard=10, v_max=33.33, a_max=3.0,
+                 j_max=5.0, jl_max=8.0, w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3):
+        import osqp
+        self.m = model
+        N = model.N
+        self.N, self.k_hard = N, k_hard
+        self.w_v, self.w_l, self.w_slack = w_v, w_l, w_slack
+        self.jl_nominal = jl_max
+        self._bk = None                       # lazy CVXPY/SCS backstop
+        self._bk_kw = dict(k_hard=k_hard, v_max=v_max, a_max=a_max, j_max=j_max,
+                           jl_max=jl_max, w_v=w_v, w_l=w_l, w_j=w_j, w_slack=w_slack)
+        self.obj_val = np.inf
+        Ad = sp.block_diag([model.A, model.A]).toarray()
+        Bd = sp.block_diag([model.B, model.B]).toarray()
+        M = N - k_hard
+        nz = 6 * (N + 1) + 2 * N + M
+        self.M = M
+        xi = lambda k: 6 * k
+        ui = lambda k: 6 * (N + 1) + 2 * k
+        si = lambda j: 6 * (N + 1) + 2 * N + j
+        kk = np.arange(N)
+        self.iq_s, self.iq_v, self.iq_l = 6 * kk, 6 * kk + 1, 6 * kk + 3
+        self.iq_sig = (si(0) + np.arange(M)) if M > 0 else np.array([], int)
+
+        Pd = np.zeros(nz)
+        for k in range(N):
+            Pd[xi(k) + 1] = 2 * w_v; Pd[xi(k) + 3] = 2 * w_l
+            Pd[ui(k) + 0] = 2 * w_j; Pd[ui(k) + 1] = 2 * w_j
+        P = sp.diags(Pd).tocsc()
+        self.q = np.zeros(nz)
+
+        rows, cols, vals, lo, up = [], [], [], [], []
+        r = 0
+
+        def add(coeffs, l, u):
+            nonlocal r
+            for c, v in coeffs:
+                rows.append(r); cols.append(c); vals.append(v)
+            lo.append(l); up.append(u); r += 1
+
+        self.r_init = r
+        for d in range(6):
+            add([(xi(0) + d, 1.0)], 0.0, 0.0)
+        for k in range(N):
+            for d in range(6):
+                co = [(xi(k + 1) + d, 1.0)]
+                co += [(xi(k) + dd, -Ad[d, dd]) for dd in range(6) if Ad[d, dd]]
+                co += [(ui(k) + dd, -Bd[d, dd]) for dd in range(2) if Bd[d, dd]]
+                add(co, 0.0, 0.0)
+        self.r_accel = []
+        self.r_lat_accel = []
+        self.r_lat_jerk = []
+        for k in range(N):
+            add([(xi(k) + 1, 1.0)], 0.0, v_max)
+            self.r_accel.append(r); add([(xi(k) + 2, 1.0)], -5.0, a_max)
+            self.r_lat_accel.append(r); add([(xi(k) + 5, 1.0)], -A_BUDGET, A_BUDGET)
+            add([(xi(k) + 2, 1.0), (xi(k) + 5, 1.0)], -np.inf, A_BUDGET)
+            add([(xi(k) + 2, 1.0), (xi(k) + 5, -1.0)], -np.inf, A_BUDGET)
+            add([(xi(k) + 2, -1.0), (xi(k) + 5, 1.0)], -np.inf, A_BUDGET)
+            add([(xi(k) + 2, -1.0), (xi(k) + 5, -1.0)], -np.inf, A_BUDGET)
+            add([(ui(k) + 0, 1.0)], -j_max, j_max)
+            self.r_lat_jerk.append(r); add([(ui(k) + 1, 1.0)], -jl_max, jl_max)
+            add([(xi(k + 1) + 3, 1.0)], ADJ_LANE - 1.0, EGO_LANE + 1.0)
+        self.r_hard, self.r_lo, self.r_hi = [], [], []
+        for k in range(N):
+            if k < k_hard:
+                self.r_hard.append(r); add([(xi(k + 1) + 0, 1.0)], 0.0, 0.0)
+            else:
+                j = k - k_hard
+                self.r_lo.append(r); add([(xi(k + 1) + 0, 1.0), (si(j), 1.0)], 0.0, np.inf)
+                self.r_hi.append(r); add([(xi(k + 1) + 0, 1.0), (si(j), -1.0)], -np.inf, 0.0)
+        for j in range(M):
+            add([(si(j), 1.0)], 0.0, np.inf)
+
+        self.A = sp.csc_matrix((vals, (rows, cols)), shape=(r, nz))
+        self.l, self.u = np.array(lo), np.array(up)
+        # OSQP uses 1e30 as infinity; np.inf fails osqp.update's data validation.
+        self.l[np.isneginf(self.l)] = -self.OSQP_INF
+        self.u[np.isposinf(self.u)] = self.OSQP_INF
+        self.r_accel = np.array(self.r_accel, int)
+        self.r_lat_accel = np.array(self.r_lat_accel, int)
+        self.r_lat_jerk = np.array(self.r_lat_jerk, int)
+        self.r_hard = np.array(self.r_hard, int)
+        self.r_lo = np.array(self.r_lo, int); self.r_hi = np.array(self.r_hi, int)
+        self.prob = osqp.OSQP()
+        self.prob.setup(P, self.q, self.A, self.l, self.u, verbose=False,
+                        eps_abs=5e-4, eps_rel=5e-4, max_iter=6000, polish=True,
+                        eps_prim_inf=1e-8, eps_dual_inf=1e-8, warm_start=True)
+
+    def _residual_ok(self, X, s_lb, s_ub):
+        if X is None:
+            return False
+        if self.k_hard == 0:
+            return True
+        s = X[0, 1:self.k_hard + 1]
+        viol = max(float(np.max(s - np.asarray(s_ub)[:self.k_hard])),
+                   float(np.max(np.asarray(s_lb)[:self.k_hard] - s)))
+        return np.isfinite(viol) and viol <= 5e-3
+
+    def solve(self, x0_6, s_lb, s_ub, l_target, ref_v, amin=-5.0, c_hae=None,
+              backstop=True):
+        """Fast OSQP solve. With backstop=True (default, Adaptive HAE) an
+        uncertifiable cycle falls to the exact CVXPY/SCS solve; with
+        backstop=False (the asynchronous primary loop) it returns None instead,
+        so the slow exact solve never sits on the control loop."""
+        N, kh = self.N, self.k_hard
+        x0_6 = np.asarray(x0_6, float)
+        s_lb = np.maximum(np.asarray(s_lb, float), x0_6[0] - 80.0)
+        s_ub = np.minimum(np.asarray(s_ub, float), x0_6[0] + 240.0)
+        c_hae = np.zeros(N) if c_hae is None else np.asarray(c_hae, float)
+        ref_v = max(0.0, float(ref_v)); amin = min(0.0, float(amin))
+        t0 = time.perf_counter()
+        q = self.q; q.fill(0.0)
+        q[self.iq_v] = -2 * self.w_v * ref_v
+        q[self.iq_l] = -2 * self.w_l * float(l_target)
+        q[self.iq_s] = c_hae
+        if self.M:
+            q[self.iq_sig] = self.w_slack
+        l, u = self.l, self.u
+        l[self.r_init:self.r_init + 6] = x0_6; u[self.r_init:self.r_init + 6] = x0_6
+        l[self.r_accel] = amin
+        alat_cap, jlat_cap = steering_caps(x0_6, ref_v, self.jl_nominal)
+        l[self.r_lat_accel] = -alat_cap; u[self.r_lat_accel] = alat_cap
+        l[self.r_lat_jerk] = -jlat_cap; u[self.r_lat_jerk] = jlat_cap
+        if kh:
+            l[self.r_hard] = s_lb[:kh]; u[self.r_hard] = s_ub[:kh]
+        l[self.r_lo] = s_lb[kh:N]; u[self.r_hi] = s_ub[kh:N]
+        # An inverted hard corridor (s_lb>s_ub) is infeasible and would also fail
+        # osqp.update's l<=u validation; hand it straight to the exact backstop.
+        if np.any(l > u):
+            if not backstop:
+                self.obj_val = np.inf
+                return None, "infeasible_fast", time.perf_counter() - t0
+            return self._backstop(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0)
+        self.prob.update(q=q, l=l, u=u)
+        res = self.prob.solve()
+        # Accept by residual rather than by status code: a time-limited iterate
+        # (status "time_limit_reached", used by the async primary) that already
+        # satisfies the hard corridor is a valid plan and must not be discarded
+        # as infeasible---otherwise the loop needlessly brakes mid-maneuver.
+        xr = res.x
+        X = (xr[:6 * (N + 1)].reshape(N + 1, 6).T
+             if xr is not None and np.all(np.isfinite(xr[:6 * (N + 1)])) else None)
+        if self._residual_ok(X, s_lb, s_ub):
+            self.obj_val = float(res.info.obj_val) if np.isfinite(res.info.obj_val) else 0.0
+            return X, "optimal", time.perf_counter() - t0
+        if not backstop:
+            self.obj_val = np.inf
+            return None, "infeasible_fast", time.perf_counter() - t0
+        return self._backstop(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0)
+
+    def _backstop(self, x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0):
+        """Exact CVXPY/OSQP+SCS solve, identical to CoupledQP, for the rare states
+        the first-order fast path cannot certify. The exact problem is constructed
+        once and cached at module level (keyed by horizon and weights): in a
+        persistent process---and in this evaluation---the one-time construction is
+        paid only on the first invocation, not per planner instance."""
+        if self._bk is None:
+            key = (id(self.m), tuple(sorted(self._bk_kw.items())))
+            bk = _BACKSTOP_CACHE.get(key)
+            if bk is None:
+                bk = CoupledQP(self.m, **self._bk_kw)
+                _BACKSTOP_CACHE[key] = bk
+            self._bk = bk
+        Xb, st, _ = self._bk.solve(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae)
+        self.obj_val = self._bk.obj_val
+        return Xb, ("optimal_scs" if Xb is not None else st), time.perf_counter() - t0
+
+
+def _split(X):
+    """6x(N+1) coupled state -> (lon_traj (N,3), lat_traj (N,3))."""
+    lon = X[0:3, 1:].T.copy()
+    lat = X[3:6, 1:].T.copy()
+    return lon, lat
+
+
+class CoupledSingleStage:
+    name = "Coupled single-stage QP (no HAE)"
+    use_hae = False
+
+    def __init__(self, model, v_des=16.7):
+        self.m = model
+        self.v_des = v_des
+        self.qp = make_qp(model)
+        self.max_escape_level = 0
+        self.stagnation = 0
+        self.last_s = None
+        self.l1_active = False
+
+    # ---- helpers ----
+    def _x6(self, X0_lon, X0_lat):
+        return np.concatenate([np.asarray(X0_lon, float)[:3],
+                               np.asarray(X0_lat, float)[:3]])
+
+    def _solve_candidates(self, scn, X0_lon, t0, x6, ref_v, amin=-5.0, c_hae=None):
+        ego_s = X0_lon[0]
+        results = []
+        for homo in enumerate_homotopies(scn, ego_s, t0, self.m):
+            X, status, _ = self.qp.solve(x6, homo.s_lb, homo.s_ub,
+                                         homo.l_target, ref_v, amin, c_hae)
+            obj = self.qp.obj_val if X is not None else np.inf
+            results.append((homo, X, status, obj))
+        return results
+
+    def plan(self, scn, X0_lon, X0_lat, t0):
+        t_start = time.perf_counter()
+        ego_s = X0_lon[0]
+        x6 = self._x6(X0_lon, X0_lat)
+        v_des = 5.0 if self.l1_active else getattr(scn, "desired_speed", self.v_des)
+        info = {"escaped": False, "escape_level": 0, "aeb": False}
+
+        results = self._solve_candidates(scn, X0_lon, t0, x6, v_des)
+        feas = [r for r in results if r[1] is not None]
+        if feas:
+            homo, X, status, _ = min(feas, key=lambda r: r[3])
+        else:
+            homo, X, status = results[0][0], None, "infeasible"
+            if self.use_hae:
+                homo, X, status, level = self._escape(scn, X0_lon, X0_lat, t0, x6)
+                info["escaped"] = level > 0
+                info["escape_level"] = level
+
+        # L2: replace a feasible-but-slow topology with a reconstructed merge
+        if (self.use_hae and self.max_escape_level >= 2 and X is not None
+                and scn.allow_lane_change
+                and getattr(scn, "min_avg_speed", 3.0) > 3.0
+                and X[1, min(14, self.m.N)] < 0.65 * max(1.0, v_des)):
+            h2, X2, st2 = self._topology(scn, X0_lon, t0, x6, v_des)
+            if X2 is not None and X2[1, min(14, self.m.N)] > X[1, min(14, self.m.N)] + 1.0:
+                homo, X, status = h2, X2, st2
+                info["escaped"] = True
+                info["escape_level"] = max(info["escape_level"], 2)
+
+        # L1: stagnation watchdog (pure linear-cost injection)
+        if self.last_s is not None and abs(ego_s - self.last_s) < 0.02:
+            self.stagnation += 1
+        else:
+            self.stagnation = max(0, self.stagnation - 1)
+        self.last_s = ego_s
+        clear_ahead = all(ob.state(t0)[0] < ego_s or
+                          abs(ob.state(t0)[1] - X0_lat[0]) >= 2.5 or
+                          ob.state(t0)[0] - ego_s > 30.0
+                          for ob in scn.obstacles)
+        predicted_stall = X is not None and X[1, min(9, self.m.N)] < 0.5
+        if (self.use_hae and self.max_escape_level >= 1 and X is not None
+                and clear_ahead and (self.stagnation >= 3 or predicted_stall)):
+            c_hae = -12.0 * np.ones(self.m.N)
+            res = self._solve_candidates(scn, X0_lon, t0, x6, 5.0, c_hae=c_hae)
+            f = [r for r in res if r[1] is not None]
+            if f:
+                homo, X, status, _ = min(f, key=lambda r: r[3])
+                self.l1_active = True
+                info["escaped"] = True
+                info["escape_level"] = max(info["escape_level"], 1)
+
+        if X is None:
+            lon_traj = coast_trajectory(self.m, X0_lon)
+            lat_traj = np.tile([X0_lat[0], 0, 0], (self.m.N, 1))
+        else:
+            lon_traj, lat_traj = _split(X)
+        info["homotopy"] = homo.name
+        info["status"] = status
+        info["latency_ms"] = (time.perf_counter() - t_start) * 1e3
+        return lon_traj, lat_traj, info
+
+    # ---- HAE escapes (overridden by the HAE subclass) ----
+    def _escape(self, scn, X0_lon, X0_lat, t0, x6):
+        return None, None, "infeasible", 0
+
+    def _topology(self, scn, X0_lon, t0, x6, ref_v):
+        return None, None, "infeasible"
+
+
+class CoupledSingleStageHAE(CoupledSingleStage):
+    name = "Coupled single-stage QP + HAE"
+    use_hae = True
+
+    def __init__(self, model, v_des=16.7, max_escape_level=4):
+        super().__init__(model, v_des)
+        self.max_escape_level = max_escape_level
+
+    def _topology(self, scn, X0_lon, t0, x6, ref_v):
+        ego_s = X0_lon[0]
+        l_now = x6[3]
+        best = None
+        for target in (ADJ_LANE, EGO_LANE):
+            remaining = abs(target - l_now)
+            merge_steps = max(1, int(np.ceil(4.0 * remaining / abs(ADJ_LANE))))
+            cur = EGO_LANE if abs(l_now) < abs(l_now - ADJ_LANE) else ADJ_LANE
+            homo = build_homotopy(scn, ego_s, t0, target, self.m,
+                                  current_lane=cur, merge_step=merge_steps)
+            X, status, _ = self.qp.solve(x6, homo.s_lb, homo.s_ub, target,
+                                         max(5.0, ref_v))
+            if X is not None:
+                score = X[1, min(14, self.m.N)]
+                if best is None or score > best[0]:
+                    best = (score, homo, X)
+        if best is None:
+            return None, None, "infeasible"
+        return best[1], best[2], "l2_topology"
+
+    def _escape(self, scn, X0_lon, X0_lat, t0, x6):
+        ego_s = X0_lon[0]
+        # L2: topology reconstruction
+        if self.max_escape_level >= 2 and scn.allow_lane_change:
+            h, X, st = self._topology(scn, X0_lon, t0, x6, getattr(scn, "desired_speed", self.v_des))
+            if X is not None:
+                return h, X, st, 2
+        # L3: emergency intent -- parameter-only change (amin, zero target speed)
+        homo = build_homotopy(scn, ego_s, t0, EGO_LANE, self.m)
+        if self.max_escape_level >= 3:
+            X, st, _ = self.qp.solve(x6, homo.s_lb, homo.s_ub, EGO_LANE,
+                                     ref_v=0.0, amin=A_EMERGENCY)
+            if X is not None:
+                return homo, X, "l3_emergency", 3
+        # L4: deterministic minimum-risk stop (longitudinal), hold lateral
+        if self.max_escape_level >= 4:
+            prim = brake_primitive(self.m, X0_lon, a_target=A_EMERGENCY, j_limit=8.0)
+            X6 = np.zeros((6, self.m.N + 1))
+            X6[0:3, 1:] = prim.T
+            X6[3, :] = x6[3]                     # hold lateral position
+            return homo, X6, "l4_minimum_risk_stop", 4
+        return homo, None, "infeasible", 0
+
+
+def _brake_state(model, X0_lon, x6):
+    prim = brake_primitive(model, X0_lon, a_target=A_EMERGENCY, j_limit=8.0)
+    X6 = np.zeros((6, model.N + 1))
+    X6[0:3, 1:] = prim.T
+    X6[3, :] = x6[3]
+    return X6
+
+
+# --------------------------------------------------------------------------- #
+#  Recovery-architecture baselines on the coupled QP (for Table I)
+# --------------------------------------------------------------------------- #
+class CoupledSoftConstrained(CoupledSingleStage):
+    """Coupled QP with every corridor bound soft (k_hard=0): never reports
+    infeasible, trades a safety-margin violation against tracking, no recovery."""
+
+    name = "Coupled soft-constrained QP (slack only)"
+    use_hae = False
+
+    def __init__(self, model, v_des=16.7):
+        super().__init__(model, v_des)
+        self.qp = make_qp(model, k_hard=0)        # all corridor bounds soft
+
+
+class CoupledSingleFallback(CoupledSingleStage):
+    """Coupled nominal QP plus a single deterministic emergency stop; no graded
+    L1/L2/L3."""
+
+    name = "Coupled QP + single fallback stop"
+    use_hae = True
+
+    def __init__(self, model, v_des=16.7):
+        super().__init__(model, v_des)
+        self.max_escape_level = 0
+
+    def _escape(self, scn, X0_lon, X0_lat, t0, x6):
+        homo = build_homotopy(scn, X0_lon[0], t0, EGO_LANE, self.m)
+        return homo, _brake_state(self.m, X0_lon, x6), "single_fallback_stop", 1
+
+
+# --------------------------------------------------------------------------- #
+#  Escape-level ablation variants on the coupled QP (for Tables II/III)
+# --------------------------------------------------------------------------- #
+class CoupledHAELevel1(CoupledSingleStageHAE):
+    name = "Coupled HAE through L1"
+
+    def __init__(self, model, v_des=16.7):
+        super().__init__(model, v_des, max_escape_level=1)
+
+
+class CoupledHAELevel2(CoupledSingleStageHAE):
+    name = "Coupled HAE through L2"
+
+    def __init__(self, model, v_des=16.7):
+        super().__init__(model, v_des, max_escape_level=2)
+
+
+class CoupledHAELevel3(CoupledSingleStageHAE):
+    name = "Coupled HAE through L3"
+
+    def __init__(self, model, v_des=16.7):
+        super().__init__(model, v_des, max_escape_level=3)

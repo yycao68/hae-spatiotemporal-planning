@@ -1,0 +1,198 @@
+"""Closed-loop nonlinear bicycle replay of the coupled HAE planner.
+
+The main benchmark uses the point-mass Frenet execution model.  This script
+replays the same planner against a rear-axle kinematic bicycle plant with
+steering-angle, steering-rate, and friction-circle limits active in the plant.
+It is a validation layer, not a replacement for the QP model.
+
+Run:
+    python3 bicycle_closed_loop.py --n-mc 20
+
+Writes:
+    bicycle_closed_loop.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+
+import numpy as np
+
+from bicycle import BicyclePlant, LateralTracker, DELTA_MAX, A_FRICTION
+from benchmark import forward_gap
+from common import TripleIntegrator, collision, peak_jerk
+from coupled_planner import CoupledSingleStageHAE
+from scenarios import (EGO_LANE, _in_lane, make_scenario_A, make_scenario_B,
+                       make_scenario_C, make_scenario_D, make_scenario_E)
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DT_EXEC = 0.2
+
+
+SCENARIOS = [
+    ("A: parallel blocking", make_scenario_A),
+    ("B: moderate cut-in", make_scenario_B),
+    ("C: stale intent", make_scenario_C),
+    ("D: topology trap", make_scenario_D),
+    ("E: minimum-risk stop", make_scenario_E),
+]
+
+
+def _initial_lat_state(plant: BicyclePlant):
+    return np.array([plant.y, plant.v * np.sin(plant.theta),
+                     plant.v ** 2 * np.tan(plant.delta) / plant.L], float)
+
+
+def _success(scn, collided, deadlock, avg_speed):
+    if scn.name.startswith(("A", "D")):
+        return ((not collided) and (not deadlock)
+                and (avg_speed > getattr(scn, "min_avg_speed", 3.0)))
+    if scn.name.startswith("C"):
+        return (not collided) and (avg_speed > 1.0)
+    return not collided
+
+
+def rollout_bicycle(planner, scn, dt=DT_EXEC):
+    """Execute one scenario on the nonlinear bicycle plant."""
+    plant = BicyclePlant(x=scn.ego_s, y=EGO_LANE, theta=0.0, v=scn.ego_v)
+    # Low-gain tracking avoids turning the validation controller itself into the
+    # limiting factor. The planned lateral acceleration is already constrained;
+    # the tracker should follow it without injecting aggressive corrective steer.
+    tracker = LateralTracker(kp=0.2, kd=0.8, v_min=5.0)
+    n_steps = int(scn.sim_T / dt)
+
+    t = 0.0
+    a_prev = 0.0
+    lat_v_prev = plant.v * np.sin(plant.theta)
+    collided = False
+    deadlock = False
+    stopped_time = 0.0
+    min_gap = np.inf
+    escape_level = 0
+
+    s_hist, l_hist, v_hist, a_hist = [], [], [], []
+    util_hist, steer_hist, lat_err_hist = [], [], []
+
+    for _ in range(n_steps):
+        X_lon = np.array([plant.x, plant.v, a_prev], float)
+        X_lat = _initial_lat_state(plant)
+        lon_traj, lat_traj, info = planner.plan(scn, X_lon, X_lat, t)
+        escape_level = max(escape_level, info.get("escape_level", 0))
+
+        a_cmd = float(lon_traj[0, 2])
+        l_ref, ld_ref, ldd_ref = map(float, lat_traj[0])
+        delta_cmd = tracker.steer(plant, l_ref, ld_ref, ldd_ref)
+
+        # Hold the first planned command over the planning interval, but check
+        # contacts on fine substeps of the nonlinear plant.
+        substeps = 20
+        h = dt / substeps
+        for j in range(substeps):
+            _, _, util = plant.step(a_cmd, delta_cmd, h, substeps=1)
+            tj = t + (j + 1) * h
+            for ob in scn.obstacles:
+                s_o, l_o, _ = ob.state(tj)
+                if _in_lane(l_o, plant.y) and s_o >= plant.x:
+                    min_gap = min(min_gap, s_o - plant.x)
+                if collision(plant.x, plant.y, s_o, l_o):
+                    collided = True
+            util_hist.append(float(util))
+            steer_hist.append(float(abs(plant.delta)))
+
+        t += dt
+        lat_v = plant.v * np.sin(plant.theta)
+        lat_a = (lat_v - lat_v_prev) / dt
+        lat_v_prev = lat_v
+        a_real = (plant.v - X_lon[1]) / dt
+        a_prev = float(a_real)
+
+        s_hist.append(float(plant.x))
+        l_hist.append(float(plant.y))
+        v_hist.append(float(plant.v))
+        a_hist.append(float(a_real))
+        lat_err_hist.append(float(plant.y - l_ref))
+
+        if plant.v < 0.5 and forward_gap(scn, plant.x, plant.y, t) > 8.0:
+            stopped_time += dt
+            if stopped_time >= 1.0:
+                deadlock = True
+        else:
+            stopped_time = 0.0
+
+    v_hist = np.asarray(v_hist)
+    a_hist = np.asarray(a_hist)
+    lat_err_hist = np.asarray(lat_err_hist)
+    success = _success(scn, collided, deadlock, float(np.mean(v_hist)))
+    return {
+        "success": bool(success),
+        "collided": bool(collided),
+        "deadlock": bool(deadlock),
+        "avg_speed": float(np.mean(v_hist)),
+        "escape_level": int(escape_level),
+        "max_jerk": float(peak_jerk(a_hist, dt)),
+        "max_abs_lat_err": float(np.max(np.abs(lat_err_hist))) if len(lat_err_hist) else 0.0,
+        "rms_lat_err": float(np.sqrt(np.mean(lat_err_hist ** 2))) if len(lat_err_hist) else 0.0,
+        "peak_friction": float(np.max(util_hist)) if util_hist else 0.0,
+        "peak_steer_deg": float(np.degrees(np.max(steer_hist))) if steer_hist else 0.0,
+        "steer_saturated": bool(np.max(steer_hist) >= DELTA_MAX - 1e-6) if steer_hist else False,
+        "friction_saturated": bool(np.max(util_hist) >= 1.0 - 1e-6) if util_hist else False,
+        "min_gap": float(min_gap),
+    }
+
+
+def aggregate(sf, n_mc, noise=0.20, seed0=7300):
+    model = TripleIntegrator(N=40, dt=DT_EXEC)
+    out = []
+    for i in range(n_mc):
+        rng = np.random.default_rng(seed0 + i)
+        scn = sf(rng=rng, noise=noise)
+        planner = CoupledSingleStageHAE(model)
+        out.append(rollout_bicycle(planner, copy.deepcopy(scn)))
+    succ = sum(r["success"] for r in out)
+    return {
+        "success_rate": 100.0 * succ / n_mc,
+        "success_count": int(succ),
+        "n": int(n_mc),
+        "collisions": int(sum(r["collided"] for r in out)),
+        "deadlocks": int(sum(r["deadlock"] for r in out)),
+        "median_peak_jerk": float(np.median([r["max_jerk"] for r in out])),
+        "max_peak_friction": float(np.max([r["peak_friction"] for r in out])),
+        "median_peak_friction": float(np.median([r["peak_friction"] for r in out])),
+        "max_steer_deg": float(np.max([r["peak_steer_deg"] for r in out])),
+        "max_abs_lat_err": float(np.max([r["max_abs_lat_err"] for r in out])),
+        "median_rms_lat_err": float(np.median([r["rms_lat_err"] for r in out])),
+        "steer_saturation_episodes": int(sum(r["steer_saturated"] for r in out)),
+        "friction_saturation_episodes": int(sum(r["friction_saturated"] for r in out)),
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--n-mc", type=int, default=1)
+    ap.add_argument("--noise", type=float, default=0.0)
+    ap.add_argument("--only", nargs="*", default=None,
+                    help="optional scenario letters to run, e.g. --only A D")
+    args = ap.parse_args()
+
+    report = {"n_mc": args.n_mc, "noise": args.noise, "scenarios": {}}
+    for label, sf in SCENARIOS:
+        if args.only and label[0] not in set(args.only):
+            continue
+        r = aggregate(sf, args.n_mc, noise=args.noise)
+        report["scenarios"][label] = r
+        print(f"{label:24s} success={r['success_rate']:5.1f}% "
+              f"coll={r['collisions']:2d} util_max={r['max_peak_friction']:.2f} "
+              f"steer_max={r['max_steer_deg']:.1f}deg "
+              f"lat_err_max={r['max_abs_lat_err']:.2f}m")
+
+    out = os.path.join(HERE, "bicycle_closed_loop.json")
+    with open(out, "w") as f:
+        json.dump(report, f, indent=2)
+    print(f"\nwrote {out}")
+
+
+if __name__ == "__main__":
+    main()
