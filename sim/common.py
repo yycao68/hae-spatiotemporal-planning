@@ -93,6 +93,45 @@ def collision(s_e, l_e, s_o, l_o,
     return (abs(s_e - s_o) < lon) and (abs(l_e - l_o) < lat)
 
 
+def executed_samples(lon_start, lat_start, lon_end, lat_end, dt):
+    for alpha in np.linspace(0.0, 1.0, 21):
+        blend = alpha ** 2 * (3 - 2 * alpha)
+        station = ((1 - blend) * lon_start[0] + blend * lon_end[0]
+                   + dt * alpha * (1 - alpha) * ((1 - alpha) * lon_start[1] - alpha * lon_end[1]))
+        yield alpha * dt, station, (1 - alpha) * lat_start[0] + alpha * lat_end[0]
+
+
+def held_step_collides(obstacles, t0, lon_start, lat_start, lon_end, lat_end, dt):
+    previous = {}
+    for elapsed, station, lateral in executed_samples(lon_start, lat_start, lon_end, lat_end, dt):
+        for obstacle in obstacles:
+            obs_s, obs_l, _ = obstacle.state(t0 + elapsed)
+            offset = (obs_s - station, 0.0 if getattr(obstacle, 'all_lanes', False) else obs_l - lateral)
+            key = id(obstacle)
+            if not np.isfinite(offset).all():
+                previous.pop(key, None)
+                continue
+            if collision(0, 0, *offset) or (key in previous and _segment_hits_box(previous[key], offset)):
+                return True
+            previous[key] = offset
+    return False
+
+
+def _segment_hits_box(start, end):
+    enter, leave = 0.0, 1.0
+    for first, last, half in zip(start, end, (LON_HALF, LAT_HALF)):
+        delta = last - first
+        if delta == 0.0:
+            if abs(first) >= half:
+                return False
+            continue
+        near, far = sorted(((-half - first) / delta, (half - first) / delta))
+        enter, leave = max(enter, near), min(leave, far)
+        if enter >= leave:
+            return False
+    return True
+
+
 # --------------------------------------------------------------------------- #
 #  Ride-comfort metrics
 # --------------------------------------------------------------------------- #

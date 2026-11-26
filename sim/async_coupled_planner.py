@@ -146,6 +146,8 @@ class CoupledAsyncHAE:
         dt = self.m.dt
         lon = np.vstack([lon[1:], lon[-1:] + [lon[-1, 1] * dt, 0.0, 0.0]])
         lat = np.vstack([lat[1:], lat[-1:]])
+        if common.held_step_collides(scn.obstacles, t0, X0_lon, X0_lat, lon[0], lat[0], dt):
+            return None
         k_cert = getattr(self.qp, "k_hard", self.m.N) - 1   # shifted rows of the hard window
         for k in range(self.m.N):
             t = t0 + (k + 1) * dt

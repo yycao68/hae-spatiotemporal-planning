@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import time
 import numpy as np
+from common import executed_samples
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -87,17 +88,11 @@ def rollout(planner, scn):
         # Continuous collision approximation over the executed interval. Cubic
         # Hermite interpolation uses endpoint position and velocity, avoiding the
         # endpoint-only tunneling error of the earlier implementation.
-        for alpha in np.linspace(0.05, 1.0, 20):
-            tau = alpha * DT_EXEC
-            h00 = 2 * alpha ** 3 - 3 * alpha ** 2 + 1
-            h10 = alpha ** 3 - 2 * alpha ** 2 + alpha
-            h01 = -2 * alpha ** 3 + 3 * alpha ** 2
-            h11 = alpha ** 3 - alpha ** 2
-            s_exec = (h00 * X_lon_prev[0] + h10 * DT_EXEC * X_lon_prev[1]
-                      + h01 * X_lon[0] + h11 * DT_EXEC * X_lon[1])
-            l_exec = (1.0 - alpha) * X_lat_prev[0] + alpha * X_lat[0]
+        for tau, s_exec, l_exec in executed_samples(X_lon_prev, X_lat_prev, X_lon, X_lat, DT_EXEC):
             for ob in scn.obstacles:
                 s_o, l_o, _ = ob.state(t_prev + tau)
+                if getattr(ob, 'all_lanes', False):
+                    l_o = l_exec
                 if _in_lane(l_o, l_exec) and s_o >= s_exec:
                     min_gap = min(min_gap, s_o - s_exec)
                 if collision(s_exec, l_exec, s_o, l_o):

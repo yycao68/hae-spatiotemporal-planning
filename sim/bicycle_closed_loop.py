@@ -41,9 +41,8 @@ SCENARIOS = [
 ]
 
 
-def _initial_lat_state(plant: BicyclePlant):
-    return np.array([plant.y, plant.v * np.sin(plant.theta),
-                     plant.v ** 2 * np.tan(plant.delta) / plant.L], float)
+def _road_velocity(plant: BicyclePlant):
+    return plant.v * np.array([np.cos(plant.theta), np.sin(plant.theta)])
 
 
 def _success(scn, collided, deadlock, avg_speed):
@@ -65,8 +64,8 @@ def rollout_bicycle(planner, scn, dt=DT_EXEC):
     n_steps = int(scn.sim_T / dt)
 
     t = 0.0
-    a_prev = 0.0
-    lat_v_prev = plant.v * np.sin(plant.theta)
+    velocity = _road_velocity(plant)
+    acceleration = np.zeros(2)
     collided = False
     deadlock = False
     stopped_time = 0.0
@@ -77,13 +76,13 @@ def rollout_bicycle(planner, scn, dt=DT_EXEC):
     util_hist, steer_hist, lat_err_hist = [], [], []
 
     for _ in range(n_steps):
-        X_lon = np.array([plant.x, plant.v, a_prev], float)
-        X_lat = _initial_lat_state(plant)
+        X_lon = np.array([plant.x, velocity[0], acceleration[0]])
+        X_lat = np.array([plant.y, velocity[1], acceleration[1]])
         lon_traj, lat_traj, info = planner.plan(scn, X_lon, X_lat, t)
         escape_level = max(escape_level, info.get("escape_level", 0))
 
-        a_cmd = float(lon_traj[0, 2])
         l_ref, ld_ref, ldd_ref = map(float, lat_traj[0])
+        a_cmd = lon_traj[0, 2] * np.cos(plant.theta) + ldd_ref * np.sin(plant.theta)
         delta_cmd = tracker.steer(plant, l_ref, ld_ref, ldd_ref)
 
         # Hold the first planned command over the planning interval, but check
@@ -103,19 +102,17 @@ def rollout_bicycle(planner, scn, dt=DT_EXEC):
             steer_hist.append(float(abs(plant.delta)))
 
         t += dt
-        lat_v = plant.v * np.sin(plant.theta)
-        lat_a = (lat_v - lat_v_prev) / dt
-        lat_v_prev = lat_v
-        a_real = (plant.v - X_lon[1]) / dt
-        a_prev = float(a_real)
+        next_velocity = _road_velocity(plant)
+        acceleration = (next_velocity - velocity) / dt
+        velocity = next_velocity
 
         s_hist.append(float(plant.x))
         l_hist.append(float(plant.y))
-        v_hist.append(float(plant.v))
-        a_hist.append(float(a_real))
+        v_hist.append(float(velocity[0]))
+        a_hist.append(float(acceleration[0]))
         lat_err_hist.append(float(plant.y - l_ref))
 
-        if plant.v < 0.5 and forward_gap(scn, plant.x, plant.y, t) > 8.0:
+        if velocity[0] < 0.5 and forward_gap(scn, plant.x, plant.y, t) > 8.0:
             stopped_time += dt
             if stopped_time >= 1.0:
                 deadlock = True

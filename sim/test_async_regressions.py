@@ -6,6 +6,8 @@ import numpy as np
 
 from async_coupled_planner import CoupledAsyncHAE
 from common import TripleIntegrator
+from bicycle_closed_loop import BicyclePlant, _road_velocity
+from ssc_planner import SSCPlanner
 from coupled_planner import coupled_brake
 from planners import brake_primitive
 
@@ -30,6 +32,33 @@ class AsyncRegressionTests(unittest.TestCase):
         lon, lat = coupled_brake(self.model, self.lon, self.lat)
         np.testing.assert_array_equal(lon, brake_primitive(self.model, self.lon, -8., 8.))
         np.testing.assert_array_equal(lat, np.zeros((self.model.N, 3)))
+
+    def test_near_stop_keeps_heading_and_stops_both_axes(self):
+        for lateral_speed in (-0.9, 0.9):
+            lon, lat = coupled_brake(self.model, [0., 3., -8.], [1., lateral_speed, 0.])
+            stopped = lon[:, 1] == 0.
+            self.assertTrue(stopped.any())
+            self.assertTrue(np.all(abs(lat[:, 1]) <= 0.3 * lon[:, 1] + 1e-10))
+            np.testing.assert_array_equal(lat[stopped, 1:], 0.)
+            self.assertEqual(np.ptp(lat[stopped, 0]), 0.)
+
+    def test_both_holds_reject_intersample_corner_crossing(self):
+        lon = np.column_stack((2. * np.arange(self.model.N), np.full(self.model.N, 10.), np.zeros(self.model.N)))
+        lat = np.zeros_like(lon)
+        crossing = SimpleNamespace(state=lambda time: (-4.286 + 8*time, 2.206 - 2*time, 8.))
+        for planner_type in (CoupledAsyncHAE, SSCPlanner):
+            planner = object.__new__(planner_type)
+            planner.m = self.model
+            planner.qp = SimpleNamespace(k_hard=10)
+            planner.last_lon, planner.last_lat = planner.prev = lon, lat
+            check = planner._prev_still_safe
+            self.assertIsNone(check(SimpleNamespace(obstacles=[crossing]), 0., lon[0], lat[0]))
+            self.assertIsNotNone(check(SimpleNamespace(obstacles=[]), 0., lon[0], lat[0]))
+
+    def test_replay_velocity_matches_bicycle_dynamics(self):
+        plant = BicyclePlant(theta=np.radians(15.), v=10.)
+        derivative = plant._deriv([plant.x, plant.y, plant.theta, plant.v], 0., 0.)
+        np.testing.assert_allclose(_road_velocity(plant), derivative[:2])
 
     def test_success_cancels_stale_result_and_charges_both_solves(self):
         planner = CoupledAsyncHAE(self.model)

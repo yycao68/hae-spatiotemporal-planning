@@ -44,7 +44,7 @@ import numpy as np
 import clarabel
 import scipy.sparse as sp
 
-from common import LON_MARGIN, LON_HALF, LANE_WIDTH, collision
+from common import LON_MARGIN, LON_HALF, LANE_WIDTH, collision, held_step_collides
 from coupled_planner import coupled_brake
 import scenarios as S          # module access: the nuPlan harness rescales EGO_HALF_W
 from scenarios import EGO_LANE, ADJ_LANE, _in_lane, ob_in_lanes, nearest_lane
@@ -264,6 +264,8 @@ class SSCPlanner:
             return None
         lon = np.vstack([lon[1:], lon[-1:] + [lon[-1, 1] * self.m.dt, 0.0, 0.0]])
         lat = np.vstack([lat[1:], lat[-1:]])
+        if held_step_collides(scn.obstacles, t0, X0_lon, X0_lat, lon[0], lat[0], self.m.dt):
+            return None
         for k in range(self.m.N):
             t = t0 + (k + 1) * self.m.dt
             for ob in scn.obstacles:

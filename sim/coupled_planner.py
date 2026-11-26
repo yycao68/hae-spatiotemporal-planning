@@ -741,23 +741,47 @@ class CoupledSingleStageHAE(CoupledSingleStage):
 
 
 def coupled_brake(model, lon_state, lat_state):
-    lateral = np.asarray(lat_state, dtype=float)
-    trajectory = np.empty((model.N, 3))
-    reserve = 0.0
-    if lateral[1] == 0.0 and lateral[2] == 0.0:
-        trajectory[:] = lateral
-    else:
-        accel_cap, jerk_cap = steering_caps(np.r_[lon_state, lateral], 0.0, 8.0)
-        accel_cap = min(accel_cap, max(abs(lateral[2]), A_BUDGET - abs(lon_state[2])))
-        for index in range(model.N):
-            velocity, acceleration = lateral[1:]
-            desired = np.clip(-velocity, -accel_cap, accel_cap)
-            jerk = np.clip((desired - acceleration) / model.dt, -jerk_cap, jerk_cap)
-            lateral = model.A @ lateral + model.B[:, 0] * jerk
-            trajectory[index] = lateral
-        reserve = max(abs(lat_state[2]), np.max(np.abs(trajectory[:, 2])))
-    longitudinal = brake_primitive(model, lon_state, a_target=A_EMERGENCY + reserve, j_limit=8.0)
-    return longitudinal, trajectory
+    """Ramp both accelerations to a common braking peak, then to rest together.
+
+    If that profile cannot meet the limits from the supplied entry state, brake
+    along the instantaneous heading. This emergency branch can reset a normal
+    acceleration at entry; it does not certify jerk continuity across that reset.
+    """
+    if lat_state[1] == 0.0 and lat_state[2] == 0.0:
+        return brake_primitive(model, lon_state, A_EMERGENCY, 8.0), np.tile(lat_state, (model.N, 1))
+    velocity = np.array([lon_state[1], lat_state[1]])
+    accel = np.array([lon_state[2], lat_state[2]])
+    alat_cap, jlat_cap = steering_caps(np.r_[lon_state, lat_state], 0.0, 8.0)
+    jerk_cap = np.array([8.0, jlat_cap])
+    for steps in range(1, model.N // 2 + 1):
+        duration = steps * model.dt
+        peak = -velocity / duration - accel / 2
+        first = (peak - accel) / duration
+        second = -peak / duration
+        if (np.abs(peak).sum() > A_BUDGET or abs(peak[1]) > alat_cap
+                or np.any(np.maximum(abs(first), abs(second)) > jerk_cap)):
+            continue
+        jerks = np.zeros((model.N, 2))
+        jerks[:steps] = first
+        jerks[steps:2 * steps] = second
+        lon = model.propagate(np.asarray(lon_state), jerks[:, 0])
+        lat = model.propagate(np.asarray(lat_state), jerks[:, 1])
+        if np.any(abs(lat[:, 1]) > HEADING_TAN * lon[:, 1] + 1e-10):
+            continue
+        for axis in (lon, lat):
+            axis[2 * steps - 1:, 0] = axis[2 * steps - 1, 0]
+            axis[2 * steps - 1:, 1:] = 0.0
+        return lon, lat
+
+    slope = np.clip(velocity[1] / velocity[0], -HEADING_TAN, HEADING_TAN) if velocity[0] > 0 else 0.0
+    authority = A_BUDGET / (1.0 + abs(slope))
+    if slope:
+        authority = min(authority, alat_cap / abs(slope))
+    entry = [lon_state[0], lon_state[1], np.clip(accel[0], -authority, authority)]
+    lon = brake_primitive(model, entry, -authority, min(8.0, jlat_cap / abs(slope)) if slope else 8.0)
+    lat = slope * lon
+    lat[:, 0] = lat_state[0] + slope * (lon[:, 0] - lon_state[0])
+    return lon, lat
 
 
 def _brake_state(model, X0_lon, x6):
