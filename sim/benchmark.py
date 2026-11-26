@@ -40,6 +40,8 @@ def forward_gap(scn, ego_s, l_ego, t):
 def rollout(planner, scn):
     """One closed-loop episode. Returns metrics dict."""
     m = planner.m
+    if hasattr(planner, "reset"):          # per-episode planner state (async HAE)
+        planner.reset()
     planner.stagnation = getattr(planner, "stagnation", 0)
     planner.last_s = None
     if hasattr(planner, "l1_active"):

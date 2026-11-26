@@ -29,7 +29,7 @@ from common import TripleIntegrator, LON_MARGIN, LANE_WIDTH
 from scenarios import (enumerate_homotopies, build_homotopy, homotopy_builders,
                        nearest_lane, corridor_lane, lane_clear_dist, reach_max,
                        EGO_LANE, ADJ_LANE)
-from planners import brake_primitive, coast_trajectory
+from planners import brake_primitive, coast_trajectory, lateral_settle
 
 BIG = 1e4
 RESID_TOL = 0.2               # max hard-row violation of an unconverged OSQP iterate (m, m/s, m/s^2)
@@ -676,7 +676,7 @@ class CoupledSingleStage:
 
         if X is None:
             lon_traj = coast_trajectory(self.m, X0_lon)
-            lat_traj = np.tile([X0_lat[0], 0, 0], (self.m.N, 1))
+            lat_traj = lateral_settle(self.m, X0_lat, lon_traj)
         else:
             lon_traj, lat_traj = _split(X)
         info["homotopy"] = homo.name

@@ -50,10 +50,8 @@ class _MaxBrake:
         self.m = model
 
     def plan(self, scn, X0_lon, X0_lat, t0):
-        from coupled_planner import A_EMERGENCY
-        from planners import brake_primitive
-        lon = brake_primitive(self.m, X0_lon, a_target=A_EMERGENCY, j_limit=8.0)
-        lat = np.tile([X0_lat[0], 0.0, 0.0], (self.m.N, 1))
+        from coupled_planner import coupled_brake   # = brake_primitive at lateral rest
+        lon, lat = coupled_brake(self.m, X0_lon, X0_lat)
         return lon, lat, {"latency_ms": 0.0}
 
 

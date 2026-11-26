@@ -116,7 +116,9 @@ def run_bicycle_checks() -> dict:
     return {
         "aggressive": aggressive,
         "speed_aware_cap": capped,
-        "pass": aggressive["peak_friction"] > 1.0
+        # the bicycle proxy saturates curvature at the tire limit, so utilization
+        # is clipped at 1.00: "> 1.0" could never hold (2026-11-26); test saturation
+        "pass": aggressive["peak_friction"] >= 1.0 - 1e-6
                 and capped["peak_friction"] < 1.0,
     }
 

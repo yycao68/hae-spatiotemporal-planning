@@ -66,6 +66,14 @@ class CoupledAsyncHAE:
         # off-loop oracle: the synchronous stack, used only to DETERMINE which
         # level resolves a hard cycle and to recover its trajectory + timing.
         self._oracle = CoupledSingleStageHAE(model, v_des)
+        self.reset()
+
+    def reset(self):
+        """Episode start: no mode, no pending recovery, no previous plan. rollout()
+        calls it, so a harness warm-up call cannot leak its escape into the episode
+        (2026-11-26: a warm-up launched a 5 s first-call escape whose stale L4 level
+        held scenario D for 25 cycles; the reported scripts build a fresh planner
+        per episode and were not affected)."""
         self.mode = 0
         self.escape_left = 0
         self.pending_mode = None
