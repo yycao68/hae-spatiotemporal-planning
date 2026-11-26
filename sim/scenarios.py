@@ -89,19 +89,30 @@ class Scenario:
     min_avg_speed: float = 3.0
 
 
+def _pert(rng, noise):
+    """Multiplicative perturbation factor 1 + U(-noise, noise), one independent draw
+    per call: every obstacle position, speed and event time is scaled by +-noise
+    (noise = 0.2 in the tables, i.e. +-20%). Before 2026-11-26 the draw was ADDED
+    (s0 + U(-0.2, 0.2) m, v + U(-0.06, 0.06) m/s, E's cut-in time fixed), i.e.
+    about +-1%, although the paper stated +-20%."""
+    if rng is None or not noise:
+        return lambda: 1.0
+    return lambda: 1.0 + rng.uniform(-noise, noise)
+
+
 def make_scenario_A(rng=None, noise=0.0) -> Scenario:
     """Parallel Blocking Trap."""
-    j = (lambda s: rng.uniform(-noise, noise) if (rng is not None and noise) else 0.0)
+    f = _pert(rng, noise)
     return Scenario(
         name="A_parallel_blocking_trap",
         ego_s=0.0, ego_v=16.7,
         obstacles=[
             # near slow leader in ego lane
-            Obstacle(s0=20.0 + j(0), v=8.3 + 0.3 * j(0), lane0=EGO_LANE),
+            Obstacle(s0=20.0 * f(), v=8.3 * f(), lane0=EGO_LANE),
             # fast approacher from the blind spot of the adjacent lane:
             # the adjacent lane *looks* open ahead (a snapshot is fooled) but B
             # closes the gap in time, so the overtake corridor is infeasible.
-            Obstacle(s0=-4.0 + j(0), v=26.0 + 0.3 * j(0), lane0=ADJ_LANE),
+            Obstacle(s0=-4.0 * f(), v=26.0 * f(), lane0=ADJ_LANE),
         ],
         allow_lane_change=True, sim_T=5.0,
     )
@@ -109,8 +120,7 @@ def make_scenario_A(rng=None, noise=0.0) -> Scenario:
 
 def make_scenario_B(rng=None, noise=0.0) -> Scenario:
     """Aggressive cut-in: comfort braking is insufficient, emergency braking is feasible."""
-    j = (lambda s: rng.uniform(-noise, noise) if (rng is not None and noise) else 0.0)
-    t_cut = 0.4 + (0.2 * j(0) if noise else 0.0)
+    f = _pert(rng, noise)
     return Scenario(
         name="B_aggressive_cut_in",
         ego_s=0.0, ego_v=16.7,
@@ -118,8 +128,8 @@ def make_scenario_B(rng=None, noise=0.0) -> Scenario:
             # Cuts in 19 m ahead at 8 m/s. The safety-priority emergency QP can
             # stop safely, while the comfort-bounded nominal planner is too weak.
             # comfort corridor is infeasible, so a bare QP gives up.
-            Obstacle(s0=19.0 + j(0), v=8.0 + 0.3 * j(0), lane0=ADJ_LANE,
-                     t_cut=max(0.0, t_cut), lane1=EGO_LANE, a_after=0.0),
+            Obstacle(s0=19.0 * f(), v=8.0 * f(), lane0=ADJ_LANE,
+                     t_cut=0.4 * f(), lane1=EGO_LANE, a_after=0.0),
         ],
         allow_lane_change=False, sim_T=5.0,
     )
@@ -127,13 +137,13 @@ def make_scenario_B(rng=None, noise=0.0) -> Scenario:
 
 def make_scenario_E(rng=None, noise=0.0) -> Scenario:
     """Severe cut-in that requires the optimizer-independent L4 stop."""
-    j = (lambda: rng.uniform(-noise, noise) if (rng is not None and noise) else 0.0)
+    f = _pert(rng, noise)
     return Scenario(
         name="E_minimum_risk_stop",
         ego_s=0.0, ego_v=16.7,
         obstacles=[
-            Obstacle(s0=16.0 + j(), v=8.0 + 0.2 * j(), lane0=ADJ_LANE,
-                     t_cut=0.4, lane1=EGO_LANE, a_after=0.0),
+            Obstacle(s0=16.0 * f(), v=8.0 * f(), lane0=ADJ_LANE,
+                     t_cut=0.4 * f(), lane1=EGO_LANE, a_after=0.0),
         ],
         allow_lane_change=False, sim_T=5.0,
     )
@@ -150,12 +160,12 @@ def make_scenario_C(rng=None, noise=0.0) -> Scenario:
 
 def make_scenario_D(rng=None, noise=0.0) -> Scenario:
     """A finite lane-change occupancy resolves a conservative two-lane conflict."""
-    j = (lambda: rng.uniform(-noise, noise) if (rng is not None and noise) else 0.0)
+    f = _pert(rng, noise)
     return Scenario(
         name="D_topology_reconstruction",
         ego_s=0.0, ego_v=12.0,
         obstacles=[
-            Obstacle(s0=20.0 + j(), v=5.0 + 0.2 * j(), lane0=EGO_LANE),
+            Obstacle(s0=20.0 * f(), v=5.0 * f(), lane0=EGO_LANE),
         ],
         allow_lane_change=True, sim_T=5.0, desired_speed=12.0,
         min_avg_speed=8.0,
@@ -219,7 +229,7 @@ def corridor_lane(ego_l: float, target: float) -> float:
 def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                    model, swept: bool = False, current_lane: float = EGO_LANE,
                    merge_step: int | None = None, big: float = 1e4,
-                   rear=None, ego_l_path=None) -> Homotopy:
+                   rear=None, ego_l_path=None, ego_l=None) -> Homotopy:
     """
     Build a longitudinal corridor for a candidate target lane.
 
@@ -263,9 +273,37 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
         follower (the ego already overlaps it, so not merging cannot avoid it).
         The planners call this through solve_footprint_consistent, which
         re-solves until the plan satisfies the corridor of its own lateral path.
+
+    ``ego_l`` (ego lateral position at t0; defaults to rear[0]): enables the
+        ALONGSIDE rule for a candidate that stays in the lane the ego is in. An
+        obstacle that at t0 already overlaps the ego longitudinally
+        (0 <= s_o - ego_s < LON_HALF, one car length between centres) but not
+        laterally (|l_o - ego_l| >= EGO_HALF_W + its half width, true geometry,
+        without LAT_BUFFER) sets no upper bound in this cycle: braking cannot
+        separate two vehicles side by side, and the bound s_o - LON_MARGIN lies
+        behind the ego, so every candidate was infeasible and HAE ran L4 (nuPlan,
+        2026-11-26: adjacent-lane cars in narrow lanes inside the 0.2 m buffer,
+        a pedestrian beside the ego). The rule is re-evaluated every cycle (the
+        normal bound returns once the obstacle is ahead) and does NOT apply to a
+        lane-change candidate, for which a vehicle alongside in the target lane
+        is exactly what must block the merge.
     """
     N, dt = model.N, model.dt
     own = None if rear is None else nearest_lane(rear[0])
+    if ego_l is None and rear is not None:
+        ego_l = rear[0]
+    staying = ego_l is not None and nearest_lane(ego_l) == l_target
+
+    def alongside(ob):
+        if not staying or getattr(ob, "all_lanes", False):
+            return False
+        s_o0, l_o0, _ = ob.state(t0)
+        hw = getattr(ob, "half_w", None)
+        hw = OBS_HALF_W if hw is None else hw
+        return (0.0 <= s_o0 - ego_s < LON_HALF
+                and abs(l_o0 - ego_l) >= EGO_HALF_W + hw)
+
+    skip_ub = {id(ob) for ob in scn.obstacles if alongside(ob)}
     s_ub = np.full(N, big)
     s_lb = np.full(N, ego_s - big)
     forward_gap0 = big
@@ -289,7 +327,8 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                 continue
             s_o0, _, _ = ob.state(t0)
             if s_o0 >= ego_s:
-                s_ub[k] = min(s_ub[k], s_o - LON_MARGIN)
+                if id(ob) not in skip_ub:
+                    s_ub[k] = min(s_ub[k], s_o - LON_MARGIN)
             elif getattr(ob, "follows", True):
                 lb = s_o + LON_MARGIN
                 if rear is not None and (by_footprint or ob_in_lanes(ob, l_o, {own})):

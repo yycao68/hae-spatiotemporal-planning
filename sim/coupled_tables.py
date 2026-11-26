@@ -51,10 +51,17 @@ ABL_SCN = [("C: stale intent", make_scenario_C), ("D: topology trap", make_scena
 
 
 def table1(n_mc):
+    """Per scenario and planner. For the cut-in scenarios (B, E) the physical
+    reference -- maximum braking from t = 0 (the L4 law), see robustness_map --
+    is added: with the +-20% perturbation (2026-11-26) some E draws cannot be
+    avoided by braking at all, which bounds every planner's success."""
+    from robustness_map import _MaxBrake
     out = {}
     for sname, sf in SCN:
         out[sname] = {}
-        for label, cls in T1:
+        rows = T1 + ([("Max-brake bound (reference)", _MaxBrake)]
+                     if sname[0] in "BE" else [])
+        for label, cls in rows:
             r = scenario_success(cls, sf, n_mc=n_mc)
             out[sname][label] = r
             print(f"  [T1] {sname.split(':')[0]:>2} {label:30s} {r['rate']:5.1f}% jerk={r['median_jerk']:.2f}")

@@ -93,6 +93,7 @@ EGO_L, EGO_W = 5.176, 2.297   # nuPlan ego (Chrysler Pacifica)
 PRED_LAT_T = 1.0         # lateral-velocity extrapolation horizon (s)
 ADJ_LO, ADJ_HI = 3.0, 4.0     # accepted adjacent-lane centre offset (m)
 STATIC_SPAN = 1.0        # an agent moving less than this over the window is static (m)
+STATIC_V = 0.3           # ... or slower than this on average (m/s)
 CUT_IN_T = 3.0           # rear contact within this time of entering a lane = cut-in (s)
 FOLLOW_V = 0.5           # a follower behind (sets a lower bound) moves faster than this (m/s)
 FOLLOW_DPSI = np.radians(30.0)   # ... and is within this heading of the ego lane
@@ -518,7 +519,14 @@ def build_window(log, t0, lmap, agents_mode, pred):
             continue
         v = np.einsum("ij,ij->i", tr["vxy"][m], tan)
         yaw_a = tr["yaw"][m]
-        if np.ptp(tr["xy"][m], axis=0).max() < STATIC_SPAN:
+        span = np.ptp(tr["xy"][m], axis=0).max()
+        dur = max(float(np.ptp(tr["t"][m])), 1e-3)
+        # near-static: moved less than STATIC_SPAN, or crawled below STATIC_V on
+        # average. The speed test was added 2026-11-26: a parked 12.8 m bus that
+        # drifted 1.5 m over 17 s (label jitter) kept its per-frame heading, which
+        # jumped 159 -> 123 deg in one frame; the oriented-box test then swept it
+        # into the ego lane and counted an at-fault contact for every planner.
+        if span < STATIC_SPAN or span < STATIC_V * dur:
             # (near-)static object: nuPlan box headings of parked objects jump by up
             # to 180 deg between frames (seen 2026-11-22: a parked van labelled at
             # 177, -2 and 45 deg, whose 45 deg frame reached into the adjacent
@@ -665,7 +673,8 @@ def replay(planner, scn, meta):
     t = 0.0
     s_hist, v_hist, a_hist, l_hist, lat, n_obs, iters = [], [], [], [], [], [], []
     levels = set()
-    fault, rear = None, None
+    fault, rear, other = None, None, None
+    in_contact = set()          # agents overlapping the ego at the previous sample
     min_gap, min_ttc = np.inf, np.inf
     statuses, bk_ms = [], []
     qp = getattr(planner, "qp", None)
@@ -718,6 +727,7 @@ def replay(planner, scn, meta):
         if sim_prev:
             _idm_update(scn, t, Xp[0], Lp[0], Xp[1])
         for alpha in np.linspace(0.1, 1.0, 10):
+            now_overlap = set()
             tau = t + alpha * DT_EXEC
             s_e = Xp[0] + alpha * (X_lon[0] - Xp[0])
             l_e = Lp[0] + alpha * (X_lat[0] - Lp[0])
@@ -742,7 +752,14 @@ def replay(planner, scn, meta):
                     v_o = v0p + alpha * (v1p - v0p)
                 if abs(l_o - l_e) < 0.5 * (EGO_W + a.W) and s_o >= s_e:
                     g = s_o - s_e - 0.5 * (EGO_L + a.L)
-                    min_gap = min(min_gap, g)
+                    # the margin metric is about a LEAD: a box that already overlaps
+                    # the ego longitudinally (g < 0) is a contact, judged by the
+                    # footprint test below. Before 2026-11-26 such overlaps --
+                    # mostly non-reactive logged vehicles driving into a slower ego
+                    # from behind or the side -- entered min_gap at about -5 m and
+                    # made up most margin violations of the coupled planners.
+                    if g >= 0.0:
+                        min_gap = min(min_gap, g)
                     if g > 0 and v_e - v_o > 0.1:
                         min_ttc = min(min_ttc, g / (v_e - v_o))
                 if abs(s_o - s_e) > 0.5 * (EGO_L + a.L) + 3.0 or abs(l_o - l_e) > 0.5 * (EGO_W + a.W) + 3.0:
@@ -754,6 +771,16 @@ def replay(planner, scn, meta):
                 pose = agent_pose(scn, a, tau, s_sim)
                 if pose is None or not obb_overlap(ego_c, ego_h, EGO_L, EGO_W,
                                                    pose[0], pose[1], a.L, a.W):
+                    continue
+                # A contact is classified once, at its FIRST overlapping sample.
+                # Before 2026-11-26 every later sample of the same overlap was
+                # classified again: a non-reactive follower that rear-ended a
+                # slow ego and drove on through it was recorded as a rear contact
+                # and then, once its centre passed the ego's while the ego was a
+                # hair faster, as an at-fault "ahead" contact (both extra HAE
+                # at-fault windows of the main setting, shared with no-HAE).
+                now_overlap.add(id(a))
+                if id(a) in in_contact:
                     continue
                 # Fault (relative to the lane the ego is IN, not the original lane;
                 # before 2026-11-22 |l| > 0.5 made every contact after a completed
@@ -771,12 +798,22 @@ def replay(planner, scn, meta):
                 info_c = dict(t=round(tau, 2), cat=a.cat, ds=round(s_o - s_e, 2),
                               l=round(l_o, 2), l_ego=round(l_e, 2), v_obs=round(v_o, 2),
                               v_ego=round(float(v_e), 2), lane_change=bool(abs(l_e) > 0.5),
-                              kind=kind, reactive=a.reactive)
+                              kind=kind, reactive=a.reactive,
+                              # past the end of the agent's logged track the replay
+                              # extrapolates it straight at its last speed (log_pose);
+                              # flagged so that such contacts can be audited
+                              extrapolated=bool(tau > a.t[-1] + 1e-6))
                 if kind is not None and fault is None:
                     info_c["expert_hits"] = expert_hits(a, meta)
                     fault = info_c
                 elif s_o < s_e and kind is None and rear is None:
                     rear = info_c
+                elif s_o >= s_e and kind is None and other is None:
+                    # agent centre ahead but not closed on by the ego (a faster
+                    # vehicle cutting across / driving through it): not the ego's
+                    # fault and not a rear contact; recorded, not counted as fault
+                    other = info_c
+            in_contact = now_overlap
         t += DT_EXEC
         s_hist.append(X_lon[0]); v_hist.append(X_lon[1]); a_hist.append(X_lon[2])
         l_hist.append(X_lat[0])
@@ -784,7 +821,8 @@ def replay(planner, scn, meta):
     es, ev = meta["expert_s"], meta["expert_v"]
     genuine = (fault is not None and not fault["expert_hits"] and fault["v_ego"] > 0.5)
     return dict(collided=fault is not None, genuine=bool(genuine), coll_info=fault,
-                rear_ended=rear is not None, rear_info=rear, min_gap=float(min_gap),
+                rear_ended=rear is not None, rear_info=rear,
+                other_contact=other is not None, other_info=other, min_gap=float(min_gap),
                 stop_violation=stop_viol is not None, stop_info=stop_viol,
                 hold_brake_cycles=int(n_hold_brake), standstill_l4_cycles=int(n_standstill),
                 min_ttc=float(min_ttc), statuses=statuses[1:], backstop_ms=bk_ms,

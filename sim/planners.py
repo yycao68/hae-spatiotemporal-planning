@@ -240,7 +240,15 @@ class DecoupledBaseline:
 
         Genuine (if small) graph search so its latency reflects the real cost of
         the decoupled path stage.  Obstacles are projected as their *swept* SL
-        footprint over the prediction horizon (the classic SL projection)."""
+        footprint over the prediction horizon (the classic SL projection).
+
+        Where the scenario allows no lane change the path stays in the ego lane.
+        Before 2026-11-26 the lattice always included the adjacent lane, so this
+        baseline changed lane in scenarios B and E (and the mixed / robustness-map
+        cut-ins) and in 224 nuPlan windows without an adjacent same-direction lane,
+        a freedom no other planner had."""
+        if not getattr(scn, "allow_lane_change", True):
+            return EGO_LANE
         s_grid = np.linspace(ego_s + 2.0, ego_s + 80.0, 24)
         lat_grid = np.linspace(ADJ_LANE, 0.5, 7)
         # swept SL occupancy per lane lattice
@@ -284,7 +292,8 @@ class DecoupledBaseline:
         if lat_traj is None:
             lat_traj = np.tile([X0_lat[0], 0, 0], (self.m.N, 1))
         # ---- stage 2: speed (time-blind swept SL corridor in committed lane) ----
-        homo = build_homotopy(scn, ego_s, t0, l_commit, self.m, swept=True)
+        homo = build_homotopy(scn, ego_s, t0, l_commit, self.m, swept=True,
+                              ego_l=float(X0_lat[0]))     # same alongside rule as the others
         v_des = getattr(scn, "desired_speed", self.v_des)
         p_ref, v_ref = cruise_reference(ego_s, v_des, self.m)
         lon_traj, status, _ = self.lon.solve(

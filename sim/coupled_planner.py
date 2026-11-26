@@ -73,6 +73,12 @@ def steering_caps(x0_6, ref_v, jl_nominal):
     speed = max(STEER_V_FLOOR, min(abs(float(x0_6[1])), max(STEER_V_FLOOR, float(ref_v))))
     alat_cap = speed ** 2 * np.tan(STEER_MAX) / WHEELBASE
     jlat_cap = min(float(jl_nominal), speed ** 2 * STEER_RATE_MAX / WHEELBASE)
+    # The cap row also binds the fixed initial state (k = 0). The cap shrinks with
+    # speed, so a lateral acceleration planned on the previous cycle could exceed
+    # this cycle's cap after the ego slowed down, making every QP infeasible by
+    # construction (same failure as the accel floor, see accel_floor). Never cap
+    # below the current lateral acceleration (2026-11-26 review).
+    alat_cap = max(alat_cap, abs(float(x0_6[5])))
     return float(alat_cap), float(jlat_cap)
 
 
@@ -465,6 +471,12 @@ class DirectCoupledOSQP:
             if bk is None:
                 bk = CoupledQP(self.m, **self._bk_kw)
                 _BACKSTOP_CACHE[key] = bk
+            # The cached problem keeps the canonicalization (the expensive part)
+            # but must not carry OSQP's warm start from whatever episode / nuPlan
+            # window this process solved before: with it, borderline windows
+            # depended on the order in which a worker processed them (found
+            # 2026-11-26 when a matrix contact did not reproduce in isolation).
+            bk.prob._solver_cache = {}
             self._bk = bk
         Xb, st, _ = self._bk.solve(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae)
         self.obj_val = self._bk.obj_val

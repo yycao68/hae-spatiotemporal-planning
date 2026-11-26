@@ -44,9 +44,10 @@ import numpy as np
 import clarabel
 import scipy.sparse as sp
 
-from common import LON_MARGIN, LANE_WIDTH, collision
+from common import LON_MARGIN, LON_HALF, LANE_WIDTH, collision
 from coupled_planner import A_EMERGENCY
 from planners import brake_primitive
+import scenarios as S          # module access: the nuPlan harness rescales EGO_HALF_W
 from scenarios import EGO_LANE, ADJ_LANE, _in_lane, ob_in_lanes, nearest_lane
 
 DEG = 5                 # Bezier degree per segment
@@ -205,6 +206,19 @@ class SSCPlanner:
         if abs(target - l0) > 0.3:
             n_change = int(np.ceil(T_LC * abs(target - l0) / LANE_WIDTH / H_SEG))
         s_lo, s_hi, l_lo, l_hi = [], [], [], []
+        # alongside rule, identical to scenarios.build_homotopy: when the candidate
+        # stays in the ego's lane, an obstacle that at t0 overlaps the ego
+        # longitudinally but not laterally sets no upper bound this cycle
+        skip = set()
+        if target == cur:
+            for ob in scn.obstacles:
+                if getattr(ob, "all_lanes", False):
+                    continue
+                s_o0, l_o0, _ = ob.state(t0)
+                hw = getattr(ob, "half_w", None)
+                hw = S.OBS_HALF_W if hw is None else hw
+                if 0.0 <= s_o0 - ego_s < LON_HALF and abs(l_o0 - l0) >= S.EGO_HALF_W + hw:
+                    skip.add(id(ob))
         for i in range(self.n_seg):
             changing = i < n_change
             lanes = {cur, target} if changing else {target}
@@ -219,7 +233,8 @@ class SSCPlanner:
                     if not ob_in_lanes(ob, l_o, lanes):
                         continue
                     if ob.state(t0)[0] >= ego_s:
-                        hi = min(hi, s_o - LON_MARGIN)
+                        if id(ob) not in skip:
+                            hi = min(hi, s_o - LON_MARGIN)
                     elif getattr(ob, "follows", True):
                         # behind: only a follower sets a lower bound (same rule
                         # as the coupled corridor, scenarios.build_homotopy)

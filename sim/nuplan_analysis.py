@@ -61,6 +61,7 @@ def planner_table(W, key):
         any_at_fault=cluster_ci(W, lambda w: w[key]["collided"]),
         margin_violation=cluster_ci(W, lambda w: margin_violation(w[key])),
         rear_ended=cluster_ci(W, lambda w: w[key]["rear_ended"]),
+        other_contact=cluster_ci(W, lambda w: w[key].get("other_contact", False)),
         escape_windows=cluster_ci(W, lambda w: bool(w[key]["levels"])
                                   or w[key].get("hold_brake_cycles", 0) > 0),
         stop_violation=cluster_ci(W, lambda w: w[key].get("stop_violation", False)),
