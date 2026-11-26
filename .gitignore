@@ -23,3 +23,6 @@ sim/figs/scenario_A.png
 sim/figs/reach_invariant.png
 sim/figs/reach_tube.png
 .DS_Store
+*.xdv
+# raw per-window nuPlan replay outputs (74 MB; regenerate with sim/nuplan_replay.py)
+sim/nuplan_results/*_d0*.json

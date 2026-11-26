@@ -174,13 +174,52 @@ class Homotopy:
     forward_gap0: float         # snapshot forward gap in the target lane (time-blind metric)
 
 
-def _in_lane(l_obs: float, l_lane: float) -> bool:
-    return abs(l_obs - l_lane) < LAT_HALF + 0.5
+# Lane membership of an obstacle: the obstacle overlaps a lane if its centre is
+# closer to the lane centre than ego half-width + obstacle half-width + buffer.
+# Defaults (both half-widths CAR_WID/2 = LAT_HALF/2, buffer 0.5) give the original
+# LAT_HALF + 0.5 = 2.5 m test exactly; the nuPlan evaluation sets EGO_HALF_W to the
+# real ego and gives each obstacle its own half_w.
+EGO_HALF_W = LAT_HALF / 2
+OBS_HALF_W = LAT_HALF / 2
+LAT_BUFFER = 0.5
+
+
+def _in_lane(l_obs: float, l_lane: float, half_w: float | None = None) -> bool:
+    hw = OBS_HALF_W if half_w is None else half_w
+    return abs(l_obs - l_lane) < EGO_HALF_W + hw + LAT_BUFFER
+
+
+def lane_clear_dist(half_w: float | None = None) -> float:
+    """Lateral distance from a lane centre beyond which the ego no longer
+    overlaps an obstacle in that lane (same test as _in_lane)."""
+    return EGO_HALF_W + (OBS_HALF_W if half_w is None else half_w) + LAT_BUFFER
+
+
+def ob_in_lanes(ob, l_o: float, lanes) -> bool:
+    """Obstacle `ob` (predicted lateral position l_o) constrains any lane in
+    `lanes`. Obstacles flagged all_lanes (stop lines) constrain every lane."""
+    if getattr(ob, "all_lanes", False):
+        return True
+    hw = getattr(ob, "half_w", None)
+    return any(_in_lane(l_o, L, hw) for L in lanes)
+
+
+def nearest_lane(l: float) -> float:
+    return EGO_LANE if abs(l - EGO_LANE) <= abs(l - ADJ_LANE) else ADJ_LANE
+
+
+def corridor_lane(ego_l: float, target: float) -> float:
+    """`current_lane` argument for build_homotopy: the lane other than the target
+    if the ego still overlaps it (then both lanes constrain the station), else the
+    target itself. For an ego in EGO_LANE this is the original behaviour."""
+    other = ADJ_LANE if target == EGO_LANE else EGO_LANE
+    return other if abs(ego_l - other) < lane_clear_dist() else target
 
 
 def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                    model, swept: bool = False, current_lane: float = EGO_LANE,
-                   merge_step: int | None = None, big: float = 1e4) -> Homotopy:
+                   merge_step: int | None = None, big: float = 1e4,
+                   rear=None, ego_l_path=None) -> Homotopy:
     """
     Build a longitudinal corridor for a candidate target lane.
 
@@ -196,8 +235,37 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
         projection.  Each obstacle blocks its whole swept station interval, which
         collapses the upper bound to a constant wall at the obstacle's nearest
         station -- the well-known source of decoupling over-conservatism.
+
+    An obstacle BEHIND the ego sets a lower bound only if it is a follower
+        (``ob.follows``, default True): a same-direction vehicle that would run
+        into the ego if it braked. Objects flagged follows=False (pedestrians,
+        cyclists, cross traffic passing behind; set by the nuPlan replay) only
+        made the corridor infeasible and forced an emergency stop in front of
+        them. All synthetic obstacles keep the default.
+
+    ``rear=(ego_l, reach)`` (given by the coupled planners): a follower already in
+        the lane holding the ego centre cannot be avoided by not merging, so its
+        lower bound is capped at ``reach`` (the station the ego reaches at full
+        acceleration, reach_max): the corridor then asks the ego to pull away as
+        hard as it can instead of turning infeasible and escalating to an
+        emergency brake in front of the follower. Followers in a lane the ego is
+        entering keep the hard bound (the ego must not cut in ahead of them).
+
+    ``ego_l_path`` ((N,) planned ego lateral position per step, optional): lane
+        membership alone is judged against lane CENTRES, so an ego whose centre is
+        in its lane but whose footprint crosses the lane line (an aborted or
+        partial lane change) ignored a vehicle in the neighbouring lane that was
+        laterally within reach of the ego's actual footprint (nuPlan full matrix,
+        2026-11-24: the dominant HAE collision, ego straddling the line and struck
+        by an adjacent-lane follower). An obstacle laterally within
+        lane_clear_dist of the planned ego position at step k also constrains step
+        k; a follower included this way is capped at ``reach`` like an own-lane
+        follower (the ego already overlaps it, so not merging cannot avoid it).
+        The planners call this through solve_footprint_consistent, which
+        re-solves until the plan satisfies the corridor of its own lateral path.
     """
     N, dt = model.N, model.dt
+    own = None if rear is None else nearest_lane(rear[0])
     s_ub = np.full(N, big)
     s_lb = np.full(N, ego_s - big)
     forward_gap0 = big
@@ -212,13 +280,21 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
             lanes = {current_lane, l_target}
         for ob in scn.obstacles:
             s_o, l_o, _ = ob.state(t)
-            if not any(_in_lane(l_o, L) for L in lanes):
+            by_lane = ob_in_lanes(ob, l_o, lanes)
+            by_footprint = (not by_lane and ego_l_path is not None
+                            and not getattr(ob, "all_lanes", False)
+                            and abs(l_o - ego_l_path[k])
+                            < lane_clear_dist(getattr(ob, "half_w", None)))
+            if not (by_lane or by_footprint):
                 continue
             s_o0, _, _ = ob.state(t0)
             if s_o0 >= ego_s:
                 s_ub[k] = min(s_ub[k], s_o - LON_MARGIN)
-            else:
-                s_lb[k] = max(s_lb[k], s_o + LON_MARGIN)
+            elif getattr(ob, "follows", True):
+                lb = s_o + LON_MARGIN
+                if rear is not None and (by_footprint or ob_in_lanes(ob, l_o, {own})):
+                    lb = min(lb, rear[1][k])
+                s_lb[k] = max(s_lb[k], lb)
 
     if swept:                       # collapse to a static wall (SL projection)
         ub = s_ub.min()
@@ -229,14 +305,51 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
     initial_lanes = {current_lane, l_target}
     for ob in scn.obstacles:
         s_o0, l_o0, _ = ob.state(t0)
-        if any(_in_lane(l_o0, L) for L in initial_lanes) and s_o0 >= ego_s:
+        if ob_in_lanes(ob, l_o0, initial_lanes) and s_o0 >= ego_s:
             forward_gap0 = min(forward_gap0, s_o0 - ego_s)
     return Homotopy(name=f"lane@{l_target:.1f}", l_target=l_target,
                     s_lb=s_lb, s_ub=s_ub, forward_gap0=forward_gap0)
 
 
-def enumerate_homotopies(scn: Scenario, ego_s: float, t0: float, model) -> list:
+def reach_max(x_lon, model, a_max: float = 3.0, j_max: float = 5.0,
+              backoff: float = 0.1) -> np.ndarray:
+    """(N,) station the ego reaches at steps 1..N accelerating as hard as the
+    QP allows (accel ramps to a_max at jerk j_max), minus a small backoff so a
+    lower bound capped at it stays strictly feasible."""
+    s, v, a = (float(x) for x in np.asarray(x_lon, float)[:3])
+    out = np.empty(model.N)
+    for k in range(model.N):
+        j = float(np.clip((a_max - a) / model.dt, -j_max, j_max))
+        s += v * model.dt + 0.5 * a * model.dt ** 2 + j * model.dt ** 3 / 6.0
+        v += a * model.dt + 0.5 * j * model.dt ** 2
+        a += j * model.dt
+        out[k] = s - backoff * (k + 1)
+    return out
+
+
+def enumerate_homotopies(scn: Scenario, ego_s: float, t0: float, model,
+                         ego_l: float | None = None, rear=None) -> list:
+    """Candidate lanes. The corridor of every candidate also respects every lane
+    the ego currently overlaps (corridor_lane); ego_l=None keeps the old
+    behaviour (current lane = EGO_LANE)."""
     lanes = [EGO_LANE]
     if scn.allow_lane_change:
         lanes.append(ADJ_LANE)
-    return [build_homotopy(scn, ego_s, t0, L, model) for L in lanes]
+    return [build_homotopy(scn, ego_s, t0, L, model,
+                           current_lane=EGO_LANE if ego_l is None else corridor_lane(ego_l, L),
+                           rear=rear)
+            for L in lanes]
+
+
+def homotopy_builders(scn: Scenario, ego_s: float, t0: float, model,
+                      ego_l: float, rear=None) -> list:
+    """The candidates of enumerate_homotopies as (l_target, build) pairs, where
+    build(ego_l_path) returns the corridor for a given planned lateral path (None:
+    lane membership only). Used with solve_footprint_consistent."""
+    lanes = [EGO_LANE]
+    if scn.allow_lane_change:
+        lanes.append(ADJ_LANE)
+    return [(L, (lambda path, L=L: build_homotopy(
+                scn, ego_s, t0, L, model, current_lane=corridor_lane(ego_l, L),
+                rear=rear, ego_l_path=path)))
+            for L in lanes]

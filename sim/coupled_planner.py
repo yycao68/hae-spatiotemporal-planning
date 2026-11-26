@@ -26,17 +26,25 @@ import cvxpy as cp
 import scipy.sparse as sp
 
 from common import TripleIntegrator, LON_MARGIN, LANE_WIDTH
-from scenarios import (enumerate_homotopies, build_homotopy,
+from scenarios import (enumerate_homotopies, build_homotopy, homotopy_builders,
+                       nearest_lane, corridor_lane, lane_clear_dist, reach_max,
                        EGO_LANE, ADJ_LANE)
 from planners import brake_primitive, coast_trajectory
 
 BIG = 1e4
+RESID_TOL = 0.2               # max hard-row violation of an unconverged OSQP iterate (m, m/s, m/s^2)
 A_BUDGET = 8.0                 # shared |a_s|+|a_l| friction-circle budget (m/s^2)
 A_EMERGENCY = -8.0             # emergency longitudinal deceleration authority
 WHEELBASE = 2.8                # bicycle replay wheelbase (m)
 STEER_MAX = 0.52               # steering angle limit (~30 deg)
 STEER_RATE_MAX = 0.6           # steering-rate limit (rad/s)
-STEER_V_FLOOR = 5.0            # conservative design speed floor for linear caps
+STEER_V_FLOOR = 5.0            # design speed floor for the linear steering caps
+# Heading bound |v_l| <= HEADING_TAN * v_s on every predicted state (k >= 1):
+# linear with constant coefficients, so the constraint matrix stays fixed. Without
+# it the point-mass lateral axis could slide sideways at walking speed (the
+# steering caps use STEER_V_FLOOR, so they do not shrink below 5 m/s): on nuPlan
+# the ego moved 2-3.5 m laterally at 0.75 m/s (found 2026-11-22). 0.3 ~ 17 deg.
+HEADING_TAN = 0.3
 
 # QP backend for the closed-loop planner: "direct" drives OSQP through its C API
 # (sparse CSC assembled once, only q,l,u updated -> ~4x faster per solve); "cvxpy"
@@ -68,6 +76,38 @@ def steering_caps(x0_6, ref_v, jl_nominal):
     return float(alat_cap), float(jlat_cap)
 
 
+def accel_floor(a0, amin, j_max, dt, N):
+    """(N,) longitudinal acceleration floor of steps 0..N-1: amin, relaxed to the
+    jerk-limited recovery envelope a0 + j_max * k * dt where the current
+    acceleration a0 is already below amin (after an L4 / emergency brake at
+    -8 m/s^2). Before 2026-11-23 the floor was amin at every step INCLUDING the
+    initial state, so a nominal (amin = -5) QP started during a brake was
+    infeasible by construction: the brake could only be left once the ego had
+    stopped (masked until then by accepting primal-infeasible iterates)."""
+    return np.minimum(amin, float(a0) + j_max * dt * np.arange(N))
+
+
+def road_clear(scn, t0, ego_s, ego_l, clear_lat, clear_range):
+    """Clear-road test of the L1 watchdog: no obstacle ahead within clear_range
+    that is laterally closer than clear_lat (stop lines block every lane)."""
+    for ob in scn.obstacles:
+        s_o, l_o, _ = ob.state(t0)
+        if s_o < ego_s or s_o - ego_s > clear_range:
+            continue
+        if getattr(ob, "all_lanes", False) or abs(l_o - ego_l) < clear_lat:
+            return False
+    return True
+
+
+def obj_constant(N, w_v, w_l, ref_v, l_target):
+    """Constant part of the tracking cost sum_k w_v (v_k - v_ref)^2 + w_l (l_k - L)^2
+    (k = 0..N-1) that the QP drops (it only changes q). Candidate lanes are ranked
+    by objective value, so it must be added back: without it the l_target = -3.5 m
+    candidate was credited N w_l L^2 = 1960 and won even on an empty road, i.e. the
+    coupled planners changed lane without any reason (found 2026-11-25)."""
+    return N * (w_v * ref_v ** 2 + w_l * l_target ** 2)
+
+
 def make_qp(model, **kw):
     return (DirectCoupledOSQP(model, **kw) if QP_BACKEND == "direct"
             else CoupledQP(model, **kw))
@@ -83,6 +123,8 @@ class CoupledQP:
         N = model.N
         self.N, self.k_hard = N, k_hard
         self.jl_nominal = jl_max
+        self.j_max = j_max
+        self._w_v, self._w_l = w_v, w_l
         A1 = model.A; B1 = model.B
         self.A = sp.block_diag([A1, A1]).toarray()      # 6x6
         self.B = sp.block_diag([B1, B1]).toarray()      # 6x2
@@ -97,7 +139,7 @@ class CoupledQP:
         self.s_max = cp.Parameter(N)
         self.l_tgt = cp.Parameter(N)                    # lateral target per step
         self.ref_v = cp.Parameter(nonneg=True)
-        self.amin = cp.Parameter(nonpos=True)           # longitudinal accel floor
+        self.amin = cp.Parameter(N, nonpos=True)        # longitudinal accel floor per step (accel_floor)
         self.c_hae = cp.Parameter(N)                    # HAE linear cost on station
         self.alat_abs_max = cp.Parameter(nonneg=True)    # steering-angle feasibility cap
         self.jl_abs_max = cp.Parameter(nonneg=True)      # steering-rate feasibility cap
@@ -111,7 +153,7 @@ class CoupledQP:
             cost += w_j * cp.sum_squares(self.U[:, k])
             cons += [self.X[:, k + 1] == self.A @ self.X[:, k] + self.B @ self.U[:, k]]
             cons += [self.X[1, k] >= 0.0, self.X[1, k] <= v_max]
-            cons += [self.X[2, k] <= a_max, self.X[2, k] >= self.amin]
+            cons += [self.X[2, k] <= a_max, self.X[2, k] >= self.amin[k]]
             cons += [self.X[5, k] <= self.alat_abs_max,
                      self.X[5, k] >= -self.alat_abs_max]
             cons += [cp.abs(self.X[2, k]) + cp.abs(self.X[5, k]) <= A_BUDGET]   # coupled budget
@@ -131,6 +173,9 @@ class CoupledQP:
             # keep lateral on the road (wide hard bound)
             cons += [self.X[3, k + 1] >= ADJ_LANE - 1.0,
                      self.X[3, k + 1] <= EGO_LANE + 1.0]
+            # heading bound (no sideways sliding at low speed)
+            cons += [self.X[4, k + 1] <= HEADING_TAN * self.X[1, k + 1],
+                     -self.X[4, k + 1] <= HEADING_TAN * self.X[1, k + 1]]
         cost += self.c_hae @ self.X[0, :N]               # HAE linear-cost injection
 
         self.prob = cp.Problem(cp.Minimize(cost), cons)
@@ -140,8 +185,23 @@ class CoupledQP:
     def w(x):
         return x
 
+    def _obj_const(self):
+        """The tracking constant N (w_v v_ref^2 + w_l l_target^2) dropped from the
+        DPP cost. It differs between candidate lanes (l_target 0 vs -3.5), so the
+        objectives of different candidates are comparable only with it added back
+        (see DirectCoupledOSQP.obj_constant)."""
+        return obj_constant(self.N, self._w_v, self._w_l,
+                            float(self.ref_v.value), float(self.l_tgt.value[0]))
+
     def _residual_ok(self, X, s_lb, s_ub):
         if X is None:
+            return False
+        # every constraint, not only the hard corridor (see DirectCoupledOSQP)
+        try:
+            viol = max(float(np.max(c.violation())) for c in self.prob.constraints)
+        except (ValueError, TypeError):
+            return False
+        if not np.isfinite(viol) or viol > 1e-2:
             return False
         if self.k_hard == 0:                    # all-soft variant: nothing hard to check
             return True
@@ -164,7 +224,7 @@ class CoupledQP:
         self.s_max.value = s_ub
         self.l_tgt.value = np.full(N, float(l_target))
         self.ref_v.value = max(0.0, float(ref_v))
-        self.amin.value = min(0.0, float(amin))
+        self.amin.value = accel_floor(x0_6[2], min(0.0, float(amin)), self.j_max, self.m.dt, N)
         self.c_hae.value = np.zeros(N) if c_hae is None else np.asarray(c_hae, float)
         alat_cap, jlat_cap = steering_caps(x0_6, self.ref_v.value, self.jl_nominal)
         self.alat_abs_max.value = alat_cap
@@ -181,7 +241,7 @@ class CoupledQP:
         except cp.error.SolverError:
             pass
         if self._residual_ok(self.X.value, s_lb, s_ub):
-            self.obj_val = float(self.prob.value)
+            self.obj_val = float(self.prob.value) + self._obj_const()
             return self.X.value, "optimal", time.perf_counter() - t0
         # Fallback to the exact (SCS) solver: OSQP can mis-flag this larger coupled
         # QP as infeasible at states an exact solver handles. Only after SCS also
@@ -193,7 +253,7 @@ class CoupledQP:
             return None, "solver_error", time.perf_counter() - t0
         dt = time.perf_counter() - t0
         if self._residual_ok(self.X.value, s_lb, s_ub):
-            self.obj_val = float(self.prob.value)
+            self.obj_val = float(self.prob.value) + self._obj_const()
             return self.X.value, "optimal_scs", dt
         self.obj_val = np.inf
         return None, self.prob.status, dt
@@ -216,6 +276,7 @@ class DirectCoupledOSQP:
         self.N, self.k_hard = N, k_hard
         self.w_v, self.w_l, self.w_slack = w_v, w_l, w_slack
         self.jl_nominal = jl_max
+        self.j_max = j_max
         self._bk = None                       # lazy CVXPY/SCS backstop
         self._bk_kw = dict(k_hard=k_hard, v_max=v_max, a_max=a_max, j_max=j_max,
                            jl_max=jl_max, w_v=w_v, w_l=w_l, w_j=w_j, w_slack=w_slack)
@@ -237,6 +298,7 @@ class DirectCoupledOSQP:
             Pd[xi(k) + 1] = 2 * w_v; Pd[xi(k) + 3] = 2 * w_l
             Pd[ui(k) + 0] = 2 * w_j; Pd[ui(k) + 1] = 2 * w_j
         P = sp.diags(Pd).tocsc()
+        self.Pd = Pd                          # diagonal Hessian (objective evaluation)
         self.q = np.zeros(nz)
 
         rows, cols, vals, lo, up = [], [], [], [], []
@@ -271,6 +333,9 @@ class DirectCoupledOSQP:
             add([(ui(k) + 0, 1.0)], -j_max, j_max)
             self.r_lat_jerk.append(r); add([(ui(k) + 1, 1.0)], -jl_max, jl_max)
             add([(xi(k + 1) + 3, 1.0)], ADJ_LANE - 1.0, EGO_LANE + 1.0)
+            # heading bound |v_l| <= HEADING_TAN * v_s (constant coefficients)
+            add([(xi(k + 1) + 4, 1.0), (xi(k + 1) + 1, -HEADING_TAN)], -np.inf, 0.0)
+            add([(xi(k + 1) + 4, -1.0), (xi(k + 1) + 1, -HEADING_TAN)], -np.inf, 0.0)
         self.r_hard, self.r_lo, self.r_hi = [], [], []
         for k in range(N):
             if k < k_hard:
@@ -292,14 +357,29 @@ class DirectCoupledOSQP:
         self.r_lat_jerk = np.array(self.r_lat_jerk, int)
         self.r_hard = np.array(self.r_hard, int)
         self.r_lo = np.array(self.r_lo, int); self.r_hi = np.array(self.r_hi, int)
+        self._ws = None                       # last converged (x, y) for warm starts
         self.prob = osqp.OSQP()
         self.prob.setup(P, self.q, self.A, self.l, self.u, verbose=False,
                         eps_abs=5e-4, eps_rel=5e-4, max_iter=6000, polish=True,
                         eps_prim_inf=1e-8, eps_dual_inf=1e-8, warm_start=True)
 
-    def _residual_ok(self, X, s_lb, s_ub):
+    def _residual_ok(self, X, s_lb, s_ub, xr=None):
+        """Accept an iterate if it satisfies the hard corridor; an iterate OSQP
+        did not report as solved (time limit, max_iter, infeasible) is passed as
+        `xr` and must in addition satisfy every hard constraint row (dynamics,
+        speed/accel/jerk/heading bounds) to RESID_TOL. Before 2026-11-23 only the
+        corridor was checked, so a primal-infeasible iterate inside the corridor
+        was executed -- e.g. after an L4 brake (a0 = -8 < a_min) it drove the ego
+        backwards at -1.3 m/s."""
         if X is None:
             return False
+        if xr is not None:
+            r = self.A @ xr
+            tol = RESID_TOL + 1e-3 * np.abs(r)
+            bad = (r < self.l - tol) | (r > self.u + tol)
+            bad[self.r_lo] = False; bad[self.r_hi] = False   # soft (slacked) corridor
+            if bad.any():
+                return False
         if self.k_hard == 0:
             return True
         s = X[0, 1:self.k_hard + 1]
@@ -328,7 +408,7 @@ class DirectCoupledOSQP:
             q[self.iq_sig] = self.w_slack
         l, u = self.l, self.u
         l[self.r_init:self.r_init + 6] = x0_6; u[self.r_init:self.r_init + 6] = x0_6
-        l[self.r_accel] = amin
+        l[self.r_accel] = accel_floor(x0_6[2], amin, self.j_max, self.m.dt, N)
         alat_cap, jlat_cap = steering_caps(x0_6, ref_v, self.jl_nominal)
         l[self.r_lat_accel] = -alat_cap; u[self.r_lat_accel] = alat_cap
         l[self.r_lat_jerk] = -jlat_cap; u[self.r_lat_jerk] = jlat_cap
@@ -344,6 +424,15 @@ class DirectCoupledOSQP:
             return self._backstop(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0)
         self.prob.update(q=q, l=l, u=u)
         res = self.prob.solve()
+        # Warm start only from a CONVERGED solve: an infeasible or capped solve
+        # leaves a far-off iterate behind, and the next candidate warm-started
+        # from it (e.g. the open lane right after the blocked one) then failed to
+        # converge within the async primary's iteration cap and returned a poor
+        # iterate (before 2026-11-23). Restore the last converged primal/dual.
+        if res.info.status_val in (1, 2):
+            self._ws = (res.x.copy(), res.y.copy())
+        elif self._ws is not None:
+            self.prob.warm_start(x=self._ws[0], y=self._ws[1])
         # Accept by residual rather than by status code: a time-limited iterate
         # (status "time_limit_reached", used by the async primary) that already
         # satisfies the hard corridor is a valid plan and must not be discarded
@@ -351,8 +440,13 @@ class DirectCoupledOSQP:
         xr = res.x
         X = (xr[:6 * (N + 1)].reshape(N + 1, 6).T
              if xr is not None and np.all(np.isfinite(xr[:6 * (N + 1)])) else None)
-        if self._residual_ok(X, s_lb, s_ub):
-            self.obj_val = float(res.info.obj_val) if np.isfinite(res.info.obj_val) else 0.0
+        solved = res.info.status_val in (1, 2)          # solved / solved inaccurate
+        if self._residual_ok(X, s_lb, s_ub, None if (solved or X is None) else xr):
+            # objective of the ACCEPTED iterate (also for an unconverged one, whose
+            # res.info.obj_val may be nan -- it was replaced by 0 before, i.e. the
+            # best possible score) plus the dropped tracking constant (obj_constant)
+            self.obj_val = (0.5 * float(xr @ (self.Pd * xr)) + float(q @ xr)
+                            + obj_constant(N, self.w_v, self.w_l, ref_v, float(l_target)))
             return X, "optimal", time.perf_counter() - t0
         if not backstop:
             self.obj_val = np.inf
@@ -375,6 +469,96 @@ class DirectCoupledOSQP:
         Xb, st, _ = self._bk.solve(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae)
         self.obj_val = self._bk.obj_val
         return Xb, ("optimal_scs" if Xb is not None else st), time.perf_counter() - t0
+
+
+FOOTPRINT_ITERS = 3           # re-solves allowed for footprint consistency
+
+
+def corridor_satisfied(qp, X, homo, tol=5e-3):
+    """X satisfies homo's corridor over the certified hard window."""
+    kh = getattr(qp, "k_hard", qp.m.N if hasattr(qp, "m") else len(homo.s_lb))
+    s = X[0, 1:kh + 1]
+    return bool(np.all(s <= np.asarray(homo.s_ub)[:kh] + tol)
+                and np.all(s >= np.asarray(homo.s_lb)[:kh] - tol))
+
+
+def solve_footprint_consistent(qp, build, x6, l_target, ref_v, amin=-5.0, c_hae=None,
+                               max_iter=FOOTPRINT_ITERS, **kw):
+    """Solve on build(None) (lane membership), then rebuild the corridor from the
+    plan's own lateral path (build(X[3, 1:]), see build_homotopy ego_l_path) and
+    re-solve until the plan satisfies the corridor of the path it drives. A plan
+    whose lateral path never crosses into another obstacle's reach is accepted
+    after one solve (no extra cost). Returns (homo, X or None, status)."""
+    homo = build(None)
+    for _ in range(max_iter):
+        X, st, _ = qp.solve(x6, homo.s_lb, homo.s_ub, l_target, ref_v, amin, c_hae, **kw)
+        if X is None:
+            return homo, None, st
+        h2 = build(X[3, 1:])
+        if corridor_satisfied(qp, X, h2):
+            return h2, X, st
+        homo = h2
+    return homo, None, "infeasible"
+
+
+def merge_topology(qp, scn, ego_s, t0, x6, target, model, ref_v, backstop=True,
+                   max_iter=6):
+    """L2 corridor with a finite merge interval that is CONSISTENT with the
+    planned lateral motion.
+
+    build_homotopy(merge_step=m) stops constraining the station by the current
+    lane after step m. A fixed guess of m does not match the lateral motion the QP
+    realizes, so without a check the plan may pass a current-lane obstacle while
+    the ego still overlaps that lane. After each solve, the step
+    from which the planned lateral position stays clear of the current lane is
+    taken as the new merge step and the QP is re-solved, until the corridor and
+    the lateral trajectory agree (a later merge step only tightens the corridor).
+    Returns (homotopy, X) or (None, None)."""
+    l_now = float(x6[3])
+    cur = corridor_lane(l_now, target)
+    # Start from the EARLIEST merge step and raise it to the first step consistent
+    # with the planned lateral motion (raising m only tightens the corridor, so the
+    # loop stops at the least conservative consistent merge). Before 2026-11-23 the
+    # start was ceil(4 * remaining / lane width) and m was only ever raised: once
+    # the ego was mid-change that guess lay AFTER the step at which the previous
+    # plan had already cleared the lane, so the corridor that plan satisfied was
+    # rejected and the lane change ended in an L4 stop between the lanes
+    # (scenario A, found when the min_avg_speed gate on L2 was removed).
+    m = 0                       # 0: the first planned state already clears the lane
+    clear = lane_clear_dist()
+    N = model.N
+    rear = (l_now, reach_max(x6[:3], model))
+    path = None                 # planned lateral path for the footprint test (build_homotopy)
+    kw = {} if backstop else {"backstop": False}   # CoupledQP has no flag
+    for _ in range(max_iter):
+        homo = build_homotopy(scn, ego_s, t0, target, model,
+                              current_lane=cur, merge_step=m, rear=rear,
+                              ego_l_path=path)
+        X, _, _ = qp.solve(x6, homo.s_lb, homo.s_ub, target, max(5.0, ref_v), **kw)
+        if X is None:
+            return None, None
+        # the plan must also satisfy the corridor of its own lateral path
+        h_fp = build_homotopy(scn, ego_s, t0, target, model,
+                              current_lane=cur, merge_step=m, rear=rear,
+                              ego_l_path=X[3, 1:])
+        fp_ok = corridor_satisfied(qp, X, h_fp)
+        if target == cur:
+            if fp_ok:
+                return h_fp, X
+            path = X[3, 1:]
+            continue
+        # horizon step k <-> state X[:, k+1] (as in build_homotopy)
+        far = np.abs(X[3, 1:N + 1] - cur) >= clear
+        if far.all():
+            k_clear = 0
+        else:
+            last_near = int(np.nonzero(~far)[0].max())
+            k_clear = last_near + 1          # = N if never clear: whole horizon
+        if k_clear <= m and fp_ok:
+            return h_fp, X
+        m = max(m, k_clear)
+        path = X[3, 1:]
+    return None, None
 
 
 def _split(X):
@@ -418,9 +602,10 @@ class CoupledSingleStage:
     def _solve_candidates(self, scn, X0_lon, t0, x6, ref_v, amin=-5.0, c_hae=None):
         ego_s = X0_lon[0]
         results = []
-        for homo in enumerate_homotopies(scn, ego_s, t0, self.m):
-            X, status, _ = self.qp.solve(x6, homo.s_lb, homo.s_ub,
-                                         homo.l_target, ref_v, amin, c_hae)
+        for L, build in homotopy_builders(scn, ego_s, t0, self.m, ego_l=x6[3],
+                                          rear=(x6[3], reach_max(x6[:3], self.m))):
+            homo, X, status = solve_footprint_consistent(self.qp, build, x6, L,
+                                                         ref_v, amin, c_hae)
             obj = self.qp.obj_val if X is not None else np.inf
             results.append((homo, X, status, obj))
         return results
@@ -429,7 +614,11 @@ class CoupledSingleStage:
         t_start = time.perf_counter()
         ego_s = X0_lon[0]
         x6 = self._x6(X0_lon, X0_lat)
-        v_des = self.L1_VREF if self.l1_active else getattr(scn, "desired_speed", self.v_des)
+        # L1 only RAISES a stale (too low) speed intent to L1_VREF; it never caps a
+        # valid one (before 2026-11-22 an L1 activation pinned v_des at 5 m/s for
+        # the rest of the run because l1_active is never cleared).
+        v_nom = getattr(scn, "desired_speed", self.v_des)
+        v_des = max(self.L1_VREF, v_nom) if self.l1_active else v_nom
         info = {"escaped": False, "escape_level": 0, "aeb": False}
 
         results = self._solve_candidates(scn, X0_lon, t0, x6, v_des)
@@ -446,7 +635,6 @@ class CoupledSingleStage:
         # L2: replace a feasible-but-slow topology with a reconstructed merge
         if (self.use_hae and self.max_escape_level >= 2 and X is not None
                 and scn.allow_lane_change
-                and getattr(scn, "min_avg_speed", 3.0) > 3.0
                 and X[1, min(14, self.m.N)] < self.L2_RATIO * max(1.0, v_des)):
             h2, X2, st2 = self._topology(scn, X0_lon, t0, x6, v_des)
             if X2 is not None and X2[1, min(14, self.m.N)] > X[1, min(14, self.m.N)] + self.L2_GAIN:
@@ -460,15 +648,13 @@ class CoupledSingleStage:
         else:
             self.stagnation = max(0, self.stagnation - 1)
         self.last_s = ego_s
-        clear_ahead = all(ob.state(t0)[0] < ego_s or
-                          abs(ob.state(t0)[1] - X0_lat[0]) >= self.CLEAR_LAT or
-                          ob.state(t0)[0] - ego_s > self.CLEAR_RANGE
-                          for ob in scn.obstacles)
+        clear_ahead = road_clear(scn, t0, ego_s, X0_lat[0], self.CLEAR_LAT, self.CLEAR_RANGE)
         predicted_stall = X is not None and X[1, min(9, self.m.N)] < self.STALL_V
         if (self.use_hae and self.max_escape_level >= 1 and X is not None
                 and clear_ahead and (self.stagnation >= self.STALL_COUNT or predicted_stall)):
             c_hae = -self.L1_LAMBDA * np.ones(self.m.N)
-            res = self._solve_candidates(scn, X0_lon, t0, x6, self.L1_VREF, c_hae=c_hae)
+            res = self._solve_candidates(scn, X0_lon, t0, x6, max(self.L1_VREF, v_nom),
+                                         c_hae=c_hae)
             f = [r for r in res if r[1] is not None]
             if f:
                 homo, X, status, _ = min(f, key=lambda r: r[3])
@@ -504,16 +690,9 @@ class CoupledSingleStageHAE(CoupledSingleStage):
 
     def _topology(self, scn, X0_lon, t0, x6, ref_v):
         ego_s = X0_lon[0]
-        l_now = x6[3]
         best = None
         for target in (ADJ_LANE, EGO_LANE):
-            remaining = abs(target - l_now)
-            merge_steps = max(1, int(np.ceil(4.0 * remaining / abs(ADJ_LANE))))
-            cur = EGO_LANE if abs(l_now) < abs(l_now - ADJ_LANE) else ADJ_LANE
-            homo = build_homotopy(scn, ego_s, t0, target, self.m,
-                                  current_lane=cur, merge_step=merge_steps)
-            X, status, _ = self.qp.solve(x6, homo.s_lb, homo.s_ub, target,
-                                         max(5.0, ref_v))
+            homo, X = merge_topology(self.qp, scn, ego_s, t0, x6, target, self.m, ref_v)
             if X is not None:
                 score = X[1, min(14, self.m.N)]
                 if best is None or score > best[0]:
@@ -529,13 +708,20 @@ class CoupledSingleStageHAE(CoupledSingleStage):
             h, X, st = self._topology(scn, X0_lon, t0, x6, getattr(scn, "desired_speed", self.v_des))
             if X is not None:
                 return h, X, st, 2
-        # L3: emergency intent -- parameter-only change (amin, zero target speed)
-        homo = build_homotopy(scn, ego_s, t0, EGO_LANE, self.m)
+        # L3: emergency intent -- parameter-only change (amin, zero target speed),
+        # in the lane the ego is in (EGO_LANE was hard-coded before 2026-11-22, so
+        # after a lane change L3 braked against the wrong lane and steered back)
+        cur = nearest_lane(x6[3])
+        rear = (x6[3], reach_max(x6[:3], self.m))
+        build = lambda path: build_homotopy(scn, ego_s, t0, cur, self.m,
+                                            current_lane=corridor_lane(x6[3], cur),
+                                            rear=rear, ego_l_path=path)
+        homo = build(None)
         if self.max_escape_level >= 3:
-            X, st, _ = self.qp.solve(x6, homo.s_lb, homo.s_ub, EGO_LANE,
-                                     ref_v=0.0, amin=A_EMERGENCY)
+            h3, X, st = solve_footprint_consistent(self.qp, build, x6, cur,
+                                                   ref_v=0.0, amin=A_EMERGENCY)
             if X is not None:
-                return homo, X, "l3_emergency", 3
+                return h3, X, "l3_emergency", 3
         # L4: deterministic minimum-risk stop (longitudinal), hold lateral
         if self.max_escape_level >= 4:
             prim = brake_primitive(self.m, X0_lon, a_target=A_EMERGENCY, j_limit=8.0)

@@ -47,7 +47,7 @@ import scipy.sparse as sp
 from common import LON_MARGIN, LANE_WIDTH, collision
 from coupled_planner import A_EMERGENCY
 from planners import brake_primitive
-from scenarios import EGO_LANE, ADJ_LANE, _in_lane
+from scenarios import EGO_LANE, ADJ_LANE, _in_lane, ob_in_lanes, nearest_lane
 
 DEG = 5                 # Bezier degree per segment
 H_SEG = 0.4             # segment (cube) duration [s]; see ssc_compare.py for 0.2 / 1.0
@@ -216,11 +216,13 @@ class SSCPlanner:
             for t in np.linspace(t0 + i * H_SEG, t0 + (i + 1) * H_SEG, 11):
                 for ob in scn.obstacles:
                     s_o, l_o, _ = ob.state(t)
-                    if not any(_in_lane(l_o, L) for L in lanes):
+                    if not ob_in_lanes(ob, l_o, lanes):
                         continue
                     if ob.state(t0)[0] >= ego_s:
                         hi = min(hi, s_o - LON_MARGIN)
-                    else:
+                    elif getattr(ob, "follows", True):
+                        # behind: only a follower sets a lower bound (same rule
+                        # as the coupled corridor, scenarios.build_homotopy)
                         lo = max(lo, s_o + LON_MARGIN)
             s_lo.append(lo); s_hi.append(hi)
         return s_lo, s_hi, l_lo, l_hi
@@ -239,7 +241,7 @@ class SSCPlanner:
 
     def _prev_still_safe(self, scn, t0, X0_lon, X0_lat):
         """The previous plan, shifted one cycle, if it continues from the CURRENT state and is still
-        collision-free. A plan from another state (e.g. the harness's warm-up call on this instance) is
+        collision-free and keeps the planning margin to obstacles ahead in its lane. A plan from another state (e.g. the harness's warm-up call on this instance) is
         never continued: the simulator executes lon[0] as the next state."""
         if self.prev is None:
             return None
@@ -252,7 +254,16 @@ class SSCPlanner:
             t = t0 + (k + 1) * self.m.dt
             for ob in scn.obstacles:
                 s_o, l_o, _ = ob.state(t)
+                if getattr(ob, "all_lanes", False):
+                    l_o = lat[k, 0]                  # a stop line spans every lane
                 if collision(lon[k, 0], lat[k, 0], s_o, l_o):
+                    return None
+                # same rule as AsyncCoupledHAE._prev_still_safe (2026-11-23): an
+                # obstacle ahead in the ego's lane must keep the planning margin
+                # (not on the extrapolated last row, which no corridor certified)
+                ds = s_o - lon[k, 0]
+                if (k < self.m.N - 1 and 0.0 <= ds < LON_MARGIN - 1e-2
+                        and ob_in_lanes(ob, l_o, {nearest_lane(lat[k, 0])})):
                     return None
         return lon, lat
 

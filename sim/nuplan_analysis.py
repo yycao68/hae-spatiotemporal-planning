@@ -1,0 +1,199 @@
+"""
+Summary statistics for the nuPlan runs in nuplan_results/*.json.
+
+  * Rates with 95% cluster-bootstrap CIs, resampling LOGS (windows of one log are
+    not independent; 64 logs).
+  * HAE triggers against the no-HAE counterfactual (same window, same initial
+    state, same agents, same prediction input), split by PURPOSE:
+      - safety escapes (any L3 / L4, or an async brake-hold): classified as
+        collision-critical   no-HAE has a genuine at-fault contact
+        margin-critical      no-HAE has no contact but violates the safety margin
+                             (bumper gap < GAP_MIN to an in-lane lead, or TTC < TTC_MIN)
+        unnecessary          no-HAE meets both
+        and, per class, whether HAE itself recovered;
+      - progress escapes (only L1 / L2: stagnation, slow-leader topology): judged
+        by the progress gained over no-HAE and the contacts they introduce.
+  * Latency, backstop activation / duration and feasibility per planner, and
+    latency against the number of obstacles handed to the planner.
+Run:  python3 nuplan_analysis.py [files...]
+"""
+from __future__ import annotations
+
+import glob
+import json
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GAP_MIN, TTC_MIN = 1.0, 1.5
+N_BOOT = 2000
+FEASIBLE = {"optimal", "optimal_scs", "l2_topology", "l3_emergency", "escape_applied"}
+
+
+def cluster_ci(windows, fn, n_boot=N_BOOT, seed=0):
+    """Point estimate and 95% CI of mean(fn(window)), resampling logs."""
+    logs = sorted({w["log"] for w in windows})
+    by = {lg: np.array([fn(w) for w in windows if w["log"] == lg], float) for lg in logs}
+    sums = np.array([by[lg].sum() for lg in logs])
+    cnts = np.array([len(by[lg]) for lg in logs])
+    est = sums.sum() / cnts.sum()
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, len(logs), size=(n_boot, len(logs)))
+    boot = sums[idx].sum(1) / cnts[idx].sum(1)
+    return float(est), float(np.percentile(boot, 2.5)), float(np.percentile(boot, 97.5))
+
+
+def margin_violation(r):
+    return r["min_gap"] < GAP_MIN or r["min_ttc"] < TTC_MIN
+
+
+def planner_table(W, key):
+    rs = [w[key] for w in W]
+    lat = np.concatenate([r["lat_ms"] for r in rs])
+    bk = np.concatenate([r["backstop"] for r in rs]).astype(bool)
+    bkms = np.concatenate([r["backstop_ms"] for r in rs]) if any(r["backstop_ms"] for r in rs) else np.zeros(0)
+    st = np.concatenate([r["statuses"] for r in rs])
+    prog = [r["progress"] for r in rs if r["progress"] is not None]
+    t = dict(
+        genuine_at_fault=cluster_ci(W, lambda w: w[key]["genuine"]),
+        any_at_fault=cluster_ci(W, lambda w: w[key]["collided"]),
+        margin_violation=cluster_ci(W, lambda w: margin_violation(w[key])),
+        rear_ended=cluster_ci(W, lambda w: w[key]["rear_ended"]),
+        escape_windows=cluster_ci(W, lambda w: bool(w[key]["levels"])
+                                  or w[key].get("hold_brake_cycles", 0) > 0),
+        stop_violation=cluster_ci(W, lambda w: w[key].get("stop_violation", False)),
+        fault_kinds={k: int(sum(r["genuine"] and (r["coll_info"] or {}).get("kind") == k
+                                for r in rs)) for k in ("ahead", "mid_lc", "cut_in")},
+        hold_brake_cycle_frac=float(np.mean(np.concatenate(
+            [[1] * r.get("hold_brake_cycles", 0) + [0] * (len(r["lat_ms"]) - r.get("hold_brake_cycles", 0))
+             for r in rs]))),
+        level_windows={f"L{i}": int(sum(i in r["levels"] for r in rs)) for i in range(1, 5)},
+        lane_changes=int(sum(r["lane_changed"] for r in rs)),
+        progress_median=float(np.median(prog)), progress_p10=float(np.percentile(prog, 10)),
+        max_jerk_median=float(np.median([r["max_jerk"] for r in rs])),
+        latency={q: float(np.percentile(lat, q)) for q in (50, 95, 99)} | {"max": float(lat.max())},
+        backstop_cycle_frac=float(bk.mean()),
+        backstop_ms={q: float(np.percentile(bkms, q)) for q in (50, 95, 99)} if len(bkms) else None,
+        feasible_cycle_frac=float(np.mean([s in FEASIBLE for s in st])) if len(st) else None,
+        status_counts={s: int(c) for s, c in zip(*np.unique(st, return_counts=True))},
+    )
+    nobs = np.concatenate([r["n_obs"] for r in rs])
+    bins = [(0, 5), (5, 10), (10, 20), (20, 40), (40, 1000)]
+    t["latency_by_obstacles"] = {
+        f"{a}-{b - 1}": dict(n=int(((nobs >= a) & (nobs < b)).sum()),
+                            p50=float(np.percentile(lat[(nobs >= a) & (nobs < b)], 50)),
+                            p99=float(np.percentile(lat[(nobs >= a) & (nobs < b)], 99)))
+        for a, b in bins if ((nobs >= a) & (nobs < b)).sum() > 20}
+    if any(r["iters"] and max(r["iters"]) > 0 for r in rs):
+        it = np.concatenate([r["iters"] for r in rs])
+        t["iters"] = {q: float(np.percentile(it, q)) for q in (50, 95, 99)}
+    return t
+
+
+def _safety(r):
+    return bool(set(r["levels"]) & {3, 4}) or r.get("hold_brake_cycles", 0) > 0
+
+
+def _progress_only(r):
+    return bool(r["levels"]) and not _safety(r)
+
+
+def progress_escapes(W, hae_key, base_key="no_hae"):
+    ws = [w for w in W if _progress_only(w[hae_key])]
+    gain = [w[hae_key]["s_end"] - w[base_key]["s_end"] for w in ws]
+    return dict(n=len(ws),
+                by_level={f"L{i}": int(sum(i in w[hae_key]["levels"] for w in ws)) for i in (1, 2)},
+                progress_gain_median=float(np.median(gain)) if ws else None,
+                progress_gain_p10=float(np.percentile(gain, 10)) if ws else None,
+                progress_gain_p90=float(np.percentile(gain, 90)) if ws else None,
+                hae_collision=int(sum(w[hae_key]["genuine"] for w in ws)),
+                base_collision=int(sum(w[base_key]["genuine"] for w in ws)),
+                hae_stop_violation=int(sum(w[hae_key].get("stop_violation", False) for w in ws)))
+
+
+def trigger_classes(W, hae_key, base_key="no_hae"):
+    out = {"collision-critical": [], "margin-critical": [], "unnecessary": []}
+    for w in W:
+        h, b = w[hae_key], w[base_key]
+        if not _safety(h):
+            continue
+        if b["genuine"]:
+            c = "collision-critical"
+        elif margin_violation(b):
+            c = "margin-critical"
+        else:
+            c = "unnecessary"
+        out[c].append(w)
+    res = {}
+    for c, ws in out.items():
+        res[c] = dict(
+            n=len(ws),
+            hae_recovered=int(sum((not w[hae_key]["genuine"]) and not margin_violation(w[hae_key])
+                                  for w in ws)),
+            hae_collision=int(sum(w[hae_key]["genuine"] for w in ws)),
+            progress_loss_median=float(np.median([w[base_key]["s_end"] - w[hae_key]["s_end"]
+                                                  for w in ws])) if ws else None)
+    # HAE did not trigger but no-HAE collided (missed) / HAE collided without escape
+    res["no_trigger_but_base_collides"] = int(sum((not _safety(w[hae_key])) and w[base_key]["genuine"]
+                                                  for w in W))
+    return res
+
+
+def by_tag(W, keys):
+    groups = {"stationary/queue": ("stationary", "stationary_in_traffic"),
+              "high speed": ("high_magnitude_speed", "near_high_speed_vehicle"),
+              "intersection (straight)": ("traversing_intersection", "on_intersection",
+                                          "traversing_traffic_light_intersection"),
+              "pedestrian / crosswalk": ("near_pedestrian_on_crosswalk", "traversing_crosswalk"),
+              "construction": ("near_construction_zone_sign",)}
+    out = {}
+    for g, tags in groups.items():
+        ws = [w for w in W if set(w["tags"]) & set(tags)]
+        out[g] = {"n": len(ws)} | {k: int(sum(w[k]["genuine"] for w in ws)) for k in keys}
+    return out
+
+
+def analyse(path):
+    d = json.load(open(path))
+    W = d["windows"]
+    keys = d["summary"]["config"]["planners"]
+    res = dict(config=d["summary"]["config"], windows=len(W),
+               logs=len({w["log"] for w in W}), skipped=d["summary"]["skipped"],
+               lane_change_allowed=int(sum(w["allow_lc"] for w in W)),
+               by_location=d["summary"]["by_location"])
+    res["planners"] = {k: planner_table(W, k) for k in keys}
+    for hk in ("hae", "async_hae"):
+        if hk in keys and "no_hae" in keys:
+            res[f"triggers_{hk}"] = trigger_classes(W, hk)
+            res[f"progress_escapes_{hk}"] = progress_escapes(W, hk)
+    res["by_tag_genuine_at_fault"] = by_tag(W, keys)
+    return res
+
+
+def main():
+    files = sys.argv[1:] or sorted(glob.glob(os.path.join(HERE, "nuplan_results", "*_d0*.json")))
+    allres = {os.path.basename(f): analyse(f) for f in files}
+    out = os.path.join(HERE, "nuplan_results", "analysis.json")
+    with open(out, "w") as f:
+        json.dump(allres, f, indent=1)
+    for name, r in allres.items():
+        print(f"\n=== {name}: {r['windows']} windows / {r['logs']} logs, skipped {r['skipped']}, "
+              f"lane change allowed {r['lane_change_allowed']}")
+        for k, t in r["planners"].items():
+            g = t["genuine_at_fault"]; mv = t["margin_violation"]; e = t["escape_windows"]
+            print(f"  {k:10s} at-fault {100*g[0]:5.2f}% [{100*g[1]:.2f},{100*g[2]:.2f}]  "
+                  f"margin-viol {100*mv[0]:5.1f}%  escape {100*e[0]:5.1f}%  "
+                  f"prog p50/p10 {t['progress_median']:.2f}/{t['progress_p10']:.2f}  "
+                  f"lat p50/p99/max {t['latency'][50]:.1f}/{t['latency'][99]:.0f}/{t['latency']['max']:.0f} ms  "
+                  f"backstop {100*t['backstop_cycle_frac']:.1f}%  LC {t['lane_changes']}  "
+                  f"stop-viol {100*t['stop_violation'][0]:.1f}%  kinds {t['fault_kinds']}")
+        for hk in ("hae", "async_hae"):
+            if f"triggers_{hk}" in r:
+                print(f"  safety triggers {hk}: {r[f'triggers_{hk}']}")
+                print(f"  progress escapes {hk}: {r[f'progress_escapes_{hk}']}")
+
+
+if __name__ == "__main__":
+    main()

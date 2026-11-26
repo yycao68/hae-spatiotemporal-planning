@@ -31,9 +31,14 @@ from __future__ import annotations
 import time
 import numpy as np
 
-from coupled_planner import (make_qp, CoupledSingleStageHAE, _split, A_EMERGENCY)
+import common
+from common import collision
+
+from coupled_planner import (make_qp, CoupledSingleStageHAE, _split, A_EMERGENCY,
+                             merge_topology, road_clear, solve_footprint_consistent)
 from planners import brake_primitive, coast_trajectory
-from scenarios import enumerate_homotopies, build_homotopy, EGO_LANE, ADJ_LANE
+from scenarios import (ob_in_lanes, homotopy_builders, build_homotopy, nearest_lane, corridor_lane, reach_max,
+                       EGO_LANE, ADJ_LANE)
 
 DT_CYCLE = 0.2          # replanning interval (s); the escape compute spans
                         # ceil(t_escape / DT_CYCLE) primary cycles
@@ -42,6 +47,9 @@ DT_CYCLE = 0.2          # replanning interval (s); the escape compute spans
 class CoupledAsyncHAE:
     name = "Coupled QP + async HAE"
     use_hae = True
+    ESCAPE_MS = None        # None: measured wall-clock escape time; a number: fixed model
+    PRIMARY_ITERS = 500     # OSQP iteration cap of the primary solve (~6 ms)
+    COOLDOWN = 5            # cycles (1 s) without progress-triggered relaunch after a level-0 result
 
     def __init__(self, model, v_des=16.7):
         self.m = model
@@ -49,8 +57,11 @@ class CoupledAsyncHAE:
         self.qp = make_qp(model)                       # primary fast solver
         # Cap the primary solve so an infeasible/false-infeasible cycle returns
         # quickly instead of grinding to max_iter: the loop must stay bounded.
+        # The cap is an iteration count (PRIMARY_ITERS ~ 6 ms on the evaluation
+        # machine), not a wall-clock limit: before 2026-11-23 time_limit=6 ms made
+        # the outcome depend on machine load (the same episode passed or failed).
         try:
-            self.qp.prob.update_settings(time_limit=0.006, max_iter=2000)
+            self.qp.prob.update_settings(max_iter=self.PRIMARY_ITERS)
         except Exception:
             pass
         # off-loop oracle: the synchronous stack, used only to DETERMINE which
@@ -60,6 +71,7 @@ class CoupledAsyncHAE:
         self.escape_left = 0
         self.pending_mode = None
         self.clear_cycles = 0
+        self.cooldown = 0          # cycles in which a progress check may not relaunch
         self.last_lon = None
         self.last_lat = None
 
@@ -77,12 +89,22 @@ class CoupledAsyncHAE:
             return self._fast_topology(scn, ego_s, t0, x6, v_des), False
         amin = A_EMERGENCY if mode == 3 else -5.0
         o = self._oracle                               # one source for the HAE parameters
-        ref_v = 0.0 if mode == 3 else (o.L1_VREF if mode == 1 else v_des)
+        # L1 only raises a stale intent (same rule as the synchronous planner)
+        ref_v = 0.0 if mode == 3 else (max(o.L1_VREF, v_des) if mode == 1 else v_des)
         c_hae = (-o.L1_LAMBDA * np.ones(self.m.N)) if mode == 1 else None
+        rear = (x6[3], reach_max(x6[:3], self.m))
+        if mode == 3:                                  # emergency: the lane the ego is in
+            cur = nearest_lane(x6[3])
+            build = lambda path: build_homotopy(scn, ego_s, t0, cur, self.m,
+                                                current_lane=corridor_lane(x6[3], cur),
+                                                rear=rear, ego_l_path=path)
+            _, X, _ = solve_footprint_consistent(self.qp, build, x6, cur, ref_v, amin,
+                                                 None, backstop=False)
+            return X, False
         best = None
-        for homo in enumerate_homotopies(scn, ego_s, t0, self.m):
-            X, st, _ = self.qp.solve(x6, homo.s_lb, homo.s_ub, homo.l_target,
-                                     ref_v, amin, c_hae, backstop=False)
+        for L, build in homotopy_builders(scn, ego_s, t0, self.m, ego_l=x6[3], rear=rear):
+            _, X, st = solve_footprint_consistent(self.qp, build, x6, L, ref_v, amin,
+                                                  c_hae, backstop=False)
             if X is not None:
                 obj = self.qp.obj_val
                 if best is None or obj < best[1]:
@@ -94,16 +116,10 @@ class CoupledAsyncHAE:
         merge homotopy sized to the remaining lateral distance and pick the target
         that maximizes planned speed---so the lane change sustains speed instead of
         decelerating through the maneuver."""
-        l_now = x6[3]
         best = None
         for target in (ADJ_LANE, EGO_LANE):
-            remaining = abs(target - l_now)
-            merge_steps = max(1, int(np.ceil(4.0 * remaining / abs(ADJ_LANE))))
-            cur = EGO_LANE if abs(l_now) < abs(l_now - ADJ_LANE) else ADJ_LANE
-            homo = build_homotopy(scn, ego_s, t0, target, self.m,
-                                  current_lane=cur, merge_step=merge_steps)
-            X, st, _ = self.qp.solve(x6, homo.s_lb, homo.s_ub, target,
-                                     max(5.0, v_des), backstop=False)
+            _, X = merge_topology(self.qp, scn, ego_s, t0, x6, target, self.m, v_des,
+                                  backstop=False)
             if X is not None:
                 score = X[1, min(14, self.m.N)]        # planned speed (maximize)
                 if best is None or score > best[0]:
@@ -118,23 +134,57 @@ class CoupledAsyncHAE:
         lat = np.tile([X0_lat[0], 0.0, 0.0], (self.m.N, 1))
         return lon, lat
 
+    def _prev_still_safe(self, scn, t0, X0_lon, X0_lat):
+        """The previous plan shifted one cycle, if it continues from the current
+        state, is collision-free, and keeps the PLANNING longitudinal margin
+        (common.LON_MARGIN, read at call time because the nuPlan harness rescales
+        it) to every predicted obstacle ahead that the planner's lane-membership
+        test puts in the ego's lane, over the hard window. A bare footprint test
+        (SSCPlanner._prev_still_safe before the same fix) kept a plan whose margin had already collapsed: 2026-11-23, nuPlan log
+        2021.06.08.16.31.33 t0=401 -- an adjacent car merging alongside made the
+        nominal QP infeasible, the footprint-only hold continued the stale plan
+        for 0.6 s and the late brake could no longer avoid the contact."""
+        if self.last_lon is None:
+            return None
+        lon, lat = self.last_lon, self.last_lat
+        if not (np.allclose(lon[0], X0_lon, atol=1e-6) and np.allclose(lat[0], X0_lat, atol=1e-6)):
+            return None
+        dt = self.m.dt
+        lon = np.vstack([lon[1:], lon[-1:] + [lon[-1, 1] * dt, 0.0, 0.0]])
+        lat = np.vstack([lat[1:], lat[-1:]])
+        k_cert = getattr(self.qp, "k_hard", self.m.N) - 1   # shifted rows of the hard window
+        for k in range(self.m.N):
+            t = t0 + (k + 1) * dt
+            for ob in scn.obstacles:
+                s_o, l_o, _ = ob.state(t)
+                if getattr(ob, "all_lanes", False):
+                    l_o = lat[k, 0]                  # a stop line spans every lane
+                if collision(lon[k, 0], lat[k, 0], s_o, l_o):
+                    return None
+                # an obstacle AHEAD that the planner counts in the ego's lane must
+                # keep the planning margin (the QP's own constraint); obstacles
+                # behind only need the footprint test (braking would not help)
+                # (only over the HARD part of the corridor that the plan was
+                # certified against -- QP steps >= k_hard are slacked -- with the
+                # solver's corridor tolerance)
+                ds = s_o - lon[k, 0]
+                if (k < k_cert and 0.0 <= ds < common.LON_MARGIN - 1e-2
+                        and ob_in_lanes(ob, l_o, {nearest_lane(lat[k, 0])})):
+                    return None
+        return lon, lat
+
     def _stalled(self, scn, X0_lon, X0_lat, t0, X):
         """Velocity-stagnation trigger (sigma_2): the planned trajectory stalls on
         a clear road. Mirrors the synchronous L1 watchdog."""
         ego_s, ego_l = X0_lon[0], X0_lat[0]
         o = self._oracle
         predicted_stall = X[1, min(9, self.m.N)] < o.STALL_V
-        clear_ahead = all(ob.state(t0)[0] < ego_s or
-                          abs(ob.state(t0)[1] - ego_l) >= o.CLEAR_LAT or
-                          ob.state(t0)[0] - ego_s > o.CLEAR_RANGE
-                          for ob in scn.obstacles)
-        return predicted_stall and clear_ahead
+        return predicted_stall and road_clear(scn, t0, ego_s, ego_l, o.CLEAR_LAT, o.CLEAR_RANGE)
 
     def _slow_progress(self, scn, X, v_des):
         """L2 trigger (topology): the plan is feasible but the planned speed is
         far below desired while an adjacent lane is available."""
         return (getattr(scn, "allow_lane_change", False)
-                and getattr(scn, "min_avg_speed", 3.0) > 3.0
                 and X[1, min(14, self.m.N)] < self._oracle.L2_RATIO * max(1.0, v_des))
 
     def plan(self, scn, X0_lon, X0_lat, t0):
@@ -151,11 +201,28 @@ class CoupledAsyncHAE:
 
         # current mode certifies a solution -> apply unless it is a nominal stall
         if brake_flag:
+            # L4 is a fallback, not an absorbing mode: leave it as soon as a
+            # nominal fast solve is feasible again (as the synchronous planner,
+            # which re-evaluates every cycle). Before 2026-11-23 mode 4 was never
+            # left, so one time-limited solve failure mid-lane-change stopped the
+            # ego between the lanes for the rest of the episode.
+            Xn, _ = self._fast_solve(scn, X0_lon, t0, x6, 0, v_des)
+            info["latency_ms"] = (time.perf_counter() - t_start) * 1e3
+            if Xn is not None:
+                self.mode = 0; self.clear_cycles = 0
+                lon, lat = _split(Xn)
+                self.last_lon, self.last_lat = lon, lat
+                info.update(status="optimal", mode=0, escaped=False, escape_level=0)
+                return lon, lat, info
             lon, lat = self._brake(X0_lon, X0_lat)
             self.last_lon, self.last_lat = lon, lat
             info["status"] = "L4"
             return lon, lat, info
-        needs_escape = (X is not None) and self.mode == 0 and (
+        # progress-triggered escapes are suppressed for COOLDOWN cycles after the
+        # escape thread found no better level (otherwise a persistent slow leader
+        # relaunches it every other cycle); infeasibility always launches it
+        self.cooldown = max(0, self.cooldown - 1)
+        needs_escape = (X is not None) and self.mode == 0 and self.cooldown == 0 and (
             self._stalled(scn, X0_lon, X0_lat, t0, X)
             or self._slow_progress(scn, X, v_des))
         if X is not None and not needs_escape:
@@ -182,16 +249,28 @@ class CoupledAsyncHAE:
 
         # ---- PRIMARY could not certify: run/await the asynchronous escape ----
         escape_ms = 0.0
+        launched = False
         if self.escape_left <= 0 and self.pending_mode is None:
             # off-loop: the synchronous stack determines the level that resolves
             # this cycle and returns its recovered trajectory; its wall-clock cost
             # is measured and charged to the background, not the control loop.
+            # The oracle is reset first so its decision depends on the current
+            # state only (its stagnation counter / L1 flag would otherwise carry
+            # over from whichever earlier cycles happened to call it).
+            o = self._oracle
+            o.stagnation, o.last_s, o.l1_active = 0, None, False
             te = time.perf_counter()
-            lon_e, lat_e, oinfo = self._oracle.plan(scn, X0_lon, X0_lat, t0)
+            lon_e, lat_e, oinfo = o.plan(scn, X0_lon, X0_lat, t0)
             escape_ms = (time.perf_counter() - te) * 1e3
+            if self.ESCAPE_MS is not None:             # deterministic latency model
+                escape_ms = float(self.ESCAPE_MS)
             self.pending_mode = int(oinfo.get("escape_level", 4))   # only the level is reused
+            # the result is available ceil(t / dt) cycles AFTER launch -- at the
+            # earliest the next cycle (before 2026-11-22 a result faster than one
+            # cycle was applied in the launch cycle itself, i.e. with zero latency)
             self.escape_left = max(1, int(np.ceil(escape_ms / 1e3 / DT_CYCLE)))
-        if self.escape_left > 0:
+            launched = True
+        if self.escape_left > 0 and not launched:
             self.escape_left -= 1
         if self.escape_left <= 0 and self.pending_mode is not None:
             # escape result is ready: adopt its LEVEL only and re-solve that mode on
@@ -203,6 +282,8 @@ class CoupledAsyncHAE:
             # added to the primary latency.
             self.mode = self.pending_mode
             self.pending_mode = None
+            if self.mode == 0:
+                self.cooldown = self.COOLDOWN
             t_re = time.perf_counter()
             X, brake_flag = self._fast_solve(scn, X0_lon, t0, x6, self.mode, v_des)
             info["latency_ms"] += (time.perf_counter() - t_re) * 1e3
@@ -228,13 +309,25 @@ class CoupledAsyncHAE:
         # escape still computing -> safe hold. If the nominal plan is feasible
         # (slow-progress/stagnation case) keep tracking it so the vehicle does not
         # needlessly decelerate; only a genuine infeasibility brakes.
+        # The level reported is the mode actually executed: tracking the nominal
+        # plan while the escape computes is NOT an escape (it was reported as L1
+        # before 2026-11-22); the brake-hold is flagged separately.
+        # With no fast solution, the previous plan is continued while it still
+        # starts at the current state and stays collision-free under the current
+        # predictions (as the SSC baseline does); only then the brake-hold.
+        # Before 2026-11-23 one failed primary solve mid-lane-change braked the
+        # ego to a stop between the lanes while a 2 s escape was computing.
+        kept = None if X is not None else self._prev_still_safe(scn, t0, X0_lon, X0_lat)
         if X is not None:
             lon, lat = _split(X)
             status = "hold_track"
+        elif kept is not None:
+            lon, lat = kept
+            status = "hold_prev"
         else:
             lon, lat = self._brake(X0_lon, X0_lat)
             status = "hold_brake"
         self.last_lon, self.last_lat = lon, lat
-        info.update(status=status, escaped=True, escape_level=max(1, self.mode),
-                    escape_ms=escape_ms)
+        info.update(status=status, escaped=self.mode > 0, escape_level=self.mode,
+                    hold_brake=status == "hold_brake", escape_ms=escape_ms)
         return lon, lat, info

@@ -150,9 +150,13 @@ def report(tag, scn, r):
     else:
         step, tesc, gap, v = r["trig"]
         win = max(1, int(np.ceil(tesc / 1e3 / DT)))
+        if r["adopt_step"] is None:     # primary became feasible again during the hold
+            rec = "primary recovered during the hold (escape result not adopted)"
+        else:
+            rec = (f"recovered {LVL.get(r['adopt_level'],'-')}"
+                   f" at t={r['adopt_step']*DT:.1f}s")
         print(f"  off-loop solve t_esc = {tesc:6.1f} ms  ->  safe-hold window = "
-              f"{win} cycle(s) ({win*DT*1e3:.0f} ms);  recovered {LVL.get(r['adopt_level'],'-')}"
-              f" at t={(r['adopt_step'] or 0)*DT:.1f}s")
+              f"{win} cycle(s) ({win*DT*1e3:.0f} ms);  {rec}")
         print(f"  primary-loop latency during hold: max = "
               f"{max(r['hold_lat']) if r['hold_lat'] else r['max_lat']:5.2f} ms  "
               f"(episode max {r['max_lat']:.2f} ms)  <- stays real-time")

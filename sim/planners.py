@@ -249,11 +249,12 @@ class DecoupledBaseline:
         cost = np.full((len(s_grid), len(lat_grid)), 0.0)
         for ob in scn.obstacles:
             sweep = [ob.state(t0 + t) for t in ts]
+            every_lane = getattr(ob, "all_lanes", False)      # stop line
             for (so, lo, _) in sweep:
                 for i, s in enumerate(s_grid):
                     if abs(s - so) < 6.0:
                         for j, l in enumerate(lat_grid):
-                            if abs(l - lo) < 2.5:
+                            if every_lane or abs(l - lo) < 2.5:
                                 cost[i, j] += 50.0
         # lane-keeping + smoothness prior
         for j, l in enumerate(lat_grid):

@@ -6,11 +6,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -76,11 +76,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -146,11 +146,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -216,11 +216,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -286,11 +286,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -356,11 +356,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -426,11 +426,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -496,11 +496,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -566,11 +566,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -636,11 +636,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -706,11 +706,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -776,11 +776,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -846,11 +846,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -916,11 +916,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -986,11 +986,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -1056,11 +1056,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -1126,11 +1126,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -1196,11 +1196,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -1266,11 +1266,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -1336,11 +1336,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -1406,15 +1406,15 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
-    "median_jerk": 5.0
+    "median_jerk": 5.001
    },
    "D": {
     "rate": 100.0,
@@ -1476,11 +1476,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -1546,15 +1546,15 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
-    "median_jerk": 5.0
+    "median_jerk": 5.001
    },
    "D": {
     "rate": 100.0,
@@ -1616,15 +1616,15 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
-    "median_jerk": 5.0
+    "median_jerk": 5.001
    },
    "D": {
     "rate": 100.0,
@@ -1686,11 +1686,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -1756,11 +1756,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -1826,15 +1826,15 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.0
    },
    "D": {
     "rate": 100.0,
@@ -1896,15 +1896,15 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.0
    },
    "D": {
     "rate": 100.0,
@@ -1970,7 +1970,7 @@
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -1978,7 +1978,7 @@
    },
    "D": {
     "rate": 0.0,
-    "median_jerk": 5.0
+    "median_jerk": 5.001
    },
    "E": {
     "rate": 100.0,
@@ -2040,7 +2040,7 @@
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -2048,7 +2048,7 @@
    },
    "D": {
     "rate": 0.0,
-    "median_jerk": 5.0
+    "median_jerk": 5.001
    },
    "E": {
     "rate": 100.0,
@@ -2106,11 +2106,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -2176,11 +2176,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -2246,11 +2246,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -2316,11 +2316,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -2386,11 +2386,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
@@ -2456,11 +2456,11 @@
   "table2": {
    "A": {
     "rate": 100.0,
-    "median_jerk": 5.001
+    "median_jerk": 5.002
    },
    "B": {
     "rate": 100.0,
-    "median_jerk": 5.003
+    "median_jerk": 5.005
    },
    "C": {
     "rate": 100.0,
