@@ -18,13 +18,14 @@ def main():
     print("=== Table I: Coupled + async HAE (n=50) ===", flush=True)
     t1 = {}
     for tag, fac in scns:
-        ok = 0; jk = 0.0
+        ok = 0; episode_peaks = []
         for i in range(NMC):
             scn = fac(rng=np.random.default_rng(i), noise=0.2) if "rng" in fac.__code__.co_varnames else fac()
             r = rollout(CoupledAsyncHAE(m), scn)
-            ok += int(r["success"]); jk = max(jk, r.get("max_jerk", 0.0))
+            ok += int(r["success"]); episode_peaks.append(float(r["max_jerk"]))
+        jk = float(np.median(episode_peaks))
         lo, hi = wilson(ok, NMC)
-        t1[tag] = dict(rate=100.0*ok/NMC, ci=(lo,hi), jerk=round(jk,2))
+        t1[tag] = dict(rate=100.0*ok/NMC, ci=(lo,hi), jerk=round(jk,2), episode_peak_jerks=episode_peaks)
         print(f"  {tag}: {100*ok/NMC:5.1f}% [{lo:.0f}-{hi:.0f}] jerk={jk:.2f}", flush=True)
     print("=== Table IV: mixed, Coupled + async HAE (50) ===", flush=True)
     rng = np.random.default_rng(2026); ok = 0

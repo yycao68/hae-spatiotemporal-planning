@@ -45,8 +45,7 @@ import clarabel
 import scipy.sparse as sp
 
 from common import LON_MARGIN, LON_HALF, LANE_WIDTH, collision
-from coupled_planner import A_EMERGENCY
-from planners import brake_primitive
+from coupled_planner import coupled_brake
 import scenarios as S          # module access: the nuPlan harness rescales EGO_HALF_W
 from scenarios import EGO_LANE, ADJ_LANE, _in_lane, ob_in_lanes, nearest_lane
 
@@ -300,8 +299,7 @@ class SSCPlanner:
             if kept is not None:
                 lon, lat = kept; info["status"] = "fallback_previous"
             else:
-                lon = brake_primitive(self.m, X0_lon, a_target=A_EMERGENCY, j_limit=8.0)
-                lat = np.tile([X0_lat[0], 0.0, 0.0], (self.m.N, 1))
+                lon, lat = coupled_brake(self.m, X0_lon, X0_lat)
                 info.update(status="fallback_stop", aeb=True)
         self.prev = (lon, lat)
         info["latency_ms"] = (time.perf_counter() - t_start) * 1e3

@@ -736,20 +736,33 @@ class CoupledSingleStageHAE(CoupledSingleStage):
                 return h3, X, "l3_emergency", 3
         # L4: deterministic minimum-risk stop (longitudinal), hold lateral
         if self.max_escape_level >= 4:
-            prim = brake_primitive(self.m, X0_lon, a_target=A_EMERGENCY, j_limit=8.0)
-            X6 = np.zeros((6, self.m.N + 1))
-            X6[0:3, 1:] = prim.T
-            X6[3, :] = x6[3]                     # hold lateral position
-            return homo, X6, "l4_minimum_risk_stop", 4
+            return homo, _brake_state(self.m, X0_lon, x6), "l4_minimum_risk_stop", 4
         return homo, None, "infeasible", 0
 
 
+def coupled_brake(model, lon_state, lat_state):
+    lateral = np.asarray(lat_state, dtype=float)
+    trajectory = np.empty((model.N, 3))
+    reserve = 0.0
+    if lateral[1] == 0.0 and lateral[2] == 0.0:
+        trajectory[:] = lateral
+    else:
+        accel_cap, jerk_cap = steering_caps(np.r_[lon_state, lateral], 0.0, 8.0)
+        accel_cap = min(accel_cap, max(abs(lateral[2]), A_BUDGET - abs(lon_state[2])))
+        for index in range(model.N):
+            velocity, acceleration = lateral[1:]
+            desired = np.clip(-velocity, -accel_cap, accel_cap)
+            jerk = np.clip((desired - acceleration) / model.dt, -jerk_cap, jerk_cap)
+            lateral = model.A @ lateral + model.B[:, 0] * jerk
+            trajectory[index] = lateral
+        reserve = max(abs(lat_state[2]), np.max(np.abs(trajectory[:, 2])))
+    longitudinal = brake_primitive(model, lon_state, a_target=A_EMERGENCY + reserve, j_limit=8.0)
+    return longitudinal, trajectory
+
+
 def _brake_state(model, X0_lon, x6):
-    prim = brake_primitive(model, X0_lon, a_target=A_EMERGENCY, j_limit=8.0)
-    X6 = np.zeros((6, model.N + 1))
-    X6[0:3, 1:] = prim.T
-    X6[3, :] = x6[3]
-    return X6
+    lon, lat = coupled_brake(model, X0_lon, x6[3:])
+    return np.column_stack((x6, np.column_stack((lon, lat)).T))
 
 
 # --------------------------------------------------------------------------- #

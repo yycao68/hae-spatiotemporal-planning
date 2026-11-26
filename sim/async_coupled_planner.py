@@ -34,9 +34,8 @@ import numpy as np
 import common
 from common import collision
 
-from coupled_planner import (make_qp, CoupledSingleStageHAE, _split, A_EMERGENCY,
+from coupled_planner import (make_qp, CoupledSingleStageHAE, _split, A_EMERGENCY, coupled_brake,
                              merge_topology, road_clear, solve_footprint_consistent)
-from planners import brake_primitive, coast_trajectory
 from scenarios import (ob_in_lanes, homotopy_builders, build_homotopy, nearest_lane, corridor_lane, reach_max,
                        EGO_LANE, ADJ_LANE)
 
@@ -127,12 +126,7 @@ class CoupledAsyncHAE:
         return best[1] if best else None
 
     def _brake(self, X0_lon, X0_lat):
-        # the L4 law Theorem 1 / reachability.py certify (and the synchronous L4 uses):
-        # a_min = A_EMERGENCY = -8 m/s^2 at jerk 8. brake_primitive's defaults
-        # (-7 m/s^2, jerk 5) were used here before the 2026-11-19 review.
-        lon = brake_primitive(self.m, X0_lon, a_target=A_EMERGENCY, j_limit=8.0)
-        lat = np.tile([X0_lat[0], 0.0, 0.0], (self.m.N, 1))
-        return lon, lat
+        return coupled_brake(self.m, X0_lon, X0_lat)
 
     def _prev_still_safe(self, scn, t0, X0_lon, X0_lat):
         """The previous plan shifted one cycle, if it continues from the current
@@ -189,14 +183,18 @@ class CoupledAsyncHAE:
 
     def plan(self, scn, X0_lon, X0_lat, t0):
         t_start = time.perf_counter()
+        lon, lat, info = self._plan(scn, X0_lon, X0_lat, t0)
+        info['latency_ms'] = (time.perf_counter() - t_start) * 1e3 - info.pop('background_ms', 0.0)
+        return lon, lat, info
+
+    def _plan(self, scn, X0_lon, X0_lat, t0):
         x6 = self._x6(X0_lon, X0_lat)
         v_des = getattr(scn, "desired_speed", self.v_des)
 
         # ---- PRIMARY: one fast solve in the current mode (never blocks) ----
         X, brake_flag = self._fast_solve(scn, X0_lon, t0, x6, self.mode, v_des)
-        primary_ms = (time.perf_counter() - t_start) * 1e3
 
-        info = {"latency_ms": primary_ms, "escape_ms": 0.0, "mode": self.mode,
+        info = {"escape_ms": 0.0, "mode": self.mode,
                 "escaped": self.mode > 0, "escape_level": self.mode, "aeb": False}
 
         # current mode certifies a solution -> apply unless it is a nominal stall
@@ -207,7 +205,6 @@ class CoupledAsyncHAE:
             # left, so one time-limited solve failure mid-lane-change stopped the
             # ego between the lanes for the rest of the episode.
             Xn, _ = self._fast_solve(scn, X0_lon, t0, x6, 0, v_des)
-            info["latency_ms"] = (time.perf_counter() - t_start) * 1e3
             if Xn is not None:
                 self.mode = 0; self.clear_cycles = 0
                 lon, lat = _split(Xn)
@@ -241,8 +238,7 @@ class CoupledAsyncHAE:
                         self.mode = 0; self.clear_cycles = 0
                 else:
                     self.clear_cycles = 0
-            else:
-                self.escape_left = 0; self.pending_mode = None
+            self.escape_left = 0; self.pending_mode = None
             info["status"] = "optimal"
             return lon, lat, info
         self.clear_cycles = 0
@@ -262,6 +258,7 @@ class CoupledAsyncHAE:
             te = time.perf_counter()
             lon_e, lat_e, oinfo = o.plan(scn, X0_lon, X0_lat, t0)
             escape_ms = (time.perf_counter() - te) * 1e3
+            info['background_ms'] = escape_ms
             if self.ESCAPE_MS is not None:             # deterministic latency model
                 escape_ms = float(self.ESCAPE_MS)
             self.pending_mode = int(oinfo.get("escape_level", 4))   # only the level is reused
@@ -284,9 +281,7 @@ class CoupledAsyncHAE:
             self.pending_mode = None
             if self.mode == 0:
                 self.cooldown = self.COOLDOWN
-            t_re = time.perf_counter()
             X, brake_flag = self._fast_solve(scn, X0_lon, t0, x6, self.mode, v_des)
-            info["latency_ms"] += (time.perf_counter() - t_re) * 1e3
             info.update(mode=self.mode, escape_level=self.mode, escaped=True, escape_ms=escape_ms)
             if brake_flag:
                 lon, lat = self._brake(X0_lon, X0_lat)

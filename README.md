@@ -66,9 +66,11 @@ Seeds are fixed in every script (Table II: episode seeds 0-49, noise 0.20; mixed
 
 - The comfort metric is the peak jerk of the executed acceleration after an 8 m/s^3 actuator rate limit
   (`benchmark.rollout`, `J_ACT`); `jerk_unfiltered.py` reports it without the limit.
-- The asynchronous planner caps each primary solve at 6 ms of **wall-clock** time, so which cycles time out depends
-  on the host's load: `async_rerun.py`, `async_latency.py` and `adversarial.py` are not bit-repeatable (across our
-  runs: success always 100 %, 99th-percentile latency <= 12.4 ms, maximum 20-31 ms, peak jerk 5-8 m/s^3 in D).
-  Run them one at a time on an otherwise idle machine. The synchronous tables (`coupled_tables.py`) are repeatable.
+- The primary OSQP solve is capped at 500 iterations, not at a wall-clock deadline. Background completion is
+  modeled from measured runtime, so trajectories and timings may vary by host. Run timing scripts serially.
+- In the corrected async rerun (50 episodes per scenario), A--E success was 96/100/100/98/92 percent and
+  mixed success was 100 percent. The highest scenario p99 was 18.4 ms; the maximum cycle was 27.2 ms.
+  Historical nuPlan timings do not include all foreground work. The straight-line stopping certificate does
+  not cover braking during lateral motion when lateral damping needs part of the acceleration budget.
 - `benchmark.rollout` executes the first planned state exactly (`X = lon_traj[0]`), so a planner must always plan
   from the state it is given; both the asynchronous planner and the SSC fallback check this.
