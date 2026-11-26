@@ -740,37 +740,90 @@ class CoupledSingleStageHAE(CoupledSingleStage):
         return homo, None, "infeasible", 0
 
 
-def coupled_brake(model, lon_state, lat_state):
-    """Ramp both accelerations to a common braking peak, then to rest together.
+A_LAT_STOP = 3.0        # lateral deceleration authority of the L4 lateral stop [m/s^2]
 
-    If that profile cannot meet the limits from the supplied entry state, brake
-    along the instantaneous heading. This emergency branch can reset a normal
-    acceleration at entry; it does not certify jerk continuity across that reset.
+
+def _budget_brake(model, lon_state, a_lat):
+    """Longitudinal maximum braking that yields |a_l| of the shared budget.
+    a_lat: (N,) lateral acceleration at the grid points k = 1..N. Constant jerk per
+    step (|j| <= 8), target -(A_BUDGET - |a_l|), exact stop at zero speed without
+    reversing. Returns (N, 3) or None if the entry state violates the budget."""
+    p, v, a = (float(x) for x in lon_state[:3])
+    dt = model.dt
+    out = np.zeros((model.N, 3))
+    stopped = v <= 0.0
+    for k in range(model.N):
+        if stopped:
+            out[k] = [p, 0.0, 0.0]
+            continue
+        target = -(A_BUDGET - abs(float(a_lat[k])))
+        a_next = float(np.clip(target, a - 8.0 * dt, a + 8.0 * dt))
+        if abs(a_next) + abs(float(a_lat[k])) > A_BUDGET + 1e-9:
+            return None
+        j = (a_next - a) / dt
+        v_next = v + a * dt + 0.5 * j * dt ** 2
+        if v_next <= 0.0:                                 # stop inside this step
+            roots = np.roots([0.5 * j, a, v]) if abs(j) > 1e-12 else np.array([-v / a])
+            valid = [float(r.real) for r in roots if abs(r.imag) < 1e-9 and 0.0 <= r.real <= dt]
+            tau = min(valid) if valid else dt
+            p += v * tau + 0.5 * a * tau ** 2 + j * tau ** 3 / 6.0
+            v, a, stopped = 0.0, 0.0, True
+        else:
+            p += v * dt + 0.5 * a * dt ** 2 + j * dt ** 3 / 6.0
+            v, a = v_next, a_next
+        out[k] = [p, v, a]
+    return out
+
+
+LAT_REST_TOL = 1e-6     # |v_l| [m/s], |a_l| [m/s^2] below which the lateral state is at rest
+
+
+def coupled_brake(model, lon_state, lat_state):
+    """L4 minimum-risk stop of both axes from the entry state.
+
+    Lateral at rest: the certified straight-line law (brake_primitive, a_min = -8,
+    jerk 8; Theorem 1). With lateral motion (2026-11-26, shared-budget law): the
+    lateral velocity is brought to rest by a two-segment constant-jerk ramp
+    (|a_l| <= min(A_LAT_STOP, steering cap), |j_l| <= the steering jerk cap) on the
+    planner grid, while the longitudinal axis keeps maximum braking and yields
+    only |a_l| of the shared budget: target -(A_BUDGET - |a_l|), jerk <= 8. Before,
+    both axes were ramped to rest together in a common time, which is not maximum
+    braking: at 16.7 m/s the stop took 36.7-40.1 m instead of 25.45 m even for
+    |v_l| = 0.1 m/s. Both accelerations are linear within a step, so the budget
+    holds between grid points too. The heading bound |v_l| <= HEADING_TAN * v_s
+    is checked on the grid; if no lateral ramp meets the limits, brake along the
+    instantaneous heading (below). That branch can reset a normal acceleration at
+    entry; it does not certify jerk continuity across that reset.
     """
-    if lat_state[1] == 0.0 and lat_state[2] == 0.0:
-        return brake_primitive(model, lon_state, A_EMERGENCY, 8.0), np.tile(lat_state, (model.N, 1))
+    # lateral at rest up to solver residue: the certified straight-line law. An exact
+    # "== 0.0" test sent SSC's lane-keeping Bezier output (|v_l| ~ 1e-12) into the
+    # joint branch (2026-11-26: G1/G2 collided)
+    if abs(lat_state[1]) < LAT_REST_TOL and abs(lat_state[2]) < LAT_REST_TOL:
+        lat = np.tile([lat_state[0], 0.0, 0.0], (model.N, 1))
+        return brake_primitive(model, lon_state, A_EMERGENCY, 8.0), lat
     velocity = np.array([lon_state[1], lat_state[1]])
     accel = np.array([lon_state[2], lat_state[2]])
     alat_cap, jlat_cap = steering_caps(np.r_[lon_state, lat_state], 0.0, 8.0)
-    jerk_cap = np.array([8.0, jlat_cap])
-    for steps in range(1, model.N // 2 + 1):
-        duration = steps * model.dt
-        peak = -velocity / duration - accel / 2
-        first = (peak - accel) / duration
+    a_lat_max = min(A_LAT_STOP, alat_cap)
+    dt, N = model.dt, model.N
+    for steps in range(1, N // 2 + 1):
+        duration = steps * dt
+        peak = -velocity[1] / duration - accel[1] / 2      # lateral ramp a -> peak -> 0
+        first = (peak - accel[1]) / duration
         second = -peak / duration
-        if (np.abs(peak).sum() > A_BUDGET or abs(peak[1]) > alat_cap
-                or np.any(np.maximum(abs(first), abs(second)) > jerk_cap)):
+        if abs(peak) > a_lat_max or max(abs(first), abs(second)) > jlat_cap + 1e-12:
             continue
-        jerks = np.zeros((model.N, 2))
-        jerks[:steps] = first
-        jerks[steps:2 * steps] = second
-        lon = model.propagate(np.asarray(lon_state), jerks[:, 0])
-        lat = model.propagate(np.asarray(lat_state), jerks[:, 1])
-        if np.any(abs(lat[:, 1]) > HEADING_TAN * lon[:, 1] + 1e-10):
+        jl = np.zeros(N)
+        jl[:steps] = first
+        jl[steps:2 * steps] = second
+        lat = model.propagate(np.asarray(lat_state, float), jl)
+        lat[2 * steps - 1:, 0] = lat[2 * steps - 1, 0]
+        lat[2 * steps - 1:, 1:] = 0.0
+        lon = _budget_brake(model, lon_state, lat[:, 2])
+        if lon is None:
             continue
-        for axis in (lon, lat):
-            axis[2 * steps - 1:, 0] = axis[2 * steps - 1, 0]
-            axis[2 * steps - 1:, 1:] = 0.0
+        if np.any(np.abs(lat[:, 1]) > HEADING_TAN * lon[:, 1] + 1e-10):
+            continue
         return lon, lat
 
     slope = np.clip(velocity[1] / velocity[0], -HEADING_TAN, HEADING_TAN) if velocity[0] > 0 else 0.0

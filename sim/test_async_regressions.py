@@ -33,6 +33,21 @@ class AsyncRegressionTests(unittest.TestCase):
         np.testing.assert_array_equal(lon, brake_primitive(self.model, self.lon, -8., 8.))
         np.testing.assert_array_equal(lat, np.zeros((self.model.N, 3)))
 
+    def test_solver_residue_uses_certified_law(self):
+        # SSC's lane-keeping Bezier output carries |v_l| ~ 1e-12 (G1/G2 regression)
+        lon, lat = coupled_brake(self.model, self.lon, np.array([1., 1e-12, -1e-13]))
+        np.testing.assert_array_equal(lon, brake_primitive(self.model, self.lon, -8., 8.))
+        np.testing.assert_array_equal(lat, np.tile([1., 0., 0.], (self.model.N, 1)))
+
+    def test_lateral_motion_keeps_maximum_braking(self):
+        # the shared-budget stop must stay close to the certified straight-line stop
+        lon0 = np.array([0., 16.7, 0.])
+        straight = brake_primitive(self.model, lon0, -8., 8.)[-1, 0]
+        for lateral_speed in (0.1, 1.0, -1.5):
+            lon, lat = coupled_brake(self.model, lon0, [1., lateral_speed, 0.])
+            self.assertLess(lon[-1, 0] - straight, 0.5)
+            self.assertLessEqual(max(abs(lon[:, 2]) + abs(lat[:, 2])), 8. + 1e-10)
+
     def test_near_stop_keeps_heading_and_stops_both_axes(self):
         for lateral_speed in (-0.9, 0.9):
             lon, lat = coupled_brake(self.model, [0., 3., -8.], [1., lateral_speed, 0.])

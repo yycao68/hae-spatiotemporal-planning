@@ -227,6 +227,13 @@ def main():
     args = ap.parse_args()
     out_json = os.path.join(HERE, "robustness_map.json")
     if args.ssc_boxes:
+        # the box check classifies cells of the SAVED grid: run the plain command
+        # first with the same code, or the check compares against a stale grid
+        if not os.path.exists(out_json):
+            raise SystemExit(f"{out_json} not found: run robustness_map.py without "
+                             "--ssc-boxes first (the box check uses the saved grid)")
+        print(f"  box check on the saved grid {out_json} (written "
+              f"{time.ctime(os.path.getmtime(out_json))})", flush=True)
         rep = json.load(open(out_json))
         rep["ssc_box_check"] = box_check(rep["cells"], args.ssc_boxes, args.workers)
         json.dump(rep, open(out_json, "w"), indent=1)
