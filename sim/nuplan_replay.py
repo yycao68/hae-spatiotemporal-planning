@@ -238,7 +238,7 @@ class RefLine:
         self.P = np.stack([np.interp(su, s, P[:, 0]), np.interp(su, s, P[:, 1])], 1)
         self.s = su - back                         # s = 0 at the ego start
         T = np.gradient(self.P, axis=0)
-        self.T = T / np.linalg.norm(T, axis=1, keepdims=True)
+        self.T = T / np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)   # as LaneMap.tan
         self.tree = cKDTree(self.P)
 
     def project(self, xy):
