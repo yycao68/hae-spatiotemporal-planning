@@ -859,6 +859,17 @@ class ReplayHelpers(unittest.TestCase):
         self.assertEqual(line.state(5.)[0], 20.)                          # still a wall beyond t_end
         self.assertFalse([ob for ob in scene.view(0., 0., 3.).obstacles if getattr(ob, "all_lanes", False)])
 
+    def test_clamped_long_vehicle_stays_ahead_despite_rounding(self):
+        from test_async_regressions import ReplayRegressionTests
+        helper = ReplayRegressionTests()
+        rng = np.random.default_rng(0)
+        for _ in range(40):
+            ahead = rng.uniform(.5, 3.)                                 # true centre ahead of ego_s
+            scene, _ = helper.window({'bus': helper.track(2. + ahead, -3.5, 12., 2.5, 0., 'bus')})
+            for ego_s in rng.uniform(-.4, .4, 3):
+                bus = scene.view(ego_s, 0., 0.).obstacles[0]
+                self.assertGreater(bus.state(0.)[0], ego_s, (ahead, ego_s))
+
     def test_margin_violation_thresholds(self):
         from nuplan_analysis import margin_violation, GAP_MIN, TTC_MIN
         self.assertFalse(margin_violation(dict(min_gap=GAP_MIN, min_ttc=TTC_MIN)))

@@ -545,8 +545,10 @@ class ReplayScenario(Scenario):
             # at -1.75 m, and as a parked one (follows=False) set no bound at all, so
             # a merge into its side was planned. Ahead stays at or ahead of the ego,
             # behind stays behind it.
-            if s >= ego_s and s - p.sh < ego_s:
-                p.sh = s - ego_s
+            if s >= ego_s and s - p.sh < ego_s + 1e-3:
+                # 1 mm inside the ego's side, as the behind case: exactly ego_s
+                # could round to just below it and flip the planners' s_o >= ego_s
+                p.sh = s - ego_s - 1e-3
             elif s < ego_s and s - p.sh >= ego_s:
                 p.sh = s - ego_s + 1e-3
             # only a moving same-direction vehicle behind is a follower that sets a
