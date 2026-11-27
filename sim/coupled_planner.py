@@ -448,13 +448,13 @@ class DirectCoupledOSQP:
         if kh:
             l[self.r_hard] = s_lb[:kh]; u[self.r_hard] = s_ub[:kh]
         l[self.r_lo] = s_lb[kh:N]; u[self.r_hi] = s_ub[kh:N]
-        # An inverted hard corridor (s_lb>s_ub) is infeasible and would also fail
-        # osqp.update's l<=u validation; hand it straight to the exact backstop.
+        # An inverted hard corridor (s_lb > s_ub) is infeasible for every solver:
+        # the exact backstop has the same hard rows. Before 2026-11-26 it was still
+        # handed to the backstop (CVXPY OSQP + SCS, up to 20000 iterations), which
+        # only inflated the synchronous latency tail and the backstop share.
         if np.any(l > u):
-            if not backstop:
-                self.obj_val = np.inf
-                return None, "infeasible_fast", time.perf_counter() - t0
-            return self._backstop(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0)
+            self.obj_val = np.inf
+            return None, "infeasible_fast", time.perf_counter() - t0
         self.prob.update(q=q, l=l, u=u)
         res = self.prob.solve()
         # Warm start only from a CONVERGED solve: an infeasible or capped solve

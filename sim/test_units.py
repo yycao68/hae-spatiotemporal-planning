@@ -286,6 +286,16 @@ class QPBackends(unittest.TestCase):
         X = plan[:6 * 41].reshape(41, 6).T
         self.assertFalse(qp._residual_ok(X, wide_lb, wide_ub, plan))
 
+    def test_inverted_corridor_skips_the_backstop(self):
+        from coupled_planner import DirectCoupledOSQP
+        qp = DirectCoupledOSQP(MODEL)
+        lb, ub = np.full(40, -1e4), np.full(40, 1e4)
+        lb[3], ub[3] = 30., 20.                                          # inverted inside k_hard
+        with patch.object(qp, '_backstop') as backstop:
+            X, status, _ = qp.solve(np.array([0., 14., 0., 0., 0., 0.]), lb, ub, EGO_LANE, 14.)
+        self.assertIsNone(X)
+        backstop.assert_not_called()
+
     def test_footprint_consistent_plan_satisfies_its_own_corridor(self):
         from coupled_planner import make_qp, solve_footprint_consistent, corridor_satisfied
         qp = make_qp(MODEL)
