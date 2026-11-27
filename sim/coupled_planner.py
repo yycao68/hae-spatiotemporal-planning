@@ -533,7 +533,9 @@ class DirectCoupledOSQP:
         persistent process---and in this evaluation---the one-time construction is
         paid only on the first invocation, not per planner instance."""
         if self._bk is None:
-            key = (id(self.m), tuple(sorted(self._bk_kw.items())))
+            # keyed by horizon, step and weights, not id(model): a new model per log or
+            # table cell rebuilt (~1 s) and kept another problem (2026-11-26)
+            key = (self.m.N, float(self.m.dt), tuple(sorted(self._bk_kw.items())))
             bk = _BACKSTOP_CACHE.get(key)
             if bk is None:
                 bk = CoupledQP(self.m, **self._bk_kw)

@@ -231,6 +231,7 @@ class SSCPlanner:
         # planners); before 2026-11-26 an ego returning to its nearest lane from
         # l = -1.6 (target == cur) ignored the adjacent lane it still overlapped
         moving_lanes = {cur, target, S.corridor_lane(l0, target)}
+        station0 = {id(ob): ob.state(t0)[0] for ob in scn.obstacles}   # once, not per sample
         for i in range(self.n_seg):
             changing = i < n_change
             lanes = moving_lanes if changing else {target}
@@ -244,7 +245,7 @@ class SSCPlanner:
                     s_o, l_o, _ = ob.state(t)
                     if not ob_in_lanes(ob, l_o, lanes):
                         continue
-                    if ob.state(t0)[0] >= ego_s:
+                    if station0[id(ob)] >= ego_s:
                         closest = np.clip(l_o, min(l0, target), max(l0, target))
                         if id(ob) not in skip or S.lateral_overlap(ob, l_o, closest):
                             hi = min(hi, s_o - LON_MARGIN)
