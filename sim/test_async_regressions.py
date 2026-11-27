@@ -255,6 +255,17 @@ class ReplayRegressionTests(unittest.TestCase):
             self.assertEqual(result['genuine'], genuine)
 
 
+    def test_sliding_cone_label_is_predicted_at_rest(self):
+        cone = self.track(15., -3.5, .6, .6, 0., 'traffic_cone')
+        cone['xy'][:, 0] += 4. * self.times                      # label slides at 4 m/s
+        scene, _ = self.window({'cone': cone})
+        obstacle, = scene.view(0., 0., 1.).obstacles
+        s_now, _, v_now = obstacle.state(1.)
+        s_later, _, _ = obstacle.state(5.)
+        self.assertEqual(v_now, 0.)
+        self.assertAlmostEqual(s_later, s_now)                    # held, as the collision check holds it
+
+
 class AsyncRegressionTests(unittest.TestCase):
     def test_coupled_progress_does_not_override_recovery(self):
         scene = SimpleNamespace(obstacles=[], allow_lane_change=True, desired_speed=12.)

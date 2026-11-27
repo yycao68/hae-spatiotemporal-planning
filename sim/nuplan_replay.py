@@ -97,6 +97,12 @@ PRED_LAT_T = 1.0         # lateral-velocity extrapolation horizon (s)
 ADJ_LO, ADJ_HI = 3.0, 4.0     # accepted adjacent-lane centre offset (m)
 STATIC_SPAN = 1.0        # an agent moving less than this over the window is static (m)
 STATIC_V = 0.3           # ... or slower than this on average (m/s)
+# categories that are static by nature: their boxes are still predicted at v = 0
+# and held at the last frame after the track ends. A traffic cone whose label
+# slid 7.2 m in 1.95 s at a labelled speed of ~0 was predicted (CV fit on its
+# positions) at 4.9 m/s ahead, but held still by the collision check after its
+# track ended, so HAE drove into it after changing lanes (2026-11-27)
+STATIC_CATS = frozenset({"traffic_cone", "barrier", "czone_sign"})
 ALPHAS = np.linspace(0.1, 1.0, 10)   # contact-test samples per executed step
 HEADING_MAX = float(np.arctan(0.3))  # = arctan(coupled_planner.HEADING_TAN)
 CUT_IN_T = 3.0           # rear contact within this time of entering a lane = cut-in (s)
@@ -527,6 +533,8 @@ class ReplayScenario(Scenario):
                     begin = a.t.searchsorted(stamp - 1. - 1e-6)
                     history = list(zip(a.t[begin:end], a.s[begin:end], a.l[begin:end]))
                 s0, v0, a0, l0, ld = estimate(history, stamp, 2 if self.pred == 'ca' else 1)
+                if getattr(a, "static", False):
+                    v0 = a0 = ld = 0.0            # a static object is predicted to stay
                 dpsi = self._rel_heading(a, s0, t)
                 p = Predicted(s0, v0, a0, l0, ld, a.L, stamp, a.W, dpsi)
                 shifted, l, v_seen = p.state(t)
@@ -618,7 +626,7 @@ def build_window(log, t0, lmap, agents_mode, pred):
         # drifted 1.5 m over 17 s (label jitter) kept its per-frame heading, which
         # jumped 159 -> 123 deg in one frame; the oriented-box test then swept it
         # into the ego lane and counted an at-fault contact for every planner.
-        static = bool(span < STATIC_SPAN or span < STATIC_V * dur)
+        static = bool(span < STATIC_SPAN or span < STATIC_V * dur or tr["cat"] in STATIC_CATS)
         if static:
             # (near-)static object: nuPlan box headings of parked objects jump by up
             # to 180 deg between frames (seen 2026-11-22: a parked van labelled at
@@ -633,6 +641,7 @@ def build_window(log, t0, lmap, agents_mode, pred):
                   # parked cars drift sideways into the ego lane (2026-11-26)
                   final_vxy=np.zeros(2) if static else tr["vxy"][m][-1])
         a.observed_yaw = tr["yaw"][m]
+        a.static = static
         if agents_mode == "idm" and lane_mate(a, tan):
             a.reactive = True
             a.v0 = max(float(v.max()), v_des)
