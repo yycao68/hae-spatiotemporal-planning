@@ -58,6 +58,15 @@ S_AHEAD_FREE = 400.0    # finite "no obstacle" bounds (OSQP scaling)
 S_BEHIND_FREE = 60.0
 
 
+def segment_count(horizon, duration):
+    if not np.isfinite(duration) or duration <= 0:
+        raise ValueError("SSC box duration must be positive and finite")
+    count = round(horizon / duration)
+    if count < 1 or not np.isclose(count * duration, horizon, rtol=1e-12, atol=0.):
+        raise ValueError(f"SSC box duration {duration} must evenly divide the {horizon} s horizon")
+    return count
+
+
 def _bern(n, j, tau):
     if j < 0 or j > n:
         return np.zeros_like(tau)
@@ -201,7 +210,7 @@ class SSCPlanner:
         self.m = model
         self.v_des = v_des
         N, dt = model.N, model.dt
-        self.n_seg = int(round(N * dt / H_SEG))
+        self.n_seg = segment_count(N * dt, H_SEG)
         self.qp_s = _AxisBezierQP(self.n_seg, H_SEG, dt, N, ("v", 5.0), 0.1,
                                   v_box=(0.0, 33.33), a_box=(-5.0, 3.0), j_box=(-5.0, 5.0))
         self.qp_l = _AxisBezierQP(self.n_seg, H_SEG, dt, N, ("p", 4.0), 0.1,
@@ -282,8 +291,6 @@ class SSCPlanner:
         """The previous plan, shifted one cycle, if it continues from the CURRENT state and is still
         collision-free and keeps the planning margin to obstacles ahead in its lane. A plan from another state (e.g. the harness's warm-up call on this instance) is
         never continued: the simulator executes lon[0] as the next state."""
-        # certified rows: the whole shifted horizon except the extrapolated last
-        # row (the boxes bound every segment)
         if self.prev is None:
             return None
         return S.shifted_plan_if_safe(scn, t0, X0_lon, X0_lat, self.prev[0], self.prev[1],

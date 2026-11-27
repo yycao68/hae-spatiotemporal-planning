@@ -78,7 +78,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import common
-from common import TripleIntegrator, CAR_LEN, LANE_WIDTH, peak_jerk, executed_samples
+from common import TripleIntegrator, CAR_LEN, LANE_WIDTH, peak_jerk, executed_samples, stopping_ramp
 from scenarios import Scenario, _in_lane
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -91,6 +91,7 @@ HORIZON_T = 8.0          # planner horizon (N=40, dt=0.2)
 WINDOW_STRIDE = 20.0     # start a window every 20 s of log
 MAX_TURN_DEG = 30.0
 EGO_L, EGO_W = 5.176, 2.297   # nuPlan ego (Chrysler Pacifica)
+REAR_AXLE_TO_CENTER = EGO_L / 2 - 1.127
 PRED_LAT_T = 1.0         # lateral-velocity extrapolation horizon (s)
 ADJ_LO, ADJ_HI = 3.0, 4.0     # accepted adjacent-lane centre offset (m)
 STATIC_SPAN = 1.0        # an agent moving less than this over the window is static (m)
@@ -153,7 +154,8 @@ def load_log(path):
         tr["t"], tr["xy"], tr["vxy"], tr["yaw"] = r[:, 0], r[:, 1:3], r[:, 3:5], np.unwrap(r[:, 5])
         del tr["r"]
     tag_t = (tags[:, 0].astype(float) - ego[0, 0]) * 1e-6 if len(tags) else np.zeros(0)
-    return dict(t=t_ego, xy=ego[:, 1:3], yaw=yaw, v=speed, tracks=tracks,
+    centers = ego[:, 1:3] + REAR_AXLE_TO_CENTER * np.column_stack((np.cos(yaw), np.sin(yaw)))
+    return dict(t=t_ego, xy=centers, yaw=yaw, v=speed, tracks=tracks,
                 tag_t=tag_t, tag_type=tags[:, 1] if len(tags) else np.zeros(0),
                 location=location, map=map_name, name=os.path.basename(path))
 
@@ -355,7 +357,8 @@ class Agent:
         s_new = s + 0.5 * (v + v_new) * dt
         r1 = self.log_state(t + dt)
         if r1 is not None and s_new > r1[0]:  # never ahead of the logged progress
-            s_new, v_new = r1[0], max(0.0, r1[2])
+            s_new = max(s, r1[0])
+            v_new = min(v_new, max(0., r1[2])) if s_new > s else 0.
         self.sim = (s_new, v_new)
 
 
@@ -533,9 +536,11 @@ class ReplayScenario(Scenario):
         return self
 
 
-def lane_mate(a):
-    """Vehicle that stays in the ego lane for most of its track."""
-    return a.cat == "vehicle" and np.mean(np.abs(a.l) < 0.5 * LANE_WIDTH + 0.5) >= 0.8
+def lane_mate(a, tangent):
+    """Forward-only IDM requires a same-direction vehicle on the reference lane."""
+    alignment = tangent[:, 0] * np.cos(a.observed_yaw) + tangent[:, 1] * np.sin(a.observed_yaw)
+    return (a.cat == "vehicle" and np.all(a.v >= -STATIC_V)
+            and np.mean((np.abs(a.l) < 0.5 * LANE_WIDTH + 0.5) & (alignment > 0.)) >= 0.8)
 
 
 def build_window(log, t0, lmap, agents_mode, pred):
@@ -597,7 +602,7 @@ def build_window(log, t0, lmap, agents_mode, pred):
                   # parked cars drift sideways into the ego lane (2026-11-26)
                   final_vxy=np.zeros(2) if static else tr["vxy"][m][-1])
         a.observed_yaw = tr["yaw"][m]
-        if agents_mode == "idm" and lane_mate(a):
+        if agents_mode == "idm" and lane_mate(a, tan):
             a.reactive = True
             a.v0 = max(float(v.max()), v_des)
             a.idm_init(0.0)
@@ -678,22 +683,16 @@ def agent_pose(scn, a, t, s_sim=None):
     return a.log_pose(t)
 
 
-def expert_hits(a, meta):
-    """Does the same footprint test flag the logged expert against this agent?
-    (True = projection / label artefact rather than a planner decision.)"""
+def expert_hits(a, meta, event_time):
+    """Test the logged expert and agent at the unrounded planner contact time."""
     cycles = np.arange(len(meta["expert_s"]))
-    times = ((cycles[:, None] + ALPHAS) * DT_EXEC).ravel()
     stamps = meta.get("expert_t", (cycles + 1) * DT_EXEC)
-    xy = np.column_stack([np.interp(times, stamps, axis) for axis in meta["expert_xy"].T])
-    yaw = np.interp(times, stamps, np.unwrap(meta["expert_yaw"]))
-    for t, center, heading in zip(times, xy, yaw):
-        lp = a.log_pose(t)
-        if lp is None:
-            continue
-        if obb_overlap(center, heading, EGO_L, EGO_W,
-                       lp[0], lp[1], a.L, a.W):
-            return True
-    return False
+    pose = a.log_pose(event_time)
+    if pose is None:
+        return False
+    center = np.array([np.interp(event_time, stamps, axis) for axis in meta["expert_xy"].T])
+    heading = np.interp(event_time, stamps, np.unwrap(meta["expert_yaw"]))
+    return obb_overlap(center, heading, EGO_L, EGO_W, pose[0], pose[1], a.L, a.W)
 
 
 def lead_clearance(ref, s_e, l_e, ego_heading, s_o, l_o, agent_heading, agent):
@@ -833,11 +832,15 @@ def replay(planner, scn, meta):
         # ego path over the step: cubic Hermite in both axes, the same
         # interpolation as the synthetic harness (common.executed_samples); it was
         # linear here before 2026-11-26
-        for alpha, (_, s_e, l_e) in zip(ALPHAS, executed_samples(
+        stop = stopping_ramp(Xp, X_lon, DT_EXEC)
+        for alpha, (elapsed, s_e, l_e) in zip(ALPHAS, executed_samples(
                 Xp, Lp, X_lon, X_lat, DT_EXEC, alphas=ALPHAS)):
             now_overlap = set()
             tau = t + alpha * DT_EXEC
             v_e = Xp[1] + alpha * (X_lon[1] - Xp[1])
+            if stop is not None:
+                duration, jerk = stop
+                v_e = max(0., Xp[1] + elapsed * (Xp[2] + .5 * jerk * elapsed)) if elapsed < duration else 0.
             lateral_speed = Lp[1] + alpha * (X_lat[1] - Lp[1])
             ego_c, road_heading = ref_pose(scn.ref, s_e, scn.sgn * l_e)
             if np.hypot(v_e, lateral_speed) > 1e-8:
@@ -916,7 +919,7 @@ def replay(planner, scn, meta):
                               # flagged so that such contacts can be audited
                               extrapolated=bool(tau > a.t[-1] + 1e-6))
                 if kind is not None:
-                    info_c["expert_hits"] = expert_hits(a, meta)
+                    info_c["expert_hits"] = expert_hits(a, meta, tau)
                     info_c["genuine"] = not info_c["expert_hits"] and float(v_e) > 0.5
                     faults.append(info_c)
                 elif s_o < s_e and kind is None and rear is None:
@@ -1019,7 +1022,8 @@ def main():
                          or args.lat_buffer != LAT_BUFFER
                          # the default margin 1.6620000000000004 is canonical (file d01.66);
                          # before 2026-11-26 it failed this test, so every default run aborted
-                         or (args.d0 != DEFAULT_D0 and float(f"{args.d0:.2f}") != args.d0)):
+                         or (args.d0 != DEFAULT_D0 and (float(f"{args.d0:.2f}") != args.d0
+                                                       or f"{args.d0:.2f}" == f"{DEFAULT_D0:.2f}"))):
         ap.error("specify --out for partial or noncanonical replay settings")
     cfg = dict(pred=args.pred, agents=args.agents, d0=args.d0, lat_buffer=args.lat_buffer,
                planners=args.planners.split(","))

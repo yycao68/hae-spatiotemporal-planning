@@ -159,14 +159,17 @@ class CoupledQP:
         self.s_max = cp.Parameter(N)
         self.l_tgt = cp.Parameter(N)                    # lateral target per step
         self.ref_v = cp.Parameter(nonneg=True)
-        self.amin = cp.Parameter(N, nonpos=True)        # longitudinal accel floor per step (accel_floor)
-        self.amax = cp.Parameter(N, nonneg=True)        # longitudinal accel ceiling per step (accel_ceiling)
-        self.budget = cp.Parameter(N, nonneg=True)      # |a_s| + |a_l| bound per step (budget_cap)
+        self.amin = cp.Parameter(N + 1, nonpos=True)
+        self.amax = cp.Parameter(N + 1, nonneg=True)
+        self.budget = cp.Parameter(N + 1, nonneg=True)
         self.c_hae = cp.Parameter(N)                    # HAE linear cost on station
         self.alat_abs_max = cp.Parameter(nonneg=True)    # steering-angle feasibility cap
         self.jl_abs_max = cp.Parameter(nonneg=True)      # steering-rate feasibility cap
 
-        cons = [self.X[:, 0] == self.x0]
+        cons = [self.X[:, 0] == self.x0, self.X[1] >= 0., self.X[1] <= v_max,
+            self.X[2] >= self.amin, self.X[2] <= self.amax,
+            cp.abs(self.X[5]) <= self.alat_abs_max,
+            cp.abs(self.X[2]) + cp.abs(self.X[5]) <= self.budget]
         cost = 0
         for k in range(N):
             # DPP-safe tracking: square(var) - 2*param*var (drop param^2 constant)
@@ -174,11 +177,6 @@ class CoupledQP:
             cost += w_l * (cp.square(self.X[3, k]) - 2 * self.l_tgt[k] * self.X[3, k])
             cost += w_j * cp.sum_squares(self.U[:, k])
             cons += [self.X[:, k + 1] == self.A @ self.X[:, k] + self.B @ self.U[:, k]]
-            cons += [self.X[1, k] >= 0.0, self.X[1, k] <= v_max]
-            cons += [self.X[2, k] <= self.amax[k], self.X[2, k] >= self.amin[k]]
-            cons += [self.X[5, k] <= self.alat_abs_max,
-                     self.X[5, k] >= -self.alat_abs_max]
-            cons += [cp.abs(self.X[2, k]) + cp.abs(self.X[5, k]) <= self.budget[k]]   # coupled budget
             cons += [self.U[0, k] <= j_max, self.U[0, k] >= -j_max]      # long. jerk (comfort)
             cons += [self.U[1, k] <= self.jl_abs_max,
                      self.U[1, k] >= -self.jl_abs_max]                  # lat. jerk / steer rate
@@ -273,13 +271,13 @@ class CoupledQP:
         self.s_max.value = s_ub
         self.l_tgt.value = np.full(N, float(l_target))
         self.ref_v.value = max(0.0, float(ref_v))
-        self.amin.value = accel_floor(x0_6[2], min(0.0, float(amin)), self.j_max, self.m.dt, N)
+        self.amin.value = accel_floor(x0_6[2], min(0.0, float(amin)), self.j_max, self.m.dt, N + 1)
         self.c_hae.value = np.zeros(N) if c_hae is None else np.asarray(c_hae, float)
         alat_cap, jlat_cap = steering_caps(x0_6, self.ref_v.value, self.jl_nominal)
         self.alat_abs_max.value = alat_cap
         self.jl_abs_max.value = jlat_cap
-        self.amax.value = accel_ceiling(x0_6[2], self.a_max, self.j_max, self.m.dt, N)
-        self.budget.value = budget_cap(x0_6[2], x0_6[5], self.j_max, jlat_cap, self.m.dt, N)
+        self.amax.value = accel_ceiling(x0_6[2], self.a_max, self.j_max, self.m.dt, N + 1)
+        self.budget.value = budget_cap(x0_6[2], x0_6[5], self.j_max, jlat_cap, self.m.dt, N + 1)
 
         t0 = time.perf_counter()
         # First-order OSQP: fast path, with tight infeasibility tolerances so it is
@@ -311,7 +309,8 @@ class CoupledQP:
             self.obj_val = float(self.prob.objective.value) + self._obj_const()   # of the rolled-out plan
             return self.X.value, "optimal_scs", dt
         self.obj_val = np.inf
-        return None, self.prob.status, dt
+        status = self.prob.status
+        return None, ("residual_violation" if status in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) else status), dt
 
 
 class DirectCoupledOSQP:
@@ -380,7 +379,7 @@ class DirectCoupledOSQP:
         self.r_budget = []                    # 4 |a_s| +- |a_l| rows per step
         self.r_lat_accel = []
         self.r_lat_jerk = []
-        for k in range(N):
+        for k in range(N + 1):
             add([(xi(k) + 1, 1.0)], 0.0, v_max)
             self.r_accel.append(r); add([(xi(k) + 2, 1.0)], -5.0, a_max)
             self.r_lat_accel.append(r); add([(xi(k) + 5, 1.0)], -A_BUDGET, A_BUDGET)
@@ -389,6 +388,8 @@ class DirectCoupledOSQP:
             add([(xi(k) + 2, 1.0), (xi(k) + 5, -1.0)], -np.inf, A_BUDGET)
             add([(xi(k) + 2, -1.0), (xi(k) + 5, 1.0)], -np.inf, A_BUDGET)
             add([(xi(k) + 2, -1.0), (xi(k) + 5, -1.0)], -np.inf, A_BUDGET)
+            if k == N:
+                break
             add([(ui(k) + 0, 1.0)], -j_max, j_max)
             self.r_lat_jerk.append(r); add([(ui(k) + 1, 1.0)], -jl_max, jl_max)
             add([(xi(k + 1) + 3, 1.0)], ADJ_LANE - 1.0, EGO_LANE + 1.0)
@@ -445,13 +446,7 @@ class DirectCoupledOSQP:
         return z
 
     def _residual_ok(self, X, s_lb, s_ub, xr=None):
-        """Accept an iterate if it satisfies the hard corridor; an iterate OSQP
-        did not report as solved (time limit, max_iter, infeasible) is passed as
-        `xr` and must in addition satisfy every hard constraint row (dynamics,
-        speed/accel/jerk/heading bounds) to ROLLOUT_TOL. Before 2026-11-23 only the
-        corridor was checked, so a primal-infeasible iterate inside the corridor
-        was executed -- e.g. after an L4 brake (a0 = -8 < a_min) it drove the ego
-        backwards at -1.3 m/s."""
+        """Check the hard corridor and every constraint row of a supplied rollout."""
         if X is None:
             return False
         if xr is not None:
@@ -494,10 +489,10 @@ class DirectCoupledOSQP:
             q[self.iq_sig] = self.w_slack
         l, u = self.l, self.u
         l[self.r_init:self.r_init + 6] = x0_6; u[self.r_init:self.r_init + 6] = x0_6
-        l[self.r_accel] = accel_floor(x0_6[2], amin, self.j_max, self.m.dt, N)
-        u[self.r_accel] = accel_ceiling(x0_6[2], self.a_max, self.j_max, self.m.dt, N)
+        l[self.r_accel] = accel_floor(x0_6[2], amin, self.j_max, self.m.dt, N + 1)
+        u[self.r_accel] = accel_ceiling(x0_6[2], self.a_max, self.j_max, self.m.dt, N + 1)
         alat_cap, jlat_cap = steering_caps(x0_6, ref_v, self.jl_nominal)
-        u[self.r_budget] = np.repeat(budget_cap(x0_6[2], x0_6[5], self.j_max, jlat_cap, self.m.dt, N), 4)
+        u[self.r_budget] = np.repeat(budget_cap(x0_6[2], x0_6[5], self.j_max, jlat_cap, self.m.dt, N + 1), 4)
         l[self.r_lat_accel] = -alat_cap; u[self.r_lat_accel] = alat_cap
         l[self.r_lat_jerk] = -jlat_cap; u[self.r_lat_jerk] = jlat_cap
         if kh:
@@ -530,19 +525,11 @@ class DirectCoupledOSQP:
         # (status "time_limit_reached", used by the async primary) that already
         # satisfies the hard corridor is a valid plan and must not be discarded
         # as infeasible---otherwise the loop needlessly brakes mid-maneuver.
-        if not solved and xr is not None:
-            # An unconverged (max_iter / solved_inaccurate) iterate is only used
-            # through its CONTROLS, rolled out from x0 through the model, so the
-            # executed state X[:, 1] follows the dynamics from the true current
-            # state; the rolled-out plan is then checked against every hard row.
-            # Before 2026-11-26 the raw iterate was executed when each row
-            # (including the x0 and dynamics equalities) was within RESID_TOL = 0.2, so
-            # the state could jump by up to ~0.2-0.4 per cycle, and a
-            # solved_inaccurate iterate skipped the row check altogether.
+        if xr is not None:
             xr = self._rollout(xr, x0_6, s_lb, s_ub)
         X = (xr[:6 * (N + 1)].reshape(N + 1, 6).T
              if xr is not None and np.all(np.isfinite(xr[:6 * (N + 1)])) else None)
-        if self._residual_ok(X, s_lb, s_ub, None if (solved or X is None) else xr):
+        if self._residual_ok(X, s_lb, s_ub, xr):
             # objective of the ACCEPTED iterate (also for an unconverged one, whose
             # res.info.obj_val may be nan -- it was replaced by 0 before, i.e. the
             # best possible score) plus the dropped tracking constant (obj_constant)
@@ -577,7 +564,7 @@ class DirectCoupledOSQP:
             self._bk = bk
         Xb, st, _ = self._bk.solve(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae)
         self.obj_val = self._bk.obj_val
-        return Xb, ("optimal_scs" if Xb is not None else st), time.perf_counter() - t0
+        return Xb, st, time.perf_counter() - t0
 
 
 FOOTPRINT_ITERS = 3           # re-solves allowed for footprint consistency

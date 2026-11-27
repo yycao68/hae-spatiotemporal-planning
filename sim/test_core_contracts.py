@@ -36,6 +36,43 @@ from async_coupled_planner import CoupledAsyncHAE
 
 
 class DynamicsContracts(unittest.TestCase):
+    def test_planned_stop_holds_station_before_wall(self):
+        start, lateral = np.array([0., .2, -8.]), np.zeros(3)
+        end = planners.brake_primitive(common.TripleIntegrator(), start, j_limit=8.)[0]
+        stations = [station for _, station, _ in common.executed_samples(start, lateral, end, lateral, .2)]
+        self.assertTrue(np.all(np.diff(stations) >= 0.))
+        self.assertEqual(stations[-2:], [end[0], end[0]])
+        wall = SimpleNamespace(state=lambda time: (common.LON_HALF + .005, 0., 0.))
+        self.assertFalse(common.held_step_collides([wall], 0., start, lateral, end, lateral, .2))
+
+    def test_terminal_speed_and_solved_iterate_validation(self):
+        model = common.TripleIntegrator(1, .2)
+        args = ([0., 9.9, 1., 0., 0., 0.], [-80.], [240.], 0., 16.7)
+        for backend in (coupled.CoupledQP, coupled.DirectCoupledOSQP):
+            solver = backend(model, k_hard=1, v_max=10.)
+            states, _, _ = solver.solve(*args)
+            self.assertIsNotNone(states)
+            self.assertLessEqual(states[1, -1], 10. + coupled.ROLLOUT_TOL)
+        raw = solver.prob.solve()
+        self.assertEqual(raw.info.status_val, 1)
+        raw.x[6 * (model.N + 1)] = 0.
+        with patch.object(solver.prob, 'solve', return_value=raw):
+            self.assertIsNone(solver.solve(*args, backstop=False)[0])
+        _, status, _ = solver._backstop(*args, -5., None, 0.)
+        self.assertEqual((status, solver._bk.prob.solver_stats.solver_name), ('optimal', 'OSQP'))
+        with patch.object(solver._bk, '_residual_ok', return_value=False):
+            states, status, _ = solver._bk.solve(*args)
+        self.assertIsNone(states)
+        self.assertEqual(status, 'residual_violation')
+
+    def test_box_preflight_checks_all_durations_before_pool(self):
+        self.assertEqual([ssc.segment_count(8., size) for size in (.2, .4, 1.)], [40, 20, 8])
+        with patch.object(robustness_map, 'Pool') as pool:
+            for invalid in (.6, 0., -1., np.nan, np.inf):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    robustness_map.box_check([], [.4, invalid], 1)
+            pool.assert_not_called()
+
     def test_batch_propagation_matches_constant_jerk_steps(self):
         model = common.TripleIntegrator(7, .3)
         initial = np.array([3., -2., .4])
@@ -81,6 +118,15 @@ class DynamicsContracts(unittest.TestCase):
 
 
 class VehicleContracts(unittest.TestCase):
+    def test_saturated_turn_feedback_matches_realized_tire_force(self):
+        plant = bicycle.BicyclePlant(v=25.)
+        plant.delta = .3
+        tangential, lateral, _ = plant.step(2., .3, .01)
+        feedback = bicycle_closed_loop._road_acceleration(plant, tangential)
+        normal = np.array([-np.sin(plant.theta), np.cos(plant.theta)])
+        self.assertAlmostEqual(feedback @ normal, lateral)
+        self.assertLessEqual(np.linalg.norm(feedback), bicycle.A_FRICTION + 1e-10)
+
     def test_braking_at_rest_holds_position(self):
         plant = bicycle.BicyclePlant(x=3., y=0., theta=0., v=0.)
         plant.step(-8., 0., .2)
@@ -116,6 +162,27 @@ class VehicleContracts(unittest.TestCase):
 
 
 class PlanningContracts(unittest.TestCase):
+    def test_previous_plan_expires_after_its_last_real_row(self):
+        model = common.TripleIntegrator()
+        scene = scenarios.Scenario('empty', 0., 5., [], False)
+        lon = model.propagate([0., 5., 0.], np.zeros(model.N))
+        lat = model.propagate([0., .1, 0.], np.zeros(model.N))
+        for cycle in range(1, model.N):
+            previous = lat[0, 0]
+            lon, lat = scenarios.shifted_plan_if_safe(scene, cycle * model.dt, lon[0], lat[0],
+                                                      lon, lat, model.dt, model.N - 1)
+            self.assertAlmostEqual(lat[0, 0], previous + .1 * model.dt)
+        self.assertIsNone(scenarios.shifted_plan_if_safe(scene, model.N * model.dt, lon[0], lat[0],
+                                                         lon, lat, model.dt, model.N - 1))
+
+    def test_free_corridor_translates_with_route_origin(self):
+        model = common.TripleIntegrator()
+        scene = scenarios.Scenario('empty', 0., 10., [], False)
+        origin, translated = [scenarios.build_homotopy(scene, station, 0., 0., model)
+                              for station in (0., 10500.)]
+        np.testing.assert_allclose(translated.s_ub - origin.s_ub, 10500.)
+        np.testing.assert_allclose(translated.s_lb - origin.s_lb, 10500.)
+
     def test_acceleration_limited_lane_change_is_symmetric_in_direction(self):
         with np.errstate(invalid='ignore'):
             positive = bicycle.run_lane_change(10., 1., width=3.5, lat_acc_limit=1.)
@@ -421,12 +488,15 @@ class ReplayContracts(unittest.TestCase):
         self.assertAlmostEqual(abs(lateral[0]), 2.)
 
     def test_lane_mate_requires_vehicle_and_eighty_percent_occupancy(self):
-        agent = SimpleNamespace(cat='vehicle', l=np.array([0., 0., 0., 0., 3.5]))
-        self.assertTrue(replay.lane_mate(agent))
+        agent = SimpleNamespace(cat='vehicle', l=np.array([0., 0., 0., 0., 3.5]),
+                    v=np.ones(5), observed_yaw=np.zeros(5))
+        tangent = np.tile([1., 0.], (5, 1))
+        self.assertTrue(replay.lane_mate(agent, tangent))
+        self.assertFalse(replay.lane_mate(agent, -tangent))
         agent.cat = 'pedestrian'
-        self.assertFalse(replay.lane_mate(agent))
+        self.assertFalse(replay.lane_mate(agent, tangent))
         agent.cat, agent.l[0] = 'vehicle', 3.5
-        self.assertFalse(replay.lane_mate(agent))
+        self.assertFalse(replay.lane_mate(agent, tangent))
 
     @unittest.skipUnless(importlib.util.find_spec('shapely') and importlib.util.find_spec('pyproj'),
                          'optional GeoPackage preprocessing dependencies not installed')
@@ -489,7 +559,8 @@ class ReplayContracts(unittest.TestCase):
                     CREATE TABLE log(location,map_version);
                     INSERT INTO log VALUES ('city','map');
                     INSERT INTO ego_pose VALUES (1,1,0,1,0,0,0,3,4);
-                    INSERT INTO lidar_pc VALUES (2,1200000,1),(1,1000000,1);
+                    INSERT INTO ego_pose VALUES (2,1,0,0.7071067811865476,0,0,0.7071067811865476,3,4);
+                    INSERT INTO lidar_pc VALUES (2,1200000,2),(1,1000000,1);
                     INSERT INTO category VALUES (1,'vehicle');
                     INSERT INTO track VALUES (1,1,5,2);
                     INSERT INTO lidar_box VALUES (2,1,4,0,5,0,0),(1,1,3,0,5,0,0);
@@ -499,6 +570,11 @@ class ReplayContracts(unittest.TestCase):
                 connection.close()
             log = replay.load_log(database)
         np.testing.assert_allclose(log['t'], [0., .2])
+        np.testing.assert_allclose(log['xy'], [[2.461, 0.], [1., 1.461]])
+        for center, heading, front, rear in zip(log['xy'], log['yaw'], [[4.5, 0.], [1., 3.5]],
+                                                 [[-1., 0.], [1., -2.]], strict=True):
+            self.assertTrue(replay.obb_overlap(center, heading, replay.EGO_L, replay.EGO_W, front, 0., .2, .2))
+            self.assertFalse(replay.obb_overlap(center, heading, replay.EGO_L, replay.EGO_W, rear, 0., .2, .2))
         np.testing.assert_allclose(log['tracks'][1]['xy'][:, 0], [3., 4.])
         np.testing.assert_allclose(log['v'], [5., 5.])
         np.testing.assert_allclose(log['tag_t'], [.2])
@@ -699,6 +775,17 @@ class ReportingContracts(unittest.TestCase):
         self.assertIn('equivalence inconclusive', output.getvalue())
         self.assertNotIn('worst relative objective gap = 0.00e+00', output.getvalue())
 
+    def test_equivalence_reports_costs_not_just_equal_tracking_states(self):
+        import direct_osqp_proto as study
+        trajectory = np.zeros((6, 41))
+        def solved(*args, **kwargs):
+            return trajectory, 'optimal', .001
+        with patch.object(study, 'CoupledQP', return_value=SimpleNamespace(solve=solved, obj_val=100.)), \
+                patch.object(study, 'DirectCoupledOSQP', return_value=SimpleNamespace(solve=solved, obj_val=105.)), \
+                redirect_stdout(StringIO()) as output:
+            study.main()
+        self.assertIn('worst relative full objective gap = 5.00e-02', output.getvalue())
+
     def test_scored_hold_does_not_pass_the_stop_position(self):
         start = np.array([0., .2, -8.])
         lateral = np.zeros(3)
@@ -820,13 +907,14 @@ class ReportingContracts(unittest.TestCase):
         states = np.zeros((6, 5)); states[0] = np.arange(5)*3.; states[1] = 15.
         fixture.X.value = states
         fixture.set_corridor.return_value = None
-        fixture.solve.return_value = ('optimal', .2, .1)
+        fixture.solve.return_value = ('optimal', 2.1, 2.)
         fixture.P_matrix.return_value = np.eye(1)
         corridor = (states[0, 1:]-.01, states[0, 1:]+.01, np.full(4, -1.), np.ones(4))
         with patch.object(skeleton, 'CoupledSpatiotemporalQP', return_value=fixture), \
                 patch.object(skeleton, 'nominal_corridor', return_value=corridor), \
                 redirect_stdout(StringIO()) as output, np.errstate():
-            skeleton.main()
+            self.assertEqual(skeleton.main(), 1)
+        self.assertIn('FAIL  C1 fixed-skeleton sub-ms core', output.getvalue())
         self.assertIn('PASS  C3 temporal stratification', output.getvalue())
 
     def test_empty_box_study_is_strict_json(self):
@@ -918,6 +1006,7 @@ class ReportingContracts(unittest.TestCase):
         import ssc_compare
         single = profile_latency.profile_single_qp(2)
         plan = profile_latency.profile_plan(planners.SingleStage, 2)
+        self.assertIn('summed AxisQP reported wall time / cycle (ms)', plan)
         self.assertGreaterEqual(plan['QP solves / cycle'][0], 2)
         for value in single.values():
             if value is not None:

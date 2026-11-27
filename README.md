@@ -10,6 +10,13 @@ single-process Python prototype and validate the algorithm, not a real-time depl
 
 ## Setup
 
+Archived paper and replay results predate the latest solver and scoring corrections.
+Both coupled backends now enforce physical bounds through the terminal state and validate
+executed rollouts. Replay converts nuPlan rear-axle poses to Pacifica box centers and keeps
+oncoming traffic on its logged trajectory. Within-step brake scoring holds the physical stop
+position. SSC box durations must evenly divide the horizon; full-plan AxisQP timings are
+reported wall times, not backend-only OSQP times.
+
 ```
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
@@ -34,7 +41,7 @@ host, its load and the solver versions; run one timing script at a time.
 | L3 cut-in severity sweep | `python3 l3_sweep.py --n-mc 12` | stdout | ~20 min |
 | Bicycle closed-loop replay | `python3 bicycle_closed_loop.py` | `bicycle_closed_loop.json` | minutes |
 | Lane-change steering / tire numbers | `python3 -c "from bicycle import run_lane_change; ..."` (see `bicycle.py`) | stdout | seconds |
-| Fixed skeleton, coupling, Hessian unchanged by the HAE term | `python3 verify_skeleton.py` | stdout | ~1 min |
+| Fixed skeleton, coupling, Hessian unchanged by the HAE term | `python3 verify_skeleton.py` | stdout; exits nonzero if any check fails, including warm core p99 at or above 1 ms | ~1 min |
 | Batch dynamics vs recursive integration | `python3 -c "import verify_results as v; print(v.check_batch_dynamics())"` | stdout | seconds |
 | Figs. 4-5 (scenarios D, E) | `python3 make_scenario_figs.py` | `figs/scenario_D.png`, `figs/scenario_E.png` | ~1 min |
 | Fig. 2 (architecture) | `python3 make_architecture_fig.py` | `figs/architecture.png` | seconds |
@@ -47,7 +54,7 @@ Table II uses episode seeds 0-49 and noise 0.20; the default mixed-event seed is
 ### Partial runs and provenance
 
 - A partial nuPlan replay needs its own output, e.g. `python3 nuplan_replay.py --logs 1 --out /tmp/replay-smoke.json`. Analyse it with `python3 nuplan_analysis.py /tmp/replay-smoke.json`; add `--out /tmp/analysis-smoke.json` to save that summary. Running analysis without input arguments updates the canonical report.
-
+- Omit `--d0` for the default 1.662 m margin. Its archive name rounds to `d01.66`; an explicit `--d0 1.66` is a different experiment and requires a separate `--out` path.
 - `coupled_tables.py --tables 3` updates only the mixed table and its `n_per_level`. `table_n_mc` records the episode counts for `table1` and `table2`; the legacy `n_mc` field is `null` when their counts differ. Old archives are migrated from their recorded count, not independently revalidated.
 - `bicycle_closed_loop.py --only A D` writes `bicycle_closed_loop_AD.json`. Omit `--only` to regenerate the full `bicycle_closed_loop.json`.
 - Legacy renderers write `figs/legacy_scenario_*.png` and `figs/legacy_mixed_level_confusion.png`. Use the coupled commands above for the paper figures.
@@ -57,7 +64,10 @@ Table II uses episode seeds 0-49 and noise 0.20; the default mixed-event seed is
 ### Interpreting safety and replay results
 
 - The reported stopping boundary at zero epsilon is not itself certified: the worst-case stop must leave positive clearance. Both adversarial studies use the same membership test. An empty Monte Carlo group has no observed collision rate.
-- nuPlan checks the logged expert and the planner for contact at the same ten sample times per control interval. Backstop activation rates and duration samples both exclude the first (warm-up) cycle.
+- At a planner contact, nuPlan checks the logged expert against the same agent at the unrounded contact time. An expert overlap elsewhere in the window does not exclude that event. Backstop activation rates and duration samples both exclude the first (warm-up) cycle.
+- The bicycle model feeds realized, tire-limited lateral acceleration back to the planner. Async HAE and SSC may reuse only the remaining rows of a previous plan; once those rows run out they cannot extend the hold. Free longitudinal corridor bounds move with the ego's station origin.
+- `python3 direct_osqp_proto.py` compares full objectives with direct-solver fallback disabled. After the terminal-bound and rollout-validation fixes, both solvers accepted all 20 seeded comparison cases. The worst relative objective gap was **9.04%**; feasibility does not establish numerical equivalence. In the separate timing run, each solver accepted 300/300 inputs. Median solve time was 8.07 ms for the CVXPY reference and 1.36 ms for direct OSQP on this machine.
+- All 222 unit tests and all five skeleton checks passed. The full nuPlan replay and paper benchmarks were not rerun; archived collision rates and latency figures are not measurements of the revised planners.
 - The [review history](lane_change_rules_vs_apollo.md) records the eleven fixes following `175b544`. After integration with `d7a8944`, all 191 unit tests passed. The full nuPlan replay and paper benchmarks were not rerun for these fixes; archived rates and timing figures describe earlier runs.
 
 ## Code map (`sim/`)

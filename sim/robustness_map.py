@@ -114,6 +114,9 @@ def box_check(cells, boxes, workers):
     stops and HAE does not."""
     out = {}
     key = lambda c: (c["gap"], c["dv"], c["tc"], c["ve"])  # noqa: E731
+    from ssc_planner import segment_count
+    for box in boxes:
+        segment_count(40 * .2, box)
     av = {key(c): c for c in cells if c["bound"]["ok"]}
     for box in boxes:
         with Pool(workers) as pool:

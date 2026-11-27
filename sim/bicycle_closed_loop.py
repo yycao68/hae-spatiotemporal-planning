@@ -23,7 +23,7 @@ import numpy as np
 
 from bicycle import BicyclePlant, LateralTracker, DELTA_MAX, A_FRICTION
 from benchmark import episode_success, forward_gap
-from common import TripleIntegrator, collision, peak_jerk
+from common import TripleIntegrator, collision, peak_jerk, stopping_ramp
 from coupled_planner import CoupledSingleStageHAE
 from scenarios import (EGO_LANE, _in_lane, make_scenario_A, make_scenario_B,
                        make_scenario_C, make_scenario_D, make_scenario_E)
@@ -46,30 +46,14 @@ def _road_velocity(plant: BicyclePlant):
 
 
 def _road_acceleration(plant: BicyclePlant, a_lon: float):
-    """Instantaneous road-frame acceleration: a_lon along the heading plus the
-    centripetal v * theta_dot (theta_dot = v tan(delta) / L) across it."""
+    """Rotate the endpoint tangential and realized tire accelerations into the road frame."""
     c, s = np.cos(plant.theta), np.sin(plant.theta)
-    yaw_rate = plant.v * np.tan(plant.delta) / plant.L
-    return a_lon * np.array([c, s]) + plant.v * yaw_rate * np.array([-s, c])
+    remaining = np.sqrt(max(0., A_FRICTION ** 2 - a_lon ** 2))
+    lateral = np.clip(plant.lateral_acceleration, -remaining, remaining)
+    return a_lon * np.array([c, s]) + lateral * np.array([-s, c])
 
 
 _success = episode_success          # the synthetic harness's rule (benchmark.episode_success)
-
-
-def _stopping_ramp(start, end, dt):
-    """Fit the moving portion before the planned reset to rest.
-
-    Eliminating constant jerk at zero terminal speed gives
-    6 * distance = 4 * entry_speed * duration + entry_accel * duration**2.
-    """
-    distance = end[0] - start[0]
-    speed, accel = start[1:]
-    if speed <= 0 or distance <= 0 or end[1] != 0 or end[2] != 0:
-        return None
-    root = np.sqrt(max(0., 4 * speed**2 + 6 * accel * distance))
-    duration = min(dt, 6 * distance / (2 * speed + root))
-    jerk = -2 * (speed + accel * duration) / duration**2
-    return duration, jerk
 
 
 def rollout_bicycle(planner, scn, dt=DT_EXEC):
@@ -110,7 +94,7 @@ def rollout_bicycle(planner, scn, dt=DT_EXEC):
         # Contacts are checked on fine substeps of the nonlinear plant.
         substeps = 20
         h = dt / substeps
-        stop = _stopping_ramp(X_lon, lon_traj[0], dt)
+        stop = stopping_ramp(X_lon, lon_traj[0], dt)
         for j in range(substeps):
             frac = (j + 0.5) / substeps
             a_s = X_lon[2] + frac * (lon_traj[0, 2] - X_lon[2])

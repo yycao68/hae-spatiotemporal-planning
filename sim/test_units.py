@@ -638,7 +638,8 @@ class ReplayHelpers(unittest.TestCase):
     def test_noncanonical_replay_requires_output(self):
         from unittest.mock import patch
         import nuplan_replay as replay
-        for option in (['--logs', '1'], ['--planners', 'hae'], ['--lat-buffer', '0.31'], ['--d0', '1.001']):
+        for option in (['--logs', '1'], ['--planners', 'hae'], ['--lat-buffer', '0.31'],
+                   ['--d0', '1.001'], ['--d0', '1.66']):
             with self.subTest(option=option), patch('sys.argv', ['replay', *option]), self.assertRaises(SystemExit) as error:
                 replay.main()
             self.assertEqual(error.exception.code, 2)

@@ -26,7 +26,8 @@ class ReplayRegressionTests(unittest.TestCase):
         agent = SimpleNamespace(L=1., W=1., log_pose=lambda time: (np.array([0., 25.*(time - .3)]), 0.))
         self.assertTrue(replay.obb_overlap(meta['expert_xy'][0], 0., replay.EGO_L, replay.EGO_W,
                                            *agent.log_pose(.3), agent.L, agent.W))
-        self.assertTrue(replay.expert_hits(agent, meta))
+        self.assertTrue(replay.expert_hits(agent, meta, .3))
+        self.assertFalse(replay.expert_hits(agent, meta, .1))
 
     def test_backstop_timings_exclude_the_discarded_warmup_cycle(self):
         qp = SimpleNamespace(_backstop=lambda: None)
@@ -45,13 +46,29 @@ class ReplayRegressionTests(unittest.TestCase):
         return dict(t=self.times, xy=coords, yaw=np.broadcast_to(heading, self.times.shape),
                     vxy=np.zeros_like(coords), L=length, W=width, cat=label)
 
-    def window(self, tracks, prediction='cv'):
+    def window(self, tracks, prediction='cv', agents='log'):
         times = self.times
         log = dict(t=times, xy=np.column_stack((2 * times, 0 * times)), yaw=0 * times,
                    v=np.full_like(times, 2.), tracks=tracks, tag_t=np.array([]), tag_type=np.array([]))
         road = SimpleNamespace(speed_limit=lambda *args: 10.,
                                adjacent_coverage=lambda *args: ({-1: 0., 1: 0.}, 1.))
-        return replay.build_window(log, 1., road, 'log', prediction)[0]
+        return replay.build_window(log, 1., road, agents, prediction)[0]
+
+    def test_idm_keeps_oncoming_vehicle_logged_and_forward_cap_monotone(self):
+        vehicles = {}
+        for direction in (-1, 1):
+            track = self.track(40., 0., 4., 2., np.pi if direction < 0 else 0., 'vehicle')
+            track['xy'][:, 0] += direction * 5 * self.times
+            track['vxy'][:, 0] = direction * 5.
+            vehicles[direction] = track
+        scenario, _ = self.window(vehicles, agents='idm')
+        oncoming, forward = scenario.agents
+        self.assertFalse(oncoming.reactive)
+        self.assertTrue(forward.reactive)
+        forward.sim = (10., .1)
+        with patch.object(forward, 'log_state', return_value=(9.9, 0., -.5)):
+            forward.idm_step(0., .2, None, 0.)
+        self.assertEqual(forward.sim, (10., 0.))
 
     def drive(self, scenario, meta, speed=4.):
         def plan(view, lon, lat, now):

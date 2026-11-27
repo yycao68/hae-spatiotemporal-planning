@@ -248,13 +248,12 @@ def shifted_plan_if_safe(scn, t0, X0_lon, X0_lat, prev_lon, prev_lat, dt, n_cert
     overlap the plan laterally (the corridor's alongside rule). Shared by the
     async HAE hold and the SSC fallback (two near-copies before 2026-11-26)."""
     from common import collision, held_step_collides, hold_width
-    if prev_lon is None:
+    if prev_lon is None or len(prev_lon) < 2:
         return None
     lon, lat = prev_lon, prev_lat
     if not (np.allclose(lon[0], X0_lon, atol=1e-6, rtol=0) and np.allclose(lat[0], X0_lat, atol=1e-6, rtol=0)):
         return None
-    lon = np.vstack([lon[1:], lon[-1:] + [lon[-1, 1] * dt, 0.0, 0.0]])
-    lat = np.vstack([lat[1:], lat[-1:]])
+    lon, lat = lon[1:], lat[1:]
     if held_step_collides(scn.obstacles, t0, X0_lon, X0_lat, lon[0], lat[0], dt):
         return None
     beside = {id(ob) for ob in scn.obstacles if alongside_at(ob, X0_lon[0], X0_lat[0], t0)}
@@ -379,7 +378,7 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
         return staying and alongside_at(ob, ego_s, ego_l, t0, ob_state(scn, ob, t0))
 
     skip_ub = {id(ob) for ob in scn.obstacles if alongside(ob)}
-    s_ub = np.full(N, big)
+    s_ub = np.full(N, ego_s + big)
     s_lb = np.full(N, ego_s - big)
     forward_gap0 = big
     # station at t0, once per obstacle (it was re-evaluated at every step k)

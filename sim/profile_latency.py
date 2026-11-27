@@ -64,32 +64,32 @@ def profile_plan(planner_cls, n=120):
     X0l = np.array([0.0, 16.7, 0.0])
     X0t = np.array([0.0, 0.0, 0.0])
     # count solves by wrapping every AxisQP.solve on this planner
-    counters = {"n": 0, "core_ms": 0.0}
+    counters = {"n": 0, "axis_ms": 0.0}
     for qp in [planner.lon, planner.lat] + (
             [planner.emergency_lon] if hasattr(planner, "emergency_lon") else []):
         orig = qp.solve
         def wrapped(*a, _orig=orig, **k):
             traj, status, dts = _orig(*a, **k)
             counters["n"] += 1
-            counters["core_ms"] += dts * 1e3
+            counters["axis_ms"] += dts * 1e3
             return traj, status, dts
         qp.solve = wrapped
     # warm up
     planner.plan(scn, X0l, X0t, 0.0)
-    counters["n"] = 0; counters["core_ms"] = 0.0
+    counters["n"] = 0; counters["axis_ms"] = 0.0
 
-    full, nsolve, coresum = [], [], []
+    full, nsolve, axis_times = [], [], []
     for i in range(n):
-        counters["n"] = 0; counters["core_ms"] = 0.0
+        counters["n"] = 0; counters["axis_ms"] = 0.0
         t = time.perf_counter()
         planner.plan(make_scenario_B(), X0l, X0t, 0.0)
         full.append((time.perf_counter() - t) * 1e3)
         nsolve.append(counters["n"])
-        coresum.append(counters["core_ms"])
+        axis_times.append(counters["axis_ms"])
     return {
         "plan() wall (ms)": (pct(full, 50), pct(full, 99)),
         "QP solves / cycle": (pct(nsolve, 50), pct(nsolve, 99)),
-        "summed OSQP-core / cycle (ms)": (pct(coresum, 50), pct(coresum, 99)),
+        "summed AxisQP reported wall time / cycle (ms)": (pct(axis_times, 50), pct(axis_times, 99)),
     }
 
 

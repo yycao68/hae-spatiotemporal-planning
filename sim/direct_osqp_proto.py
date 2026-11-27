@@ -38,12 +38,6 @@ def main():
     fast_solve = partial(direct.solve, backstop=False)
     rng = np.random.default_rng(0)
 
-    def objval(X, lt, rv, w_v=5.0, w_l=4.0):
-        # tracking portion of the CoupledQP objective (dominant; jerk term tiny)
-        N = X.shape[1] - 1
-        return float(sum(w_v * (X[1, k] ** 2 - 2 * rv * X[1, k]) +
-                         w_l * (X[3, k] ** 2 - 2 * lt * X[3, k]) for k in range(N)))
-
     # --- 1. equivalence check (near-horizon hard states must match; far-horizon
     #         soft region may be degenerate, so also compare objective values) ---
     print("=== equivalence (CVXPY vs direct-OSQP) ===")
@@ -59,13 +53,13 @@ def main():
         compared += 1
         worst_all = max(worst_all, float(np.max(np.abs(Xc - Xd))))
         worst_hard = max(worst_hard, float(np.max(np.abs(Xc[:, :kh + 1] - Xd[:, :kh + 1]))))
-        oc, od = objval(Xc, lt, rv), objval(Xd, lt, rv)
+        oc, od = cvx.obj_val, direct.obj_val
         worst_obj = max(worst_obj, abs(oc - od) / (abs(oc) + 1e-6))
     print(f"  comparable trials: {compared}/20")
     if compared:
         print(f"  worst max|dX| all states   = {worst_all:.2e}")
         print(f"  worst max|dX| near-horizon = {worst_hard:.2e}  (hard-constrained, must match)")
-        print(f"  worst relative objective gap = {worst_obj:.2e}  (same QP if ~0)")
+        print(f"  worst relative full objective gap = {worst_obj:.2e}")
     else:
         print("  equivalence inconclusive: no jointly solved trials")
 

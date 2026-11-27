@@ -161,7 +161,7 @@ def main():
     print("\n[C1] Fixed dynamics skeleton (receding-horizon warm re-solves, P factorized once)")
     print(f"   OSQP core solve : p50={pctl(cores,50):.3f} ms  p99={pctl(cores,99):.3f} ms")
     print(f"   cvxpy wall solve: p50={pctl(walls,50):.3f} ms  p99={pctl(walls,99):.3f} ms")
-    c1_pass = pctl(cores, 99) < 3.0
+    c1_pass = pctl(cores, 99) < 1.0
 
     # ---- C2: HAE is a pure linear-cost injection (P identical, latency unchanged) ----
     p.set_corridor(x0, s_lo, s_hi, l_lo, l_hi, c_hae=None)
@@ -241,7 +241,8 @@ def main():
                      ("Cut-in -> infeasible", cut_pass)]:
         print(f"   {'PASS' if ok else 'FAIL'}  {name}")
     print("=========================================")
+    return 0 if all((c1_pass, c2_pass, c3_pass, c4_pass, cut_pass)) else 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

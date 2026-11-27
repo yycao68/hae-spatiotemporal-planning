@@ -104,11 +104,24 @@ def hold_acceleration(lon_start, lat_start, dt):
     return lon, lat
 
 
+def stopping_ramp(start, end, dt):
+    """Recover moving duration and jerk before the reset to zero speed and acceleration."""
+    distance = end[0] - start[0]
+    speed, accel = start[1:]
+    if speed <= 0 or distance <= 0 or end[1] != 0 or end[2] != 0:
+        return None
+    root = np.sqrt(max(0., 4 * speed**2 + 6 * accel * distance))
+    duration = min(dt, 6 * distance / (2 * speed + root))
+    jerk = -2 * (speed + accel * duration) / duration**2
+    return duration, jerk
+
+
 def executed_samples(lon_start, lat_start, lon_end, lat_end, dt, alphas=None, *, no_plan=False):
     """(elapsed, station, lateral) on the executed step: cubic Hermite in both axes
     from the end-point positions and velocities. alphas: sample fractions of the
     step (default 21 points 0..1; the nuPlan replay uses its own 10). A no-plan
     step follows hold_acceleration, including any stationary remainder."""
+    stop = None if no_plan else stopping_ramp(lon_start, lon_end, dt)
     for alpha in (np.linspace(0.0, 1.0, 21) if alphas is None else alphas):
         if no_plan:
             elapsed = alpha * dt
@@ -120,7 +133,14 @@ def executed_samples(lon_start, lat_start, lon_end, lat_end, dt, alphas=None, *,
         def position(start, end):
             return ((1 - blend) * start[0] + blend * end[0]
                 + tangent * ((1 - alpha) * start[1] - alpha * end[1]))
-        yield alpha * dt, position(lon_start, lon_end), position(lat_start, lat_end)
+        elapsed = alpha * dt
+        station = position(lon_start, lon_end)
+        if stop is not None:
+            duration, jerk = stop
+            station = (lon_end[0] if elapsed >= duration else
+                       min(lon_end[0], lon_start[0] + elapsed * (lon_start[1] + elapsed *
+                           (.5 * lon_start[2] + elapsed * jerk / 6))))
+        yield elapsed, station, position(lat_start, lat_end)
 
 
 def hold_width(obstacle):

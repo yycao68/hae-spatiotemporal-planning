@@ -34,6 +34,7 @@ class BicyclePlant:
     def __init__(self, x=0.0, y=0.0, theta=0.0, v=0.0, L=L_WB):
         self.x, self.y, self.theta, self.v = x, y, theta, v
         self.L = L
+        self.lateral_acceleration = 0.0
         self.delta = 0.0       # current steering angle (rate-limited state)
 
     def _deriv(self, s, a, delta):
@@ -79,6 +80,7 @@ class BicyclePlant:
         if a_lon < 0.0 and moving_time < dt:
             self.v = 0.0
         a_lat_real = self.v ** 2 * np.tan(delta_eff) / self.L
+        self.lateral_acceleration = a_lat_real
         # friction use of the braking actually applied while moving; the returned
         # longitudinal acceleration is the step mean (dv / dt). Before 2026-11-26 a
         # stop inside the step returned a_lon = 0 and an understated utilization.
