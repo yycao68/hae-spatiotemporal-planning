@@ -208,6 +208,15 @@ class LegacySingleStage(unittest.TestCase):
             planner._solve_homotopies(scene([]), np.array([0., 10., 0.]), 0.)
         self.assertEqual(ref.call_args.args[1], 16.7)
 
+    def test_l2_trigger_ignores_the_success_threshold(self):
+        from planners import SingleStageHAE
+        planner = SingleStageHAE(MODEL)
+        slow_leader = Scenario("slow", 0., 10., [Obstacle(s0=15., v=3., lane0=EGO_LANE)], True)
+        self.assertEqual(slow_leader.min_avg_speed, 3.0)                 # not the D label (8)
+        with patch.object(planner, '_hae_topology', return_value=(None, None, "infeasible")) as l2:
+            planner.plan(slow_leader, np.array([0., 10., 0.]), np.zeros(3), 0.)
+        l2.assert_called()
+
     def test_l2_mid_change_keeps_the_lane_change(self):
         from benchmark import rollout
         from planners import SingleStageHAE

@@ -428,7 +428,9 @@ class SingleStage:
         # L2 can also replace a feasible but structurally poor topology.
         if (self.use_hae and self.max_escape_level >= 2 and feasible
                 and scn.allow_lane_change
-                and getattr(scn, "min_avg_speed", 3.0) > 3.0
+                # (no gate on the benchmark's success threshold min_avg_speed: it
+                # made L2 depend on the episode label; removed 2026-11-26, as in
+                # the coupled planner)
                 and lon_traj[min(14, self.m.N - 1), 1]
                     < 0.65 * max(1.0, getattr(scn, "desired_speed", self.v_des))):
             l2_homo, l2_traj, l2_status = self._hae_topology(
