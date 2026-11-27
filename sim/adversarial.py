@@ -177,10 +177,10 @@ def monte_carlo(n=24, seed=7):
             plats.append(max(r["hold_lat"]) if r["hold_lat"] else r["max_lat"])
     print("\n=== Monte-Carlo ghost reveals (n=%d), classified by Theorem 1 ===" % n)
     for inside, label in ((True, "inside  Gamma"), (False, "outside Gamma")):
-                outcomes = rows[inside]
-                ncol = sum(outcomes)
-                rate = f'{100*ncol/len(outcomes):.0f}%' if outcomes else 'not observed'
-                print(f"  {label}: {len(outcomes):2d} episodes, collisions = {ncol:2d}  ({rate})")
+        outcomes = rows[inside]
+        ncol = sum(outcomes)
+        rate = f'{100*ncol/len(outcomes):.0f}%' if outcomes else 'not observed'
+        print(f"  {label}: {len(outcomes):2d} episodes, collisions = {ncol:2d}  ({rate})")
     if tescs:
         print(f"  async envelope (escapes): t_esc {min(tescs):.0f}-{max(tescs):.0f} ms, "
               f"hold {min(holds)}-{max(holds)} cyc, primary max {max(plats):.2f} ms")

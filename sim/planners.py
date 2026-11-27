@@ -30,6 +30,10 @@ from scenarios import (enumerate_homotopies, build_homotopy, corridor_lane, lane
                        EGO_LANE, ADJ_LANE)
 
 BIG = 1e4
+# trigger look-aheads of the per-axis planners, as the coupled planner and the
+# paper: row k of a (N, 3) trajectory is the state at (k+1)*dt, so 2.8 s ahead is
+# row 13 and 1.8 s is row 8 (rows 14 and 9, i.e. 3.0 / 2.0 s, before 2026-11-26)
+K_L2, K_STALL = 13, 8
 
 
 # --------------------------------------------------------------------------- #
@@ -429,11 +433,11 @@ class SingleStage:
                 # (no gate on the benchmark's success threshold min_avg_speed: it
                 # made L2 depend on the episode label; removed 2026-11-26, as in
                 # the coupled planner)
-                and lon_traj[min(14, self.m.N - 1), 1]
+                and lon_traj[K_L2, 1]
                     < 0.65 * max(1.0, getattr(scn, "desired_speed", self.v_des))):
             l2_homo, l2_traj, l2_status = self._hae_topology(
                 scn, X0_lon, X0_lat, t0)
-            if l2_traj is not None and l2_traj[min(14, self.m.N - 1), 1] > lon_traj[min(14, self.m.N - 1), 1] + 1.0:
+            if l2_traj is not None and l2_traj[K_L2, 1] > lon_traj[K_L2, 1] + 1.0:
                 homo, lon_traj, status = l2_homo, l2_traj, l2_status
                 info["escaped"] = True
                 info["escape_level"] = max(info["escape_level"], 2)
@@ -448,7 +452,7 @@ class SingleStage:
                           abs(ob.state(t0)[1] - X0_lat[0]) >= 2.5 or
                           ob.state(t0)[0] - ego_s > 30.0
                           for ob in scn.obstacles)
-        predicted_stagnation = lon_traj is not None and lon_traj[min(9, self.m.N - 1), 1] < 0.5
+        predicted_stagnation = lon_traj is not None and lon_traj[K_STALL, 1] < 0.5
         if (self.use_hae and self.max_escape_level >= 1 and feasible and not info["escaped"]
                 and clear_ahead and (self.stagnation >= 3 or predicted_stagnation)):
             candidate, candidate_status = self._hae_perturb(scn, X0_lon, t0, homo)
@@ -602,7 +606,7 @@ class SingleStageHAE(SingleStage):
             traj, status, _ = self.lon.solve(
                 X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub, soft=True)
             if traj is not None:
-                score = traj[min(14, self.m.N - 1), 1]
+                score = traj[K_L2, 1]
                 if best is None or score > best[0]:
                     best = (score, homo, traj)
         if best is None:

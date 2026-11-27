@@ -37,6 +37,11 @@ def forward_gap(scn, ego_s, l_ego, t):
     return g
 
 
+def _nanmedian(values):
+    finite = [v for v in values if np.isfinite(v)]
+    return float(np.median(finite)) if finite else float("nan")
+
+
 def rollout(planner, scn):
     """One closed-loop episode. Returns metrics dict."""
     m = planner.m
@@ -168,8 +173,10 @@ def aggregate(planner_cls, scn_factory, n_mc=60, noise=0.20, seed0=0):
         p50=float(np.percentile(all_lat, 50)),
         p99=float(np.percentile(all_lat, 99)),
         max_jerk=float(np.median(jerks)),
-        iso_lon=float(np.median(iso_l)),
-        iso_lat=float(np.median(iso_t)),
+        # an episode too short for the ISO filter reports nan; it must not turn the
+        # whole cell into nan (np.median before 2026-11-26)
+        iso_lon=_nanmedian(iso_l),
+        iso_lat=_nanmedian(iso_t),
         escape_rate=100.0 * n_escape / n_mc,
         aeb_rate=100.0 * n_aeb / n_mc,
         level_rates={f"L{i}": 100.0 * level_counts[i] / n_mc for i in range(1, 5)},

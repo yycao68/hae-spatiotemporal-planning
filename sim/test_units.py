@@ -208,6 +208,16 @@ class LegacySingleStage(unittest.TestCase):
             planner._solve_homotopies(scene([]), np.array([0., 10., 0.]), 0.)
         self.assertEqual(ref.call_args.args[1], 16.7)
 
+    def test_trigger_look_aheads_match_the_coupled_planner(self):
+        import planners
+        self.assertAlmostEqual((planners.K_L2 + 1) * MODEL.dt, 2.8)        # (N, 3) row k = (k+1) dt
+        self.assertAlmostEqual((planners.K_STALL + 1) * MODEL.dt, 1.8)
+
+    def test_iso_median_ignores_short_episodes(self):
+        from benchmark import _nanmedian
+        self.assertEqual(_nanmedian([1., float("nan"), 3.]), 2.)
+        self.assertTrue(np.isnan(_nanmedian([float("nan")])))
+
     def test_l2_trigger_ignores_the_success_threshold(self):
         from planners import SingleStageHAE
         planner = SingleStageHAE(MODEL)
