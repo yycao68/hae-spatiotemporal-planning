@@ -565,6 +565,14 @@ class ReplayHelpers(unittest.TestCase):
         W = [dict(log="a", ssc=row(3)), dict(log="b", ssc=row(0))]
         self.assertAlmostEqual(A.planner_table(W, "ssc")["escape_windows"][0], 0.5)
 
+    def test_default_replay_settings_are_canonical(self):
+        import nuplan_replay as replay
+        with patch('sys.argv', ['nuplan_replay.py', '--pred', 'cv', '--agents', 'log']), \
+                patch('nuplan_replay.glob.glob', return_value=[]):
+            with self.assertRaises(SystemExit) as stop:
+                replay.main()
+        self.assertIn("No replay databases", str(stop.exception))     # got past the argument guard
+
     def test_margin_violation_thresholds(self):
         from nuplan_analysis import margin_violation, GAP_MIN, TTC_MIN
         self.assertFalse(margin_violation(dict(min_gap=GAP_MIN, min_ttc=TTC_MIN)))
