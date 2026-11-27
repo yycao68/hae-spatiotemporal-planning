@@ -1,6 +1,6 @@
 """Re-run the headline (+HAE) success/comfort under the ASYNCHRONOUS planner so
 every reported number is the async method's. Baselines are unchanged comparators."""
-import numpy as np, copy, json; np.seterr(all="ignore")
+import numpy as np, copy, inspect, json; np.seterr(all="ignore")
 from common import TripleIntegrator
 from benchmark import rollout, aggregate
 from baselines_ci import wilson
@@ -20,7 +20,7 @@ def main():
     for tag, fac in scns:
         ok = 0; episode_peaks = []
         for i in range(NMC):
-            scn = fac(rng=np.random.default_rng(i), noise=0.2) if "rng" in fac.__code__.co_varnames else fac()
+            scn = fac(rng=np.random.default_rng(i), noise=0.2) if "rng" in inspect.signature(fac).parameters else fac()
             r = rollout(CoupledAsyncHAE(m), scn)
             ok += int(r["success"]); episode_peaks.append(float(r["max_jerk"]))
         jk = float(np.median(episode_peaks))
@@ -35,7 +35,8 @@ def main():
             ok += int(_episode_success(scn, rollout(CoupledAsyncHAE(m), copy.deepcopy(scn))))
     lo, hi = wilson(ok, 50)
     print(f"  mixed +async HAE: {100*ok/50:.0f}% [{lo:.0f}-{hi:.0f}]", flush=True)
-    json.dump({"table1": t1, "mixed": dict(rate=100.0*ok/50, ci=(lo,hi))}, open("async_tables.json","w"), indent=2)
+    with open("async_tables.json", "w") as f:
+        json.dump({"table1": t1, "mixed": dict(rate=100.0*ok/50, ci=(lo,hi))}, f, indent=2)
     print("DONE", flush=True)
 
 

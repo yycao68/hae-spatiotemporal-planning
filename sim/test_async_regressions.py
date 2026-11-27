@@ -274,6 +274,32 @@ class ReplayRegressionTests(unittest.TestCase):
         self.assertEqual(v_now, 0.)
         self.assertAlmostEqual(s_later, s_now)                    # held, as the collision check holds it
 
+    def test_prediction_is_independent_of_samples_after_the_planning_time(self):
+        for prediction in ('cv', 'ca'):
+            for t_now in (0., 1.5):
+                with self.subTest(prediction=prediction, t_now=t_now):
+                    cars = {}
+                    for name, (x, y, v) in dict(lead=(30., 0., 3.), side=(12., -3.5, 6.)).items():
+                        car = self.track(x, y, 4., 2., 0., 'vehicle')
+                        car['xy'][:, 0] += v * self.times
+                        car['vxy'][:, 0] = v
+                        cars[name] = car
+                    scene, _ = self.window(cars, prediction)
+
+                    def seen():
+                        return [[ob.state(t_now + h) for h in (0., 1., 3.)]
+                                for ob in scene.view(0., 0., t_now).obstacles]
+
+                    before = seen()
+                    for a in scene.agents:
+                        future = a.t > t_now + 1e-9
+                        self.assertTrue(future.any())
+                        a.s[future] += 100.
+                        a.l[future] += 5.
+                        a.v[future] = -9.
+                        a.observed_yaw[future] += 1.
+                    self.assertEqual(before, seen())
+
 
 class AsyncRegressionTests(unittest.TestCase):
     def test_coupled_progress_does_not_override_recovery(self):

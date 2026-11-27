@@ -98,7 +98,8 @@ def main():
                   flush=True)
     order = [c[0] for c in cfgs]
     out.sort(key=lambda r: order.index(r["label"]))
-    json.dump(out, open(os.path.join(HERE, "threshold_sensitivity.json"), "w"), indent=1)
+    with open(os.path.join(HERE, "threshold_sensitivity.json"), "w") as f:
+        json.dump(out, f, indent=1)
     print("wrote threshold_sensitivity.json")
 
 
