@@ -255,6 +255,15 @@ class ReplayRegressionTests(unittest.TestCase):
             self.assertEqual(result['genuine'], genuine)
 
 
+    def test_motion_based_static_flag_does_not_zero_a_crawling_vehicle(self):
+        # the whole-window static test uses future frames; prediction must not
+        car = self.track(15., 0., 4., 2., 0., 'vehicle')
+        car['xy'][:, 0] += .25 * self.times                     # crawls: flagged static over the window
+        scene, _ = self.window({'car': car})
+        self.assertTrue(scene.agents[0].static)
+        obstacle, = scene.view(0., 0., 1.).obstacles
+        self.assertGreater(obstacle.state(1.)[2], .2)            # seen moving, as observed
+
     def test_sliding_cone_label_is_predicted_at_rest(self):
         cone = self.track(15., -3.5, .6, .6, 0., 'traffic_cone')
         cone['xy'][:, 0] += 4. * self.times                      # label slides at 4 m/s

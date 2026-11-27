@@ -31,7 +31,7 @@ GAP_MIN, TTC_MIN = 1.0, 1.5
 N_BOOT = 2000
 # cycles that executed a certified plan; async "escape_brake" / "L4" / "hold_brake"
 # are brakes and "hold_track" is a certified fast solve (2026-11-26)
-FEASIBLE = {"optimal", "optimal_scs", "l2_topology", "l3_emergency", "escape_applied", "hold_track"}
+FEASIBLE = {"optimal", "optimal_scs", "optimal_clarabel", "l2_topology", "l3_emergency", "escape_applied", "hold_track"}
 
 
 def cluster_ci(windows, fn, n_boot=N_BOOT, seed=0):

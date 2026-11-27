@@ -852,33 +852,34 @@ class LaneChangeFollower(unittest.TestCase):
                                             current_lane=corridor_lane(0., ADJ_LANE)).s_lb_hard)
 
 
-class CoupledBrakeContinuity(unittest.TestCase):
-    def test_slow_lateral_stop_brakes_less_instead_of_resetting_a_l(self):
-        # nuPlan 2026-11-27 (decoupled, SSC): the lateral stop from a_l = -2.2
-        # outlasted maximum braking, so every ramp broke the heading bound and the
-        # heading branch reset a_l -2.2 -> +0.48 in one step
-        from coupled_planner import coupled_brake
-        lon0, lat0 = np.array([12.1, 10.52, -4.2]), np.array([-.38, -.88, -2.21])
-        lon, lat = coupled_brake(MODEL, lon0, lat0)
-        jerk_l = np.abs(np.diff(np.r_[lat0[2], lat[:, 2]])) / MODEL.dt
-        self.assertLessEqual(jerk_l.max(), 5.36 + 1e-6)
-        self.assertTrue(np.all(np.abs(lat[:, 1]) <= .3 * lon[:, 1] + 1e-9))        # heading kept
-        self.assertTrue(np.all(np.abs(lon[:, 2]) + np.abs(lat[:, 2]) <= 8. + 1e-9))
-        self.assertEqual((lon[-1, 1], lat[-1, 1]), (0., 0.))                         # both at rest
+class CoupledBrakeStoppingDistance(unittest.TestCase):
+    """L4 never gives up stopping distance for the heading bound or lateral
+    continuity (code review 2026-11-27: a reduced-braking variant stopped up to
+    48 m later, or not at all within the horizon, and was reverted)."""
 
-    def test_unkeepable_heading_keeps_the_lateral_state_continuous(self):
-        # SSC on nuPlan: even the fastest lateral stop exceeds 0.3 v_s
+    def test_random_entries_stop_close_to_the_straight_line_stop(self):
+        from coupled_planner import coupled_brake, brake_primitive
+        rng = np.random.default_rng(0)
+        for _ in range(300):
+            vs = rng.uniform(.5, 20.)
+            lon0 = np.array([0., vs, rng.uniform(-8., 3.)])
+            lat0 = np.array([0., rng.uniform(-1., 1.) * .3 * vs, rng.uniform(-3., 3.)])
+            lon, lat = coupled_brake(MODEL, lon0, lat0)
+            straight = brake_primitive(MODEL, lon0, -8., 8.)[-1, 0]
+            self.assertEqual(lon[-1, 1], 0.)
+            self.assertLessEqual(lon[-1, 0], 1.4 * straight + .5, (lon0, lat0))
+            self.assertTrue(np.all(np.abs(lon[:, 2]) + np.abs(lat[:, 2]) <= 8. + 1e-9))
+
+    def test_review_case_stops_promptly(self):
         from coupled_planner import coupled_brake
-        lon0, lat0 = np.array([77.8, 7.82, -.85]), np.array([-3.05, 1.54, 2.87])
-        lon, lat = coupled_brake(MODEL, lon0, lat0)
-        jerk_l = np.abs(np.diff(np.r_[lat0[2], lat[:, 2]])) / MODEL.dt
-        self.assertLessEqual(jerk_l.max(), 5.36 + 1e-6)
-        self.assertTrue(np.all(np.abs(lon[:, 2]) + np.abs(lat[:, 2]) <= 8. + 1e-9))
+        lon, lat = coupled_brake(MODEL, np.array([0., 18.47, -1.69]), np.array([-1.06, -3.86, -2.18]))
+        self.assertEqual(lon[-1, 1], 0.)
+        self.assertLess(lon[-1, 0], 30.)                                        # max braking ~21 m
 
     def test_feasible_case_still_brakes_at_the_maximum(self):
         from coupled_planner import coupled_brake
         lon, lat = coupled_brake(MODEL, np.array([0., 16.7, 0.]), np.array([0., .1, 0.]))
-        self.assertLess(lon[-1, 0], 26.)                                             # ~25.45 m
+        self.assertLess(lon[-1, 0], 26.)                                         # ~25.45 m
 
 
 class DecoupledBudget(unittest.TestCase):
@@ -892,6 +893,18 @@ class DecoupledBudget(unittest.TestCase):
         lon, lat, info = p.plan(scn, np.array([0., 14., 0.]), np.array([-1., -2., -1.5]), 0.)
         self.assertTrue(info["aeb"])
         self.assertLessEqual(float(np.max(np.abs(lon[:, 2]) + np.abs(lat[:, 2]))), 8. + 1e-9)
+
+    def test_budget_check_tolerates_solver_residue(self):
+        from planners import within_budget
+        lon, lat = np.zeros((MODEL.N, 3)), np.zeros((MODEL.N, 3))
+        lon[:, 2], lat[:, 2] = -5.0004, 3.0003
+        self.assertTrue(within_budget(lon, lat))
+        lat[:, 2] = 3.1
+        self.assertFalse(within_budget(lon, lat))
+
+    def test_backstop_status_names_the_solver_and_counts_as_feasible(self):
+        import coupled_planner, nuplan_analysis
+        self.assertIn(f"optimal_{coupled_planner.BACKSTOP_SOLVER}", nuplan_analysis.FEASIBLE)
 
     def test_lateral_box_leaves_the_longitudinal_floor(self):
         from planners import DecoupledBaseline
@@ -922,6 +935,8 @@ class Invariants(unittest.TestCase):
         from invariants import step_violations
         self.assertNotIn("reverse", step_violations([0, 1e-4, -5e-4], [0, 0, 0], [1e-5, -3e-4, -2e-3], [0, 0, 0], .2))
         self.assertIn("reverse", step_violations([0, .01, -.1], [0, 0, 0], [0, -.01, -.1], [0, 0, 0], .2))
+        # sustained slow creep backwards (-4 mm/s) is still caught
+        self.assertIn("reverse", step_violations([0, -4e-3, 0], [0, 0, 0], [-8e-4, -4e-3, 0], [0, 0, 0], .2))
 
     def test_strict_mode_raises(self):
         from invariants import StepMonitor, InvariantViolation

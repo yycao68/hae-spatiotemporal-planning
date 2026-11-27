@@ -305,10 +305,12 @@ def settle_or_brake(model, lon_state, lat_state, lon):
 DECOUPLED_A_LAT = 3.0          # = A_BUDGET - |a_min| (lateral box of the decoupled path QP)
 
 
-def within_budget(lon, lat, budget=8.0):
-    """Every planned step keeps the shared |a_s| + |a_l| budget (coupled_planner.A_BUDGET)."""
+def within_budget(lon, lat, budget=8.0, tol=5e-3):
+    """Every planned step keeps the shared |a_s| + |a_l| budget (coupled_planner.A_BUDGET)
+    to the axis QPs' acceptance tolerance (5e-3, = coupled_planner.ROLLOUT_TOL): with
+    1e-9, OSQP residue (-5.0004 + 3.0003) discarded valid lateral plans."""
     n = min(len(lon), len(lat))
-    return bool(np.all(np.abs(lon[:n, 2]) + np.abs(lat[:n, 2]) <= budget + 1e-9))
+    return bool(np.all(np.abs(lon[:n, 2]) + np.abs(lat[:n, 2]) <= budget + tol))
 
 
 class DecoupledBaseline:
@@ -408,8 +410,10 @@ class DecoupledBaseline:
             self.aeb_latched = False
         if lat_traj is None or not within_budget(lon_traj, lat_traj):
             # the AEB (-8) or the held coast leaves no budget for the lateral plan:
-            # settle laterally within it, else the shared-budget brake
+            # settle laterally within it, else the shared-budget brake (labelled,
+            # since the AEB then brakes at -(8 - |a_l|), not -8)
             lon_traj, lat_traj = settle_or_brake(self.m, X0_lon, X0_lat, lon_traj)
+            status += "_shared_budget"
         info["status"] = status
         info["latency_ms"] = (time.perf_counter() - t_start) * 1e3
         return lon_traj, lat_traj, info

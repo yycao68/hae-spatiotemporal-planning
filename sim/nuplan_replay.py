@@ -533,8 +533,12 @@ class ReplayScenario(Scenario):
                     begin = a.t.searchsorted(stamp - 1. - 1e-6)
                     history = list(zip(a.t[begin:end], a.s[begin:end], a.l[begin:end]))
                 s0, v0, a0, l0, ld = estimate(history, stamp, 2 if self.pred == 'ca' else 1)
-                if getattr(a, "static", False):
-                    v0 = a0 = ld = 0.0            # a static object is predicted to stay
+                if getattr(a, "static_cat", False):
+                    # a static category is predicted to stay. Not the motion-based
+                    # `static` flag: it is computed over the whole window incl. the
+                    # future (a queued car that pulls away late would be predicted at
+                    # rest while moving; code review 2026-11-27)
+                    v0 = a0 = ld = 0.0
                 dpsi = self._rel_heading(a, s0, t)
                 p = Predicted(s0, v0, a0, l0, ld, a.L, stamp, a.W, dpsi)
                 shifted, l, v_seen = p.state(t)
@@ -641,7 +645,8 @@ def build_window(log, t0, lmap, agents_mode, pred):
                   # parked cars drift sideways into the ego lane (2026-11-26)
                   final_vxy=np.zeros(2) if static else tr["vxy"][m][-1])
         a.observed_yaw = tr["yaw"][m]
-        a.static = static
+        a.static = static              # whole-window test: truth side only (uses future frames)
+        a.static_cat = tr["cat"] in STATIC_CATS        # known at observation time
         if agents_mode == "idm" and lane_mate(a, tan):
             a.reactive = True
             a.v0 = max(float(v.max()), v_des)
