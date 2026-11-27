@@ -101,25 +101,36 @@ def executed_samples(lon_start, lat_start, lon_end, lat_end, dt):
         yield alpha * dt, station, (1 - alpha) * lat_start[0] + alpha * lat_end[0]
 
 
+def hold_width(obstacle):
+    from scenarios import EGO_HALF_W, OBS_HALF_W
+    width = getattr(obstacle, 'half_w', None)
+    return EGO_HALF_W + (OBS_HALF_W if width is None else width)
+
+
 def held_step_collides(obstacles, t0, lon_start, lat_start, lon_end, lat_end, dt):
     previous = {}
+    widths = {id(obstacle): hold_width(obstacle) for obstacle in obstacles}
     for elapsed, station, lateral in executed_samples(lon_start, lat_start, lon_end, lat_end, dt):
         for obstacle in obstacles:
             obs_s, obs_l, _ = obstacle.state(t0 + elapsed)
-            offset = (obs_s - station, 0.0 if getattr(obstacle, 'all_lanes', False) else obs_l - lateral)
+            offset = (obs_s + getattr(obstacle, 'sh', 0.) - station,
+                      0.0 if getattr(obstacle, 'all_lanes', False) else obs_l - lateral)
             key = id(obstacle)
             if not np.isfinite(offset).all():
                 previous.pop(key, None)
                 continue
-            if collision(0, 0, *offset) or (key in previous and _segment_hits_box(previous[key], offset)):
+            width = widths[key]
+            length = getattr(obstacle, 'hold_length', LON_HALF)
+            if collision(0, 0, *offset, lon=length, lat=width) or (
+                    key in previous and _segment_hits_box(previous[key], offset, width, length)):
                 return True
             previous[key] = offset
     return False
 
 
-def _segment_hits_box(start, end):
+def _segment_hits_box(start, end, width=LAT_HALF, length=LON_HALF):
     enter, leave = 0.0, 1.0
-    for first, last, half in zip(start, end, (LON_HALF, LAT_HALF)):
+    for first, last, half in zip(start, end, (length, width)):
         delta = last - first
         if delta == 0.0:
             if abs(first) >= half:

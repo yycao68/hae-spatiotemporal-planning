@@ -163,7 +163,8 @@ class CoupledAsyncHAE:
                 s_o, l_o, _ = ob.state(t)
                 if getattr(ob, "all_lanes", False):
                     l_o = lat[k, 0]                  # a stop line spans every lane
-                if collision(lon[k, 0], lat[k, 0], s_o, l_o):
+                if collision(lon[k, 0], lat[k, 0], s_o + getattr(ob, 'sh', 0.), l_o,
+                             lon=getattr(ob, 'hold_length', common.LON_HALF), lat=common.hold_width(ob)):
                     return None
                 # an obstacle AHEAD that the planner counts in the ego's lane must
                 # keep the planning margin (the QP's own constraint); obstacles

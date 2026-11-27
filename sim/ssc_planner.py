@@ -44,7 +44,7 @@ import numpy as np
 import clarabel
 import scipy.sparse as sp
 
-from common import LON_MARGIN, LON_HALF, LANE_WIDTH, collision, held_step_collides
+from common import LON_MARGIN, LON_HALF, LANE_WIDTH, collision, held_step_collides, hold_width
 from coupled_planner import coupled_brake
 import scenarios as S          # module access: the nuPlan harness rescales EGO_HALF_W
 from scenarios import EGO_LANE, ADJ_LANE, _in_lane, ob_in_lanes, nearest_lane
@@ -272,7 +272,8 @@ class SSCPlanner:
                 s_o, l_o, _ = ob.state(t)
                 if getattr(ob, "all_lanes", False):
                     l_o = lat[k, 0]                  # a stop line spans every lane
-                if collision(lon[k, 0], lat[k, 0], s_o, l_o):
+                if collision(lon[k, 0], lat[k, 0], s_o + getattr(ob, 'sh', 0.), l_o,
+                             lon=getattr(ob, 'hold_length', LON_HALF), lat=hold_width(ob)):
                     return None
                 # same rule as AsyncCoupledHAE._prev_still_safe (2026-11-23): an
                 # obstacle ahead in the ego's lane must keep the planning margin

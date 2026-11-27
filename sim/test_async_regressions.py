@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import numpy as np
+import nuplan_replay as replay
 
 from async_coupled_planner import CoupledAsyncHAE
 from common import TripleIntegrator
@@ -11,6 +12,71 @@ from ssc_planner import SSCPlanner
 from coupled_planner import coupled_brake
 from planners import DecoupledBaseline, brake_primitive, lateral_settle
 from scenarios import make_scenario_E
+
+
+class ReplayRegressionTests(unittest.TestCase):
+    times = np.arange(0., 21., .1)
+
+    def track(self, x, y, length, width, heading, label):
+        coords = np.tile([x, y], (len(self.times), 1))
+        return dict(t=self.times, xy=coords, yaw=np.broadcast_to(heading, self.times.shape),
+                    vxy=np.zeros_like(coords), L=length, W=width, cat=label)
+
+    def window(self, tracks, prediction='cv'):
+        times = self.times
+        log = dict(t=times, xy=np.column_stack((2 * times, 0 * times)), yaw=0 * times,
+                   v=np.full_like(times, 2.), tracks=tracks, tag_t=np.array([]), tag_type=np.array([]))
+        road = SimpleNamespace(speed_limit=lambda *args: 10.,
+                               adjacent_coverage=lambda *args: ({-1: 0., 1: 0.}, 1.))
+        return replay.build_window(log, 1., road, 'log', prediction)[0]
+
+    def drive(self, scenario, meta, speed=4.):
+        def plan(view, lon, lat, now):
+            return np.array([[lon[0] + speed * replay.DT_EXEC, speed, 0.]]), np.array([lat]), {'latency_ms': 0.}
+        return replay.replay(SimpleNamespace(plan=plan), scenario, meta)
+
+    def test_rotated_bus_contact_survives_prefilter(self):
+        bus = self.track(10., 6., 12.8, 2.5, np.pi / 2, 'bus')
+        result = self.drive(*self.window({'bus': bus}))
+        self.assertTrue(result['collided'])
+
+    def test_excluded_first_fault_does_not_mask_second(self):
+        tracks = {label: self.track(station, 0., 4., 2., 0., label)
+                  for label, station in [('first', 10.), ('second', 20.)]}
+        scenario, meta = self.window(tracks)
+        meta['expert_xy'][:] = [10., 0.]
+        result = self.drive(scenario, meta)
+        self.assertTrue(result['genuine'])
+        self.assertEqual([event['expert_hits'] for event in result['fault_events']], [True, False])
+        self.assertEqual(result['coll_info']['cat'], 'second')
+
+    def test_future_yaw_cannot_change_observed_width(self):
+        for prediction in ('cv', 'ca'):
+            for future in (0., np.pi / 2):
+                yaw = np.where(self.times <= 1., 0., future)
+                bus = self.track(10., 6., 12.8, 2.5, yaw, 'bus')
+                scenario, _ = self.window({'bus': bus}, prediction)
+                self.assertAlmostEqual(scenario.view(0., 0., 0.).obstacles[0].half_w, 1.25)
+
+    def test_only_available_frames_enter_cv_and_ca(self):
+        for prediction in ('cv', 'ca'):
+            states = []
+            for future in (0., 1.):
+                track = self.track(12., 0., 4.5, 2., 0., 'car')
+                track['t'] = self.times + .05
+                track['xy'][track['t'] > 1., 0] += future
+                scene, _ = self.window({'car': track}, prediction)
+                states.append(scene.view(0., 0., 0.).obstacles[0].state(0.))
+            np.testing.assert_allclose(states[0], states[1])
+
+    def test_fault_speed_cutoff_uses_unrounded_speed(self):
+        for speed, genuine in ((.504, True), (.5, False)):
+            scene, meta = self.window({'car': self.track(7., 0., 4., 2., 0., 'car')})
+            scene.ego_v = speed
+            meta['expert_xy'][:] = [100., 0.]
+            result = self.drive(scene, meta, speed)
+            self.assertTrue(result['collided'])
+            self.assertEqual(result['genuine'], genuine)
 
 
 class AsyncRegressionTests(unittest.TestCase):
@@ -91,6 +157,12 @@ class AsyncRegressionTests(unittest.TestCase):
             planner.last_lon, planner.last_lat = planner.prev = lon, lat
             check = planner._prev_still_safe
             self.assertIsNone(check(SimpleNamespace(obstacles=[crossing]), 0., lon[0], lat[0]))
+            wide = SimpleNamespace(half_w=6.4, state=lambda time: (-2., 3., 0.))
+            self.assertIsNone(check(SimpleNamespace(obstacles=[wide]), 0., lon[0], lat[0]))
+            for length in (4.5, 8.):
+                rear = replay.Predicted(-4.7 - (length - 4.5) / 2, 0., 0., 2.4, 0.,
+                                        length, 0., W=3., ahead=False)
+                self.assertIsNone(check(SimpleNamespace(obstacles=[rear]), 0., lon[0], lat[0]))
             self.assertIsNotNone(check(SimpleNamespace(obstacles=[]), 0., lon[0], lat[0]))
 
     def test_replay_velocity_matches_bicycle_dynamics(self):

@@ -281,13 +281,13 @@ class Agent:
         self.t, self.s, self.l, self.v = t, s, l, v
         self.L, self.W, self.cat = L, W, cat
         self.xy, self.yaw = xy, yaw
+        self.observed_yaw = yaw
         self.reactive = False
         self.virtual = False
         self.sim = None                      # (s, v) of the IDM state
         self.hist = []                       # observed (t, s, l) up to now
         # observations before the window start (prediction history)
-        self.prefill = [(tt, *self.log_state(tt)[:2]) for tt in np.arange(-1.0, -0.01, 0.2)
-                        if self.log_state(tt) is not None]
+        self.prefill = list(zip(t[t < 0], s[t < 0], l[t < 0]))
 
     def log_pose(self, t):
         """Logged world-frame centre and heading (for the footprint test)."""
@@ -317,16 +317,19 @@ class Agent:
         return self.sim[0], r[1], self.sim[1]
 
     def idm_init(self, t):
-        r = self.log_state(t)
-        if r is not None:
-            self.sim = (r[0], max(0.0, r[2]))
+        end = self.t.searchsorted(t, side='right')
+        if end:
+            begin = self.t.searchsorted(self.t[end - 1] - .6)
+            history = list(zip(self.t[begin:end], self.s[begin:end], self.l[begin:end]))
+            station, speed, _, _, _ = estimate(history, self.t[end - 1], 1)
+            self.sim = (station, max(0., speed))
 
     def idm_step(self, t, dt, lead_gap, lead_v):
         r = self.log_state(t)
         if r is None:
             return
         if self.sim is None:
-            self.sim = (r[0], max(0.0, r[2]))
+            self.idm_init(t)
             return
         s, v = self.sim
         v0 = max(self.v0, 1.0)
@@ -372,6 +375,7 @@ class Predicted:
     def __init__(self, s, v, a, l, ldot, L, t_now, W=2.0, dpsi=0.0, ahead=True):
         self.s0, self.v0, self.a0, self.l0, self.ldot = s, v, a, l, ldot
         hl, self.half_w = sl_extent(L, W, dpsi)
+        self.hold_length = EGO_L / 2 + hl
         self.sh = _shift(2 * hl, ahead)
         self.t_now = t_now
 
@@ -393,6 +397,7 @@ class OraclePred:
     def __init__(self, agent, dpsi=0.0, ahead=True):
         self.a = agent
         hl, self.half_w = sl_extent(agent.L, agent.W, dpsi)
+        self.hold_length = EGO_L / 2 + hl
         self.sh = _shift(2 * hl, ahead)
 
     def state(self, t):
@@ -425,12 +430,12 @@ class ReplayScenario(Scenario):
 
     def _rel_heading(self, a, s, t):
         """Observed heading of agent a relative to the reference line at its s."""
-        lp = a.log_pose(t)
-        if lp is None or getattr(self, "ref", None) is None:
+        sample = np.searchsorted(a.t, t, side="right") - 1
+        if sample < 0 or a.observed_yaw is None or getattr(self, "ref", None) is None:
             return 0.0
         i = int(np.clip(np.searchsorted(self.ref.s, s), 0, len(self.ref.s) - 1))
         T = self.ref.T[i]
-        return float(np.angle(np.exp(1j * (lp[1] - np.arctan2(T[1], T[0])))))
+        return float(np.angle(np.exp(1j * (a.observed_yaw[sample] - np.arctan2(T[1], T[0])))))
 
     def view(self, ego_s, ego_l, t):
         """Followers are hidden only in the lane the ego last SETTLED in (centre
@@ -445,27 +450,38 @@ class ReplayScenario(Scenario):
             self.home_lane, self.home_since = c, t
         obs = []
         for a in self.agents:
-            r = a.true_now(t)
-            if r is None:
-                continue
-            s, l, v = r
+            if self.pred == 'oracle':
+                truth = a.true_now(t)
+                if truth is None:
+                    continue
+                s, l, v_seen = truth
+            else:
+                end = a.t.searchsorted(t, side='right')
+                if not end:
+                    continue
+                stamp = a.t[end - 1]
+                if a.reactive and a.sim is not None:
+                    stamp = t
+                    if not a.hist or a.hist[-1][0] < t:
+                        a.hist.append((t, a.sim[0], a.l[end - 1]))
+                    history = a.hist
+                else:
+                    begin = a.t.searchsorted(stamp - 1. - 1e-6)
+                    history = list(zip(a.t[begin:end], a.s[begin:end], a.l[begin:end]))
+                s0, v0, a0, l0, ld = estimate(history, stamp, 2 if self.pred == 'ca' else 1)
+                dpsi = self._rel_heading(a, s0, t)
+                p = Predicted(s0, v0, a0, l0, ld, a.L, stamp, a.W, dpsi)
+                shifted, l, v_seen = p.state(t)
+                s = shifted + p.sh
+                if s < ego_s:
+                    p.sh = -p.sh
             behind_in_lane = (s < ego_s and abs(l - self.home_lane) < 0.5 * LANE_WIDTH + 0.5
                               and t - self.home_since >= CUT_IN_T)
             if behind_in_lane:
-                if not a.hist or a.hist[-1][0] < t - 1e-9:
-                    a.hist.append((t, s, l))
                 continue
-            if not a.hist or a.hist[-1][0] < t - 1e-9:
-                a.hist.append((t, s, l))
-            dpsi = self._rel_heading(a, s, t)
-            ahead = s >= ego_s
             if self.pred == "oracle":
-                p = OraclePred(a, dpsi, ahead)
-                v_seen = v
-            else:
-                s0, v0, a0, l0, ld = estimate(a.hist, t, 2 if self.pred == "ca" else 1)
-                p = Predicted(s0, v0, a0, l0, ld, a.L, t, a.W, dpsi, ahead)
-                v_seen = v0          # the observed speed, not the offline label
+                dpsi = self._rel_heading(a, s, t)
+                p = OraclePred(a, dpsi, s >= ego_s)
             # only a moving same-direction vehicle behind is a follower that sets a
             # corridor lower bound (scenarios.build_homotopy); a pedestrian, cyclist,
             # parked car or cross traffic behind the ego does not
@@ -535,6 +551,7 @@ def build_window(log, t0, lmap, agents_mode, pred):
             yaw_a = np.full_like(yaw_a, ax)
         a = Agent(tr["t"][m] - t0, s, sgn * l, v, tr["L"], tr["W"], tr["cat"],
                   xy=tr["xy"][m], yaw=yaw_a)
+        a.observed_yaw = tr["yaw"][m]
         if agents_mode == "idm" and lane_mate(a):
             a.reactive = True
             a.v0 = max(float(v.max()), v_des)
@@ -576,6 +593,10 @@ def build_window(log, t0, lmap, agents_mode, pred):
 
 def obb_overlap(c1, h1, L1, W1, c2, h2, L2, W2):
     """Separating-axis test for two oriented rectangles (centre, heading, L, W)."""
+    radius = 0.5 * (np.hypot(L1, W1) + np.hypot(L2, W2))
+    delta = c1 - c2
+    if delta @ delta > radius ** 2:
+        return False
     def corners(c, h, L, W):
         u = np.array([np.cos(h), np.sin(h)]); v = np.array([-u[1], u[0]])
         return np.array([c + sx * 0.5 * L * u + sy * 0.5 * W * v
@@ -673,7 +694,7 @@ def replay(planner, scn, meta):
     t = 0.0
     s_hist, v_hist, a_hist, l_hist, lat, n_obs, iters = [], [], [], [], [], [], []
     levels = set()
-    fault, rear, other = None, None, None
+    faults, rear, other = [], None, None
     in_contact = set()          # agents overlapping the ego at the previous sample
     min_gap, min_ttc = np.inf, np.inf
     statuses, bk_ms = [], []
@@ -762,8 +783,6 @@ def replay(planner, scn, meta):
                         min_gap = min(min_gap, g)
                     if g > 0 and v_e - v_o > 0.1:
                         min_ttc = min(min_ttc, g / (v_e - v_o))
-                if abs(s_o - s_e) > 0.5 * (EGO_L + a.L) + 3.0 or abs(l_o - l_e) > 0.5 * (EGO_W + a.W) + 3.0:
-                    continue
                 # footprint test in the world frame (oriented boxes)
                 if ego_c is None:
                     ego_c, ego_h = ref_pose(scn.ref, s_e, scn.sgn * l_e)
@@ -803,9 +822,10 @@ def replay(planner, scn, meta):
                               # extrapolates it straight at its last speed (log_pose);
                               # flagged so that such contacts can be audited
                               extrapolated=bool(tau > a.t[-1] + 1e-6))
-                if kind is not None and fault is None:
+                if kind is not None:
                     info_c["expert_hits"] = expert_hits(a, meta)
-                    fault = info_c
+                    info_c["genuine"] = not info_c["expert_hits"] and float(v_e) > 0.5
+                    faults.append(info_c)
                 elif s_o < s_e and kind is None and rear is None:
                     rear = info_c
                 elif s_o >= s_e and kind is None and other is None:
@@ -819,8 +839,9 @@ def replay(planner, scn, meta):
         l_hist.append(X_lat[0])
     s_hist, v_hist = np.array(s_hist), np.array(v_hist)
     es, ev = meta["expert_s"], meta["expert_v"]
-    genuine = (fault is not None and not fault["expert_hits"] and fault["v_ego"] > 0.5)
-    return dict(collided=fault is not None, genuine=bool(genuine), coll_info=fault,
+    genuine_fault = next((event for event in faults if event["genuine"]), None)
+    return dict(collided=bool(faults), genuine=genuine_fault is not None,
+                coll_info=genuine_fault or next(iter(faults), None), fault_events=faults,
                 rear_ended=rear is not None, rear_info=rear,
                 other_contact=other is not None, other_info=other, min_gap=float(min_gap),
                 stop_violation=stop_viol is not None, stop_info=stop_viol,
