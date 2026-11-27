@@ -319,6 +319,15 @@ class LegacySingleStage(unittest.TestCase):
         longitudinal.assert_not_called()
         self.assertEqual(result, (None, None, 'infeasible'))
 
+    def test_single_fallback_stop_is_reported_as_l4(self):
+        from planners import SingleFallback
+        from coupled_planner import CoupledSingleFallback
+        blocked = scene([Obstacle(s0=10., v=0., lane0=EGO_LANE)])
+        lon0, lat0 = np.array([0., 10., 0.]), np.zeros(3)
+        *_, level = SingleFallback(MODEL)._hae_escape(blocked, lon0, lat0, 0., [])
+        *_, joint_level = CoupledSingleFallback(MODEL)._escape(blocked, lon0, lat0, 0., np.r_[lon0, lat0])
+        self.assertEqual((level, joint_level), (4, 4))
+
     def test_stop_targets_occupied_lane_and_bounds_its_leader(self):
         from planners import SingleFallback, SingleStageHAE
         scenario = scene([Obstacle(s0=10., v=0., lane0=ADJ_LANE)])

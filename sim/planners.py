@@ -546,7 +546,7 @@ class SingleFallback(SingleStage):
         ego_s = X0_lon[0]
         homo = _stop_corridor(scn, ego_s, X0_lat[0], t0, self.m)
         prim = brake_primitive(self.m, X0_lon, a_target=-8.0, j_limit=8.0)
-        return homo, prim, "single_fallback_stop", 1
+        return homo, prim, "single_fallback_stop", 4      # the L4 stop law (was labelled L1)
 
 
 class SingleStageHAE(SingleStage):

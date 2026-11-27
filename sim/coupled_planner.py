@@ -963,7 +963,7 @@ class CoupledSingleFallback(CoupledSingleStage):
 
     def _escape(self, scn, X0_lon, X0_lat, t0, x6):
         homo = build_homotopy(scn, X0_lon[0], t0, EGO_LANE, self.m)
-        return homo, _brake_state(self.m, X0_lon, x6), "single_fallback_stop", 1
+        return homo, _brake_state(self.m, X0_lon, x6), "single_fallback_stop", 4   # L4 law (was L1)
 
 
 # --------------------------------------------------------------------------- #
