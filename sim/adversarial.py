@@ -14,7 +14,7 @@ For each event we measure, from the real run:
   * hold window      ceil(t_esc/dt) primary cycles spent on safe hold
   * primary latency  max main-loop solve time during the hold       [ms]   (<= bound?)
   * Gamma            is the trigger state inside the control-invariant safe set
-                     of Theorem 1 (gap >= g*(v))?  -> safe stop guaranteed or min-risk
+                     of Theorem 1 (gap >= g*(v,a))?  -> safe stop guaranteed or min-risk
   * outcome          collision? recovered level, min gap.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ np.seterr(all="ignore")
 from common import TripleIntegrator, collision, executed_samples, hold_acceleration
 from scenarios import Scenario, Obstacle, EGO_LANE, ADJ_LANE, _in_lane
 from async_coupled_planner import CoupledAsyncHAE
-from reachability import worst_stop_distance, L_MARG
+from reachability import g_star
 
 DT = 0.2
 
@@ -65,10 +65,6 @@ def observed_scn(scn, t, reveal):
                     desired_speed=scn.desired_speed, min_avg_speed=scn.min_avg_speed)
 
 
-def g_star(v):
-    return worst_stop_distance(max(0.0, v)) + L_MARG
-
-
 def lead_gap(scn, s_ego, l_ego, t):
     g = np.inf
     for ob in scn.obstacles:
@@ -85,7 +81,7 @@ def run(scn, reveal=None, event_t=0.0, *, planner_cls=None):
     X_lon = np.array([scn.ego_s, scn.ego_v, 0.0])
     X_lat = np.array([EGO_LANE, 0.0, 0.0])
     n = int(scn.sim_T / DT)
-    event = None                       # (gap, v) when the threat first appears
+    event = None                       # (gap, v, a) when the threat first appears
     collided = False
     min_gap = np.inf
     trig = None                       # (step, t_esc_ms, gap, v) at escape launch
@@ -98,7 +94,7 @@ def run(scn, reveal=None, event_t=0.0, *, planner_cls=None):
     for step in range(n):
         Xp, Lp, tp = X_lon.copy(), X_lat.copy(), t
         if event is None and t >= event_t:     # state when the threat appears
-            event = (lead_gap(scn, X_lon[0], X_lat[0], t), X_lon[1])
+            event = (lead_gap(scn, X_lon[0], X_lat[0], t), X_lon[1], X_lon[2])
         lon, lat, info = pl.plan(observed_scn(scn, t, reveal), X_lon, X_lat, t)
         max_lat = max(max_lat, info["latency_ms"])
         # escape launch cycle carries the measured off-loop solve time
@@ -136,9 +132,9 @@ LVL = {0: "nominal", 1: "L1", 2: "L2", 3: "L3", 4: "L4"}
 def report(tag, scn, r):
     print(f"\n=== {tag}: {scn.name} ===")
     if r["event"] is not None:
-        eg, ev = r["event"]; gs = g_star(ev)
-        print(f"  threat appears: gap={eg:.1f} m  v={ev:.1f} m/s   "
-              f"Theorem 1: g*(v)={gs:.1f} m -> "
+          eg, ev, accel = r["event"]; gs = g_star(ev, accel)
+          print(f"  threat appears: gap={eg:.1f} m  v={ev:.1f} m/s  a={accel:.1f} m/s^2   "
+              f"Theorem 1: g*(v,a)={gs:.1f} m -> "
               f"{'INSIDE Gamma (safe stop certified)' if eg >= gs else 'OUTSIDE Gamma (min-risk; stop may be unavoidable)'}")
     if r["trig"] is None:
         print("  (handled on the primary loop; no off-loop escape needed)")
@@ -173,8 +169,8 @@ def monte_carlo(n=24, seed=7):
     for _, s0 in draws:
         rev = rng.uniform(0.30, 0.50)
         r = run(make_G(s0), reveal={0: rev}, event_t=rev)
-        eg, ev = r["event"]
-        inside = eg >= g_star(ev)
+        eg, ev, accel = r["event"]
+        inside = eg >= g_star(ev, accel)
         rows[inside].append(r["collided"])
         if r["trig"] is not None:
             tescs.append(r["trig"][1]); holds.append(max(1, int(np.ceil(r["trig"][1]/1e3/DT))))

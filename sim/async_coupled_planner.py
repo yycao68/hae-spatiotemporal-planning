@@ -218,6 +218,8 @@ class CoupledAsyncHAE:
             Xn, _ = self._fast_solve(scn, X0_lon, t0, x6, 0, v_des)
             if Xn is not None:
                 self.mode = 0; self.clear_cycles = 0
+                self.pending_mode = None
+                self.escape_left = 0
                 lon, lat = _split(Xn)
                 self.last_lon, self.last_lat = lon, lat
                 info.update(status="optimal", mode=0, escaped=False, escape_level=0)

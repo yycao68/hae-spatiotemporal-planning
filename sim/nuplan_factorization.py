@@ -169,20 +169,10 @@ def main():
     ap.add_argument("--out", default=os.path.join(HERE, "nuplan_results", "factorization.json"))
     args = ap.parse_args()
     t0 = time.time()
-    import pickle
     directory = os.path.dirname(os.path.abspath(args.out))
-    cache = os.path.join(directory, f"qp_instances_{args.windows}.pkl")
-    seqs = []
-    if os.path.exists(cache):
-        with open(cache, "rb") as stream:
-            seqs = pickle.load(stream)
+    seqs = record(args.windows)
     if not any(seqs):
-        seqs = record(args.windows)
-        if not any(seqs):
-            raise SystemExit("No QP solves recorded; check replay inputs")
-        os.makedirs(directory, exist_ok=True)
-        with open(cache, "wb") as stream:
-            pickle.dump(seqs, stream)
+        raise SystemExit("No QP solves recorded; check replay inputs")
     print(f"recorded {sum(map(len, seqs))} QP solves from {len(seqs)} windows "
           f"in {time.time() - t0:.0f} s", flush=True)
     modes = ("reuse", "numeric", "fresh_cold", "fresh_warm_x", "fresh_warm_xy")

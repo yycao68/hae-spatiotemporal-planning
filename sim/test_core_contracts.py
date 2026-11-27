@@ -263,6 +263,19 @@ class PlanningContracts(unittest.TestCase):
         self.assertEqual(adversarial.lead_gap(visible, 5., 0., 1.), 17.)
         self.assertEqual(adversarial.g_star(12.), reach.g_star(12.))
 
+    def test_event_certificate_uses_acceleration_at_reveal(self):
+        scenario = adversarial.make_G(40.)
+        scenario.sim_T = 2 * adversarial.DT
+        planner = SimpleNamespace(plan=lambda *args: (
+            np.array([[3., 16.7, 2.]]), np.zeros((1, 3)), {'latency_ms': 0.}))
+        result = adversarial.run(scenario, event_t=adversarial.DT, planner_cls=lambda model: planner)
+        self.assertEqual(result['event'], (37., 16.7, 2.))
+        self.assertLess(reach.g_star(16.7, 0.), 37.)
+        self.assertGreater(reach.g_star(16.7, 2.), 37.)
+        with redirect_stdout(StringIO()) as output:
+            adversarial.report('test', scenario, result)
+        self.assertIn('OUTSIDE Gamma', output.getvalue())
+
 
 class ReplayContracts(unittest.TestCase):
     def test_no_databases_does_not_replace_existing_replay_archive(self):
@@ -452,7 +465,7 @@ class ReportingContracts(unittest.TestCase):
         import ssc_compare as study
         from contextlib import chdir
         original, box_size = adversarial.CoupledAsyncHAE, ssc.H_SEG
-        event = dict(collided=False, min_gap=30., final_v=3., event=(30., 3.))
+        event = dict(collided=False, min_gap=30., final_v=3., event=(30., 3., 0.))
         with TemporaryDirectory() as directory, chdir(directory), redirect_stdout(StringIO()), \
                 patch.object(study, 'SCN', []), patch.object(study, 'SSCPlanner', return_value=None), \
                 patch.object(adversarial, 'run', return_value=event), patch.object(study, 'rollout'), \
@@ -583,18 +596,19 @@ class ReportingContracts(unittest.TestCase):
             self.assertEqual((row['rate'], row['jerk'], row['episode_peak_jerks']), (50., 24.5, list(range(50))))
         self.assertEqual(results['mixed']['rate'], 50.)
 
-    def test_empty_factorization_recording_does_not_poison_retry(self):
+    def test_factorization_ignores_old_cache_and_preserves_output_on_empty_input(self):
         import sys
         with patch.object(osqp.OSQP, 'setup', osqp.OSQP.setup), TemporaryDirectory() as directory:
             entry = runpy.run_path(str(Path(replay.__file__).with_name('nuplan_factorization.py')))['main']
+            (Path(directory)/'qp_instances_1.pkl').write_bytes(b'stale cache')
+            output = Path(directory)/'out.json'
+            output.write_text('previous result')
             with patch.dict(entry.__globals__, record=lambda count: []), \
                     patch.object(sys, 'argv', ['factorization', '--windows', '1', '--out', str(Path(directory)/'out.json')]), \
                     warnings.catch_warnings(), redirect_stdout(StringIO()):
-                try:
+                with self.assertRaisesRegex(SystemExit, 'No QP solves recorded'):
                     entry()
-                except (IndexError, ValueError, SystemExit):
-                    pass
-            self.assertFalse((Path(directory)/'qp_instances_1.pkl').exists(), 'retry would reuse the empty cache')
+            self.assertEqual(output.read_text(), 'previous result')
 
     def test_l3_claim_requires_improvement_over_l2(self):
         import verify_results as checks
@@ -848,7 +862,7 @@ class ClosedLoopContracts(unittest.TestCase):
             self.assertTrue(adversarial.run(scene)['collided'])
 
     def test_odd_monte_carlo_size_runs_requested_episode_count(self):
-        result = dict(event=(15., 3.), collided=False, trig=None)
+        result = dict(event=(15., 3., 0.), collided=False, trig=None)
         with patch.object(adversarial, 'run', return_value=result) as run, redirect_stdout(StringIO()):
             adversarial.monte_carlo(3, seed=8)
         self.assertEqual(run.call_count, 3)

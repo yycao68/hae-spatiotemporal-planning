@@ -207,6 +207,34 @@ class LegacySingleStage(unittest.TestCase):
         result = rollout(SingleStageHAE(MODEL), S.make_scenario_D(rng=np.random.default_rng(3), noise=0.2))
         self.assertTrue(result['success'])
 
+    def test_l1_activation_preserves_intent(self):
+        import planners
+        planner = planners.SingleStageHAE(MODEL)
+        scenario = scene([])
+        corridor = build_homotopy(scenario, 0., 0., EGO_LANE, MODEL)
+        with patch.object(planners, 'cruise_reference', wraps=planners.cruise_reference) as ref:
+            planner._hae_perturb(scenario, np.zeros(3), 0., corridor)
+        self.assertEqual(ref.call_args.args[1], scenario.desired_speed)
+
+    def test_l2_rejects_missing_lateral_plan(self):
+        from planners import SingleStageHAE
+        planner = SingleStageHAE(MODEL)
+        scenario = scene([Obstacle(s0=10., v=0., lane0=EGO_LANE)], allow_lc=True)
+        with patch.object(planner.lat, 'solve', return_value=(None, 'infeasible', None)), patch.object(planner.lon, 'solve') as longitudinal:
+            result = planner._hae_topology(scenario, np.array([0., 10., 0.]), np.zeros(3), 0.)
+        longitudinal.assert_not_called()
+        self.assertEqual(result, (None, None, 'infeasible'))
+
+    def test_stop_targets_occupied_lane_and_bounds_its_leader(self):
+        from planners import SingleFallback, SingleStageHAE
+        scenario = scene([Obstacle(s0=10., v=0., lane0=ADJ_LANE)])
+        for planner in (SingleFallback(MODEL), SingleStageHAE(MODEL)):
+            for offset in (ADJ_LANE, -1.6):
+                with self.subTest(planner=planner.name, offset=offset):
+                    corridor, *_ = planner._hae_escape(scenario, np.array([0., 10., 0.]), np.array([offset, 0., 0.]), 0., [])
+                    self.assertEqual(corridor.l_target, nearest_lane(offset))
+                    self.assertLess(corridor.s_ub[0], 10.)
+
 
 class QPBackends(unittest.TestCase):
     def test_accel_floor_relaxes_only_below_comfort(self):
@@ -320,6 +348,24 @@ class AsyncTriggers(unittest.TestCase):
         self.assertEqual(first['status'], 'hold_brake')
         self.assertEqual(second['status'], 'escape_applied')
         self.assertEqual(self.p.mode, 2)
+
+    def test_l4_nominal_recovery_cancels_pending_escape(self):
+        self.p.mode, self.p.ESCAPE_MS = 4, 1.
+        scenario = scene([], allow_lc=True)
+        def fast(scn, x_lon, t0, x6, mode, v_des):
+            if mode == 4:
+                return None, True
+            return (self._plan(16.7), False) if t0 == .2 else (None, False)
+        with patch.object(self.p, '_fast_solve', side_effect=fast), \
+                patch.object(self.p, '_prev_still_safe', return_value=None), \
+                patch.object(self.p._oracle, 'plan', return_value=(None, None, {'escape_level': 2})) as oracle:
+            def cycle(time):
+                return self.p.plan(scenario, np.array([0., 10., 0.]), np.zeros(3), time)[2]['status']
+            self.assertEqual(cycle(0.), 'hold_brake')
+            self.assertEqual(cycle(.2), 'optimal')
+            self.assertEqual((self.p.pending_mode, self.p.escape_left), (None, 0))
+            self.assertEqual(cycle(.4), 'hold_brake')
+        self.assertEqual(oracle.call_count, 2)
 
     def test_cooldown_suppresses_progress_relaunch(self):
         self.p.cooldown = 3

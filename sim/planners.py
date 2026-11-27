@@ -26,7 +26,7 @@ import numpy as np
 import cvxpy as cp
 
 from common import TripleIntegrator
-from scenarios import (enumerate_homotopies, build_homotopy, corridor_lane, lane_clear_dist,
+from scenarios import (enumerate_homotopies, build_homotopy, corridor_lane, lane_clear_dist, nearest_lane,
                        EGO_LANE, ADJ_LANE)
 
 BIG = 1e4
@@ -510,6 +510,12 @@ class SoftConstrained(SingleStage):
         return results
 
 
+def _stop_corridor(scn, ego_s, ego_l, t0, model):
+    target = nearest_lane(ego_l)
+    return build_homotopy(scn, ego_s, t0, target, model, ego_l=ego_l,
+                          current_lane=corridor_lane(ego_l, target))
+
+
 class SingleFallback(SingleStage):
     """Nominal time-aware QP plus a SINGLE emergency stop. When no nominal
     topology is feasible the planner immediately executes the deterministic
@@ -526,7 +532,7 @@ class SingleFallback(SingleStage):
 
     def _hae_escape(self, scn, X0_lon, X0_lat, t0, results):
         ego_s = X0_lon[0]
-        homo = build_homotopy(scn, ego_s, t0, EGO_LANE, self.m)
+        homo = _stop_corridor(scn, ego_s, X0_lat[0], t0, self.m)
         prim = brake_primitive(self.m, X0_lon, a_target=-8.0, j_limit=8.0)
         return homo, prim, "single_fallback_stop", 1
 
@@ -553,7 +559,7 @@ class SingleStageHAE(SingleStage):
                 return homo, traj, status, 2
 
         # L3: safety-priority QP with emergency authority and zero target speed.
-        homo = build_homotopy(scn, ego_s, t0, EGO_LANE, self.m)
+        homo = _stop_corridor(scn, ego_s, X0_lat[0], t0, self.m)
         if self.max_escape_level >= 3:
             p_ref = np.full(self.m.N, ego_s)
             v_ref = np.zeros(self.m.N)
@@ -584,7 +590,9 @@ class SingleStageHAE(SingleStage):
             lat_plan, _, _ = self.lat.solve(
                 X0_lat, np.full(self.m.N, target), np.zeros(self.m.N),
                 np.full(self.m.N, -BIG), np.full(self.m.N, BIG), soft=False)
-            if cur == target or lat_plan is None:
+            if lat_plan is None:
+                continue
+            if cur == target:
                 merge_steps = 0
             else:
                 clear = np.abs(lat_plan[:, 0] - cur) >= lane_clear_dist()
@@ -604,7 +612,8 @@ class SingleStageHAE(SingleStage):
     def _hae_perturb(self, scn, X0_lon, t0, homo):
         """L1: small tangential first-order perturbation to break a deadlock."""
         ego_s = X0_lon[0]
-        p_ref, v_ref = cruise_reference(ego_s, 5.0, self.m)
+        p_ref, v_ref = cruise_reference(
+            ego_s, max(5.0, getattr(scn, "desired_speed", self.v_des)), self.m)
         hae = -12.0 * np.ones(self.m.N)
         traj, status, _ = self.lon.solve(
             X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub, soft=True, hae=hae)
