@@ -222,10 +222,14 @@ class CoupledAsyncHAE:
                 self.last_lon, self.last_lat = lon, lat
                 info.update(status="optimal", mode=0, escaped=False, escape_level=0)
                 return lon, lat, info
-            lon, lat = self._brake(X0_lon, X0_lat)
-            self.last_lon, self.last_lat = lon, lat
-            info["status"] = "L4"
-            return lon, lat, info
+            # nominal still infeasible: continue as a failed cycle below, which
+            # re-launches the off-loop escape when none is pending (an L2 / L3
+            # plan may have become feasible, as the synchronous ladder finds by
+            # re-evaluating every cycle) and brakes meanwhile (hold: the previous
+            # brake plan while safe, else the brake from the current state).
+            # Before 2026-11-26 every later cycle only re-tried nominal and
+            # braked, so the escape was never re-launched from L4.
+            X, brake_flag = None, False
         # progress-triggered escapes are suppressed for COOLDOWN cycles after the
         # escape thread found no better level (otherwise a persistent slow leader
         # relaunches it every other cycle); infeasibility always launches it

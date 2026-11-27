@@ -280,6 +280,22 @@ class AsyncTriggers(unittest.TestCase):
                 modes.append(self.p.mode)
         self.assertEqual(modes, [2, 2, 2, 2, 0])
 
+    def test_l4_relaunches_escape_and_adopts_later_level(self):
+        self.p.mode, self.p.ESCAPE_MS = 4, 1.
+        def fast(scn, x_lon, t0, x6, mode, v_des):
+            if mode == 4:
+                return None, True
+            return (self._plan(12.), False) if mode == 2 else (None, False)
+        with patch.object(self.p, '_fast_solve', side_effect=fast), \
+                patch.object(self.p, '_prev_still_safe', return_value=None), \
+                patch.object(self.p._oracle, 'plan', return_value=(None, None, {'escape_level': 2})) as oracle:
+            _, _, first = self.p.plan(scene([], allow_lc=True), np.array([0., 10., -8.]), np.zeros(3), 0.)
+            _, _, second = self.p.plan(scene([], allow_lc=True), np.array([2., 8.4, -8.]), np.zeros(3), .2)
+        self.assertEqual(oracle.call_count, 1)
+        self.assertEqual(first['status'], 'hold_brake')
+        self.assertEqual(second['status'], 'escape_applied')
+        self.assertEqual(self.p.mode, 2)
+
     def test_cooldown_suppresses_progress_relaunch(self):
         self.p.cooldown = 3
         with patch.object(self.p, '_fast_solve', return_value=(self._plan(1.), False)), \
