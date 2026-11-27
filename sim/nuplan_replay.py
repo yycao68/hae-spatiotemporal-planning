@@ -104,6 +104,7 @@ STATIC_V = 0.3           # ... or slower than this on average (m/s)
 # track ended, so HAE drove into it after changing lanes (2026-11-27)
 STATIC_CATS = frozenset({"traffic_cone", "barrier", "czone_sign"})
 ALPHAS = np.linspace(0.1, 1.0, 10)   # contact-test samples per executed step
+TTC_CLOSING_MIN = 0.1    # min_ttc counts a lead only while the ego closes on it faster than this (m/s)
 HEADING_MAX = float(np.arctan(0.3))  # = arctan(coupled_planner.HEADING_TAN)
 CUT_IN_T = 3.0           # rear contact within this time of entering a lane = cut-in (s)
 FOLLOW_V = 0.5           # a follower behind (sets a lower bound) moves faster than this (m/s)
@@ -950,7 +951,7 @@ def replay(planner, scn, meta):
                     # made up most margin violations of the coupled planners.
                     if g >= 0.0:
                         min_gap = min(min_gap, g)
-                    if g > 0 and v_e - v_o > 0.1:
+                    if g > 0 and v_e - v_o > TTC_CLOSING_MIN:
                         min_ttc = min(min_ttc, g / (v_e - v_o))
                 # footprint test in the world frame (oriented boxes)
                 if not obb_overlap(ego_c, ego_h, EGO_L, EGO_W,
