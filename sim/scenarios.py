@@ -259,11 +259,12 @@ def shifted_plan_if_safe(scn, t0, X0_lon, X0_lat, prev_lon, prev_lat, dt, n_cert
     lon, lat = lon[1:], lat[1:]
     if held_step_collides(scn.obstacles, t0, X0_lon, X0_lat, lon[0], lat[0], dt):
         return None
-    beside = {id(ob) for ob in scn.obstacles if alongside_at(ob, X0_lon[0], X0_lat[0], t0)}
+    beside = {id(ob) for ob in scn.obstacles
+              if alongside_at(ob, X0_lon[0], X0_lat[0], t0, ob_state(scn, ob, t0))}
     for k in range(len(lon)):
         t = t0 + (k + 1) * dt
         for ob in scn.obstacles:
-            s_o, l_o, _ = ob.state(t)
+            s_o, l_o, _ = ob_state(scn, ob, t)
             if getattr(ob, "all_lanes", False):
                 l_o = lat[k, 0]                  # a stop line spans every lane
             if collision(lon[k, 0], lat[k, 0], s_o + getattr(ob, 'sh', 0.), l_o,

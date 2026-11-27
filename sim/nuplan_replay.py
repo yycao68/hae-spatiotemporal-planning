@@ -124,6 +124,17 @@ def set_margin(d0):
 # --------------------------------------------------------------------------- #
 #  Log + map loading
 # --------------------------------------------------------------------------- #
+def log_duration(path):
+    """t[-1] of load_log(path) -- the ego time axis length -- from the timestamp
+    range alone (window enumeration does not need the agents or the map)."""
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    lo, hi = con.execute(
+        "select min(lp.timestamp), max(lp.timestamp) "
+        "from lidar_pc lp join ego_pose ep on lp.ego_pose_token = ep.token").fetchone()
+    con.close()
+    return (float(hi) - float(lo)) * 1e-6
+
+
 def load_log(path):
     con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     ego = np.array(con.execute(

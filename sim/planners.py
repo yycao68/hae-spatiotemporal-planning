@@ -449,10 +449,8 @@ class SingleStage:
         else:
             self.stagnation = max(0, self.stagnation - 1)
         self.last_s = ego_s
-        clear_ahead = all(ob.state(t0)[0] < ego_s or
-                          abs(ob.state(t0)[1] - X0_lat[0]) >= 2.5 or
-                          ob.state(t0)[0] - ego_s > 30.0
-                          for ob in scn.obstacles)
+        from coupled_planner import road_clear          # (lazy: coupled_planner imports this module)
+        clear_ahead = road_clear(scn, t0, ego_s, X0_lat[0], 2.5, 30.0)
         predicted_stagnation = lon_traj is not None and lon_traj[K_STALL, 1] < 0.5
         if (self.use_hae and self.max_escape_level >= 1 and feasible and not info["escaped"]
                 and clear_ahead and (self.stagnation >= 3 or predicted_stagnation)):

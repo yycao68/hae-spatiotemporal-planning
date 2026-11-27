@@ -86,18 +86,17 @@ def sample_mixed_case(required_level: int, rng: np.random.Generator) -> Scenario
     raise ValueError(f"required_level must be in [0,4], got {required_level}")
 
 
+_TASK = {"0": "A", "1": "C", "2": "D", "3": "E", "4": "E"}   # mixed family -> scenario rule
+
+
 def _episode_success(scn: Scenario, result: dict) -> bool:
-    """Use the same task definitions as rollout for mixed-case names."""
-    level = int(scn.name[1])
-    if level == 1:
-        return (not result["collided"]) and result["avg_speed"] > 1.0
-    if level == 2:
-        return ((not result["collided"]) and (not result["deadlock"])
-                and result["avg_speed"] > scn.min_avg_speed)
-    if level in (3, 4):
-        return not result["collided"]
-    return ((not result["collided"]) and (not result["deadlock"])
-            and result["avg_speed"] > 3.0)
+    """The rollout task definitions (benchmark.episode_success) for mixed-case
+    names: M0 like A, M1 like C, M2 like D (min_avg_speed), M3/M4 like E. Before
+    2026-11-26 this was a separate copy of the same rules."""
+    from types import SimpleNamespace
+    from benchmark import episode_success
+    task = SimpleNamespace(name=_TASK[scn.name[1]], min_avg_speed=scn.min_avg_speed)
+    return episode_success(task, result["collided"], result["deadlock"], result["avg_speed"])
 
 
 def record_oracle_selection(confusion, successes, observed):

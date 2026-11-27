@@ -814,6 +814,14 @@ class ReplayHelpers(unittest.TestCase):
         result = replay.replay(planner, scene, meta)
         self.assertTrue(any(result["backstop"]))
 
+    def test_log_duration_matches_the_loaded_time_axis(self):
+        import glob, os
+        import nuplan_replay as replay
+        dbs = sorted(glob.glob(os.path.join(replay.DB_DIR, "*.db")))
+        if not dbs:
+            self.skipTest("no nuPlan databases")
+        self.assertAlmostEqual(replay.log_duration(dbs[0]), replay.load_log(dbs[0])["t"][-1], places=9)
+
     def test_margin_violation_thresholds(self):
         from nuplan_analysis import margin_violation, GAP_MIN, TTC_MIN
         self.assertFalse(margin_violation(dict(min_gap=GAP_MIN, min_ttc=TTC_MIN)))

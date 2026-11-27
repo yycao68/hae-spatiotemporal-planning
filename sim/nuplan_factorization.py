@@ -50,9 +50,8 @@ def record(n_windows, seed=0):
     dbs = sorted(glob.glob(os.path.join(R.DB_DIR, "*.db")))
     rng = np.random.default_rng(seed)
     cands = []
-    for db in dbs:
-        log = R.load_log(db)
-        for t0 in np.arange(1.0, log["t"][-1], R.WINDOW_STRIDE):
+    for db in dbs:                    # timestamp range only (a full load_log per db before 2026-11-26)
+        for t0 in np.arange(1.0, R.log_duration(db), R.WINDOW_STRIDE):
             cands.append((db, float(t0)))
     pick = sorted(rng.choice(len(cands), size=min(n_windows, len(cands)), replace=False))
     seqs, cache = [], {}

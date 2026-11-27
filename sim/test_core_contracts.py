@@ -523,6 +523,7 @@ class ReplayContracts(unittest.TestCase):
             stack.enter_context(warnings.catch_warnings())
             stack.enter_context(patch.dict(replay._CFG, clear=True))
             stack.enter_context(patch.object(replay, 'load_log', return_value=log))
+            stack.enter_context(patch.object(replay, 'log_duration', return_value=float(log['t'][-1])))
             stack.enter_context(patch.object(replay, 'LaneMap', return_value=road))
             replay._init(cfg)
             self.assertEqual(replay.lon_margin(), (replay.EGO_L + common.CAR_LEN)/2 + cfg['d0'])

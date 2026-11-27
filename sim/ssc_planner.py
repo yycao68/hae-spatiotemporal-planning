@@ -221,7 +221,7 @@ class SSCPlanner:
     def _corridor(self, scn, X0_lon, l0, t0, target):
         """Per-segment (s_lo, s_hi, l_lo, l_hi) boxes for one lane behaviour."""
         ego_s = X0_lon[0]
-        cur = EGO_LANE if abs(l0 - EGO_LANE) <= abs(l0 - ADJ_LANE) else ADJ_LANE
+        cur = nearest_lane(l0)
         n_change = 0
         if abs(target - l0) > 0.3:
             n_change = int(np.ceil(T_LC * abs(target - l0) / LANE_WIDTH / H_SEG))
@@ -303,7 +303,7 @@ class SSCPlanner:
         t_start = time.perf_counter()
         v_ref = getattr(scn, "desired_speed", self.v_des)
         targets = [EGO_LANE, ADJ_LANE] if scn.allow_lane_change else \
-            [EGO_LANE if abs(X0_lat[0] - EGO_LANE) <= abs(X0_lat[0] - ADJ_LANE) else ADJ_LANE]
+            [nearest_lane(X0_lat[0])]
         best = None
         for tgt in targets:
             r = self._candidate(scn, np.asarray(X0_lon, float), np.asarray(X0_lat, float), t0, tgt, v_ref)
