@@ -867,7 +867,28 @@ class ReviewSmallFixes(unittest.TestCase):
 
     def test_decoupled_shared_budget_plan_counts_as_feasible(self):
         import nuplan_analysis
-        self.assertIn("optimal_shared_budget", nuplan_analysis.FEASIBLE)
+        self.assertIn("optimal_lateral_settle", nuplan_analysis.FEASIBLE)
+        self.assertNotIn("shared_budget_brake", nuplan_analysis.FEASIBLE)
+
+    def test_decoupled_brake_through_settle_or_brake_is_an_intervention(self):
+        # twelfth review: a coupled_brake stop after a feasible speed QP was labelled
+        # 'optimal_shared_budget' (feasible) with aeb = False
+        from planners import DecoupledBaseline
+        p = DecoupledBaseline(MODEL)
+        scn = Scenario("open", 0., 14., [], False)
+        def failing(*a, **k):
+            return None, "infeasible", 0.
+        strong = np.zeros((MODEL.N, 3)); strong[:, 2] = -6.5            # leaves no lateral budget
+        strong[:, 1] = np.maximum(0., 14. - 6.5 * MODEL.dt * np.arange(1, MODEL.N + 1))
+        with patch.object(p.lat, "solve", side_effect=failing), \
+                patch.object(p.lon, "solve", return_value=(strong, "optimal", 0.)):
+            lon, lat, info = p.plan(scn, np.array([0., 14., -6.5]), np.array([0., -3.5, -2.5]), 0.)
+        self.assertEqual(info["status"], "shared_budget_brake")
+        self.assertTrue(info["aeb"])
+        with patch.object(p.lat, "solve", side_effect=failing):
+            _, _, info = p.plan(scn, np.array([0., 14., -4.]), np.array([0., -3.5, -2.5]), 0.)
+        self.assertEqual(info["status"], "optimal_lateral_settle")
+        self.assertFalse(info["aeb"])
 
     def test_single_fallback_stop_is_labelled_with_the_lane_the_ego_is_in(self):
         from coupled_planner import CoupledSingleFallback

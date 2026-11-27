@@ -422,10 +422,18 @@ class DecoupledBaseline:
             self.aeb_latched = False
         if lat_traj is None or not within_budget(lon_traj, lat_traj):
             # the AEB (-8) or the held coast leaves no budget for the lateral plan:
-            # settle laterally within it, else the shared-budget brake (labelled,
-            # since the AEB then brakes at -(8 - |a_l|), not -8)
+            # settle laterally within it (longitudinal plan kept: "<status>_lateral_
+            # settle"), else both axes brake together (coupled_brake: a brake
+            # intervention, aeb = True, "shared_budget_brake"). Before 2026-11-27
+            # every case was "<status>_shared_budget", so a coupled_brake stop after
+            # a feasible speed QP counted as a certified plan with aeb = False.
+            kept = lon_traj
             lon_traj, lat_traj = settle_or_brake(self.m, X0_lon, X0_lat, lon_traj)
-            status += "_shared_budget"
+            if lon_traj is kept:
+                status += "_lateral_settle"
+            else:
+                status = "shared_budget_brake"
+                info["aeb"] = True
         info["status"] = status
         info["latency_ms"] = (time.perf_counter() - t_start) * 1e3
         return lon_traj, lat_traj, info
