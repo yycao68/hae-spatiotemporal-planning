@@ -188,20 +188,18 @@ def plot(cells, path):
     X, Y = np.meshgrid(GAPS, np.arange(len(DVS)))
     for p, ls in (("coupled", "--"), ("decoupled", "-.")):
         ax.contour(X, Y, OK[p], levels=[0.5], colors="#eb6834", linestyles=ls, linewidths=1.4)
-    Nm = np.where(UNAV, np.nan, N)
-    bx.imshow(Nm, origin="lower", aspect="auto", cmap="Blues", vmin=0, vmax=20, extent=ext,
+    bx.imshow(N, origin="lower", aspect="auto", cmap="Blues", vmin=0, vmax=20, extent=ext,
                    interpolation="nearest")
     for i in range(len(DVS)):
         for j, g in enumerate(GAPS):
             if UNAV[i, j]:
-                for a_ in (ax, bx):
-                    a_.add_patch(plt.Rectangle((g - 1, i - 0.5), 2, 1, facecolor="#bdbdbd", hatch="////",
-                                               edgecolor="white", lw=0))
-            elif N[i, j] > 0:
+                ax.add_patch(plt.Rectangle((g - 1, i - 0.5), 2, 1, facecolor="#bdbdbd", hatch="////",
+                                           edgecolor="white", lw=0))
+            if N[i, j] > 0:
                 bx.text(g, i, f"{int(N[i, j])}", ha="center", va="center", fontsize=6,
                         color="white" if N[i, j] > 10 else "#222222")
     for a_, t in ((ax, "(a) HAE level, $t_c=0.4$ s, $v_e=16.7$ m/s"),
-                  (bx, "(b) SSC stops, HAE does not (of 20 $(t_c,v_e)$)")):
+                  (bx, "(b) SSC stops, HAE does not (valid combinations)")):
         a_.set_yticks(range(len(DVS)), [f"{v:g}" for v in DVS])
         a_.set_ylabel("relative speed $\\Delta v$ (m/s)", fontsize=8)
         if a_ is bx:
@@ -209,7 +207,7 @@ def plot(cells, path):
         a_.set_title(t, fontsize=8)
         a_.tick_params(labelsize=7)
     # every non-zero cell of (b) carries its count, so no colour bar is needed
-    handles = [Patch(facecolor=cmap(k), label=labels[k]) for k in (0, 2, 3)]
+    handles = [Patch(facecolor=cmap(k), label=labels[k]) for k in range(len(labels)) if np.any(C == k)]
     handles.append(Patch(facecolor="#bdbdbd", hatch="////", edgecolor="white", label="not avoidable by braking"))
     handles += [Line2D([], [], color="#eb6834", ls=ls, lw=1.4, label=f"{n}: success boundary")
                 for n, ls in (("coupled, no HAE", "--"), ("decoupled", "-."))]
@@ -236,12 +234,15 @@ def main():
                              "--ssc-boxes first (the box check uses the saved grid)")
         print(f"  box check on the saved grid {out_json} (written "
               f"{time.ctime(os.path.getmtime(out_json))})", flush=True)
-        rep = json.load(open(out_json))
+        with open(out_json) as source:
+            rep = json.load(source)
         rep["ssc_box_check"] = box_check(rep["cells"], args.ssc_boxes, args.workers)
-        json.dump(rep, open(out_json, "w"), indent=1)
+        with open(out_json, "w") as dest:
+            json.dump(rep, dest, indent=1)
         return
     if args.plot_only:
-        cells = json.load(open(out_json))["cells"]
+        with open(out_json) as source:
+            cells = json.load(source)["cells"]
     else:
         grid = [(g, dv, tc, ve) for g, dv, tc, ve in itertools.product(GAPS, DVS, TCUTS, VEGOS) if ve - dv >= 0.0]
         t0 = time.time()
@@ -253,8 +254,9 @@ def main():
                     print(f"  {k}/{len(grid)} cells, {time.time() - t0:.0f} s", flush=True)
         cells.sort(key=lambda c: (c["gap"], c["dv"], c["tc"], c["ve"]))
         s = summarize(cells)
-        json.dump(dict(grid=dict(gaps=GAPS, dvs=DVS, tcuts=TCUTS, vegos=VEGOS, sim_T=SIM_T),
-                       summary=s, cells=cells), open(out_json, "w"), indent=1)
+        with open(out_json, "w") as dest:
+            json.dump(dict(grid=dict(gaps=GAPS, dvs=DVS, tcuts=TCUTS, vegos=VEGOS, sim_T=SIM_T),
+                           summary=s, cells=cells), dest, indent=1)
         print(json.dumps(s, indent=1))
     os.makedirs(os.path.join(HERE, "figs"), exist_ok=True)
     plot(cells, os.path.join(HERE, "figs", "robustness_map.png"))

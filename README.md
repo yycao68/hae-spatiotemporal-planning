@@ -29,7 +29,7 @@ host, its load and the solver versions; run one timing script at a time.
 | Asynchronous primary-loop latency (Table "Primary-Loop Latency") | `python3 async_latency.py` | `async_latency.json` | ~10 min |
 | Adversarial events F / G1 / G2 and the 24 randomized reveals | `python3 adversarial.py` | stdout | ~10 min |
 | Lemmas 1-2, Theorem 1 numbers, Fig. 3 (L4 stopping envelope and safe set) | `python3 reachability.py` | stdout, `figs/reach_combined.png` | seconds |
-| Robustness map of the cut-in family (Fig. "robustness map", 1632 cells) and the SSC box-duration check on it | `python3 robustness_map.py --workers 9 --ssc-boxes 0.2 0.4 1.0` (`--plot-only` redraws from the JSON) | `robustness_map.json`, `figs/robustness_map.png` | ~35 min (9 workers) |
+| Robustness map of the cut-in family (1632 cells) and SSC box-duration check | First `python3 robustness_map.py --workers 9` to regenerate the grid and figure; then `python3 robustness_map.py --workers 9 --ssc-boxes 0.2 0.4 1.0` to check the saved grid | `robustness_map.json`, `figs/robustness_map.png` | ~35 min (9 workers) |
 | Threshold sensitivity (Section "Threshold sensitivity", 37 configurations) | `python3 threshold_sensitivity.py --workers 9` | `threshold_sensitivity.json` | ~5 h (9 workers, loaded host) |
 | L3 cut-in severity sweep | `python3 l3_sweep.py --n-mc 12` | stdout | ~20 min |
 | Bicycle closed-loop replay | `python3 bicycle_closed_loop.py` | `bicycle_closed_loop.json` | minutes |
@@ -45,6 +45,8 @@ Table II uses episode seeds 0-49 and noise 0.20; the default mixed-event seed is
 `baselines_ci.json` records the mixed-event `--seed` separately from the per-scenario episode sequence.
 
 ### Partial runs and provenance
+
+- A partial nuPlan replay needs its own output, e.g. `python3 nuplan_replay.py --logs 1 --out /tmp/replay-smoke.json`. Analyse it with `python3 nuplan_analysis.py /tmp/replay-smoke.json`; add `--out /tmp/analysis-smoke.json` to save that summary. Running analysis without input arguments updates the canonical report.
 
 - `coupled_tables.py --tables 3` updates only the mixed table and its `n_per_level`. `table_n_mc` records the episode counts for `table1` and `table2`; the legacy `n_mc` field is `null` when their counts differ. Old archives are migrated from their recorded count, not independently revalidated.
 - `bicycle_closed_loop.py --only A D` writes `bicycle_closed_loop_AD.json`. Omit `--only` to regenerate the full `bicycle_closed_loop.json`.

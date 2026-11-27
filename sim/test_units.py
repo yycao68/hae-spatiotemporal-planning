@@ -480,6 +480,29 @@ class Reachability(unittest.TestCase):
 
 
 class ReplayHelpers(unittest.TestCase):
+    def test_noncanonical_replay_requires_output(self):
+        from unittest.mock import patch
+        import nuplan_replay as replay
+        for option in (['--logs', '1'], ['--planners', 'hae'], ['--lat-buffer', '0.31'], ['--d0', '1.001']):
+            with self.subTest(option=option), patch('sys.argv', ['replay', *option]), self.assertRaises(SystemExit) as error:
+                replay.main()
+            self.assertEqual(error.exception.code, 2)
+
+    def test_partial_analysis_preserves_archive(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import nuplan_analysis as analysis
+        summary = dict(windows=1, logs=1, skipped=0, lane_change_allowed=0, planners={})
+        with tempfile.TemporaryDirectory() as root:
+            results = Path(root, 'nuplan_results')
+            results.mkdir()
+            archive = results / 'analysis.json'
+            archive.write_text('original')
+            with patch.object(analysis, 'HERE', root), patch.object(analysis, 'analyse', return_value=summary), patch('sys.argv', ['analysis', 'subset.json']):
+                analysis.main()
+            self.assertEqual(archive.read_text(), 'original')
+
     def test_shift_places_facing_end(self):
         import nuplan_replay as replay
         self.assertAlmostEqual(replay._shift(12.8, True), (12.8 - common.CAR_LEN) / 2)

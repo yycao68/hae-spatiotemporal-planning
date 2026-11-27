@@ -349,6 +349,16 @@ class PlanningContracts(unittest.TestCase):
 
 
 class ReplayContracts(unittest.TestCase):
+    def test_empty_analysis_keeps_skip_counts_without_planner_rates(self):
+        with TemporaryDirectory() as directory:
+            raw = Path(directory) / 'empty.json'
+            summary = replay.summarize([], ['hae'])
+            summary.update(config={'planners': ['hae']}, skipped={'log end': 2})
+            raw.write_text(json.dumps(dict(windows=[], summary=summary)))
+            report = analysis.analyse(raw)
+        self.assertEqual((report['windows'], report['skipped'], report['planners']),
+                         (0, {'log end': 2}, {}))
+
     def test_stationary_ca_prediction_does_not_reverse_under_braking(self):
         obstacle = replay.Predicted(20., 0., -2., 0., 0., 4., 0.)
         station, _, speed = obstacle.state(2.)
@@ -595,17 +605,24 @@ class ReportingContracts(unittest.TestCase):
 
     def test_robustness_plot_only_preserves_input_grid(self):
         import robustness_map as study
+        import matplotlib.pyplot as plt
         import sys
         cells = [dict(gap=gap, dv=dv, tc=study.NOM['tc'], ve=study.NOM['ve'],
                       **{name: dict(ok=gap > 8., stop=name == 'ssc', level=3) for name in study.PLANNERS})
                  for gap in [8., 10.] for dv in [0., 2.]]
+        alternate = {name: dict(ok=True, stop=name == 'ssc', level=1) for name in study.PLANNERS}
+        cells.append(dict(cells[0], tc=0., **alternate))
         with TemporaryDirectory() as directory, patch.object(study, 'HERE', directory), \
                 patch.object(study, 'GAPS', [8., 10.]), patch.object(study, 'DVS', [0., 2.]), \
                 patch.object(sys, 'argv', ['robustness', '--plot-only']), redirect_stdout(StringIO()):
             archive = Path(directory) / 'robustness_map.json'
             archive.write_text(json.dumps(dict(cells=cells)))
             before = archive.read_bytes()
-            study.main()
+            with patch.object(plt, 'close'):
+                study.main()
+            figure = plt.gcf()
+            self.addCleanup(plt.close, figure)
+            self.assertEqual(figure.axes[1].images[0].get_array()[0, 0], 1.)
             self.assertEqual(archive.read_bytes(), before)
             self.assertTrue((Path(directory) / 'figs' / 'robustness_map.png').is_file())
 

@@ -39,10 +39,6 @@ from coupled_planner import (make_qp, CoupledSingleStageHAE, _split, A_EMERGENCY
 from scenarios import (ob_in_lanes, alongside_at, lateral_overlap, homotopy_builders, build_homotopy, nearest_lane, corridor_lane, reach_max,
                        EGO_LANE, ADJ_LANE)
 
-DT_CYCLE = 0.2          # replanning interval (s); the escape compute spans
-                        # ceil(t_escape / DT_CYCLE) primary cycles
-
-
 class CoupledAsyncHAE:
     name = "Coupled QP + async HAE"
     use_hae = True
@@ -288,7 +284,7 @@ class CoupledAsyncHAE:
             # the result is available ceil(t / dt) cycles AFTER launch -- at the
             # earliest the next cycle (before 2026-11-22 a result faster than one
             # cycle was applied in the launch cycle itself, i.e. with zero latency)
-            self.escape_left = max(1, int(np.ceil(escape_ms / 1e3 / DT_CYCLE)))
+            self.escape_left = max(1, int(np.ceil(escape_ms / (1e3 * self.m.dt))))
             launched = True
         if self.escape_left > 0 and not launched:
             self.escape_left -= 1
@@ -305,7 +301,7 @@ class CoupledAsyncHAE:
             if self.mode == 0:
                 self.cooldown = self.COOLDOWN
             X, brake_flag = self._fast_solve(scn, X0_lon, t0, x6, self.mode, v_des)
-            info.update(mode=self.mode, escape_level=self.mode, escaped=True, escape_ms=escape_ms)
+            info.update(mode=self.mode, escape_level=self.mode, escaped=self.mode > 0, escape_ms=escape_ms)
             if brake_flag:
                 lon, lat = self._brake(X0_lon, X0_lat)
                 self.last_lon, self.last_lat = lon, lat
@@ -332,7 +328,7 @@ class CoupledAsyncHAE:
             self.mode = 4
             lon, lat = self._brake(X0_lon, X0_lat)
             self.last_lon, self.last_lat = lon, lat
-            info.update(status="escape_brake", mode=4, escape_level=4)
+            info.update(status="escape_brake", mode=4, escape_level=4, escaped=True)
             return lon, lat, info
 
         # escape still computing -> safe hold. If the nominal plan is feasible

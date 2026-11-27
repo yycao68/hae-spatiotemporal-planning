@@ -229,6 +229,22 @@ class ReplayRegressionTests(unittest.TestCase):
 
 
 class AsyncRegressionTests(unittest.TestCase):
+    def test_coupled_progress_does_not_override_recovery(self):
+        scene = SimpleNamespace(obstacles=[], allow_lane_change=True, desired_speed=12.)
+        corridor = SimpleNamespace(name='lane')
+        stop = np.zeros((6, self.model.N + 1))
+        faster = stop.copy()
+        faster[1] = 12.
+        for level in (2, 3, 4):
+            planner = CoupledSingleStageHAE(self.model)
+            with self.subTest(level=level), patch.object(planner, '_solve_candidates', side_effect=[
+                    [(corridor, None, 'infeasible', np.inf)], [(corridor, faster, 'optimal', 0.)]]), \
+                    patch.object(planner, '_escape', return_value=(corridor, stop, 'recovery', level)), \
+                    patch.object(planner, '_topology', return_value=(corridor, faster, 'l2_topology')):
+                lon, _, info = planner.plan(scene, self.lon, self.lat, 0.)
+                self.assertEqual(info['status'], 'recovery')
+                np.testing.assert_array_equal(lon[:, 1], stop[1, 1:])
+
     def setUp(self):
         self.model = TripleIntegrator(N=40, dt=0.2)
         self.lon = np.array([0., 12., 0.])
@@ -401,6 +417,16 @@ class AsyncRegressionTests(unittest.TestCase):
         self.assertEqual(info['status'], 'hold_prev')
         self.assertEqual(planner.mode, 0)
 
+    def test_nominal_adoption_counts_only_actual_braking_as_escape(self):
+        for solved in (True, False):
+            planner = CoupledAsyncHAE(self.model)
+            planner.pending_mode, planner.escape_left = 0, 1
+            trajectory = np.zeros((6, self.model.N + 1)) if solved else None
+            with self.subTest(solved=solved), patch.object(planner, '_fast_solve', side_effect=[
+                    (None, False), (trajectory, False)]):
+                _, _, info = planner.plan(SimpleNamespace(obstacles=[]), self.lon, self.lat, 0.)
+                self.assertEqual((info['escaped'], info['escape_level']), (not solved, 0 if solved else 4))
+
     def test_replay_velocity_matches_bicycle_dynamics(self):
         plant = BicyclePlant(theta=np.radians(15.), v=10.)
         derivative = plant._deriv([plant.x, plant.y, plant.theta, plant.v], 0., 0.)
@@ -426,7 +452,13 @@ class AsyncRegressionTests(unittest.TestCase):
         self.assertEqual(planner.escape_left, 0)
 
     def test_artificial_delay_is_not_subtracted_from_foreground(self):
-        planner = CoupledAsyncHAE(self.model)
+        self.check_artificial_delay(self.model, 4)
+
+    def test_artificial_delay_uses_execution_step(self):
+        self.check_artificial_delay(TripleIntegrator(N=40, dt=0.1), 8)
+
+    def check_artificial_delay(self, model, expected_cycles):
+        planner = CoupledAsyncHAE(model)
         planner.ESCAPE_MS = 800.
         with patch.object(planner, '_fast_solve', return_value=(None, False)), \
                 patch.object(planner._oracle, 'plan', return_value=(None, None, {'escape_level': 4})), \
@@ -434,4 +466,4 @@ class AsyncRegressionTests(unittest.TestCase):
             _, _, info = planner.plan(SimpleNamespace(), self.lon, self.lat, 0.)
         self.assertAlmostEqual(info['latency_ms'], 8.)
         self.assertEqual(info['escape_ms'], 800.)
-        self.assertEqual(planner.escape_left, 4)
+        self.assertEqual(planner.escape_left, expected_cycles)

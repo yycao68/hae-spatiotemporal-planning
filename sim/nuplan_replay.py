@@ -998,6 +998,11 @@ def main():
     ap.add_argument("--planners", default="decoupled,no_hae,hae,async_hae,ssc")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
+    if args.logs < 0:
+        ap.error("--logs must be nonnegative")
+    if not args.out and (args.logs or args.planners != ap.get_default("planners")
+                         or args.lat_buffer != LAT_BUFFER or float(f"{args.d0:.2f}") != args.d0):
+        ap.error("specify --out for partial or noncanonical replay settings")
     cfg = dict(pred=args.pred, agents=args.agents, d0=args.d0, lat_buffer=args.lat_buffer,
                planners=args.planners.split(","))
     out = args.out or os.path.join(

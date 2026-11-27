@@ -15,14 +15,14 @@ Summary statistics for the nuPlan runs in nuplan_results/*.json.
         by the progress gained over no-HAE and the contacts they introduce.
   * Latency, backstop activation / duration and feasibility per planner, and
     latency against the number of obstacles handed to the planner.
-Run:  python3 nuplan_analysis.py [files...]
+Run:  python3 nuplan_analysis.py [files...] [--out report.json]
 """
 from __future__ import annotations
 
+import argparse
 import glob
 import json
 import os
-import sys
 
 import numpy as np
 
@@ -164,14 +164,15 @@ def by_tag(W, keys):
 
 
 def analyse(path):
-    d = json.load(open(path))
+    with open(path) as source:
+        d = json.load(source)
     W = d["windows"]
     keys = d["summary"]["config"]["planners"]
     res = dict(config=d["summary"]["config"], windows=len(W),
                logs=len({w["log"] for w in W}), skipped=d["summary"]["skipped"],
                lane_change_allowed=int(sum(w["allow_lc"] for w in W)),
                by_location=d["summary"]["by_location"])
-    res["planners"] = {k: planner_table(W, k) for k in keys}
+    res["planners"] = {k: planner_table(W, k) for k in keys} if W else {}
     for hk in ("hae", "async_hae"):
         if hk in keys and "no_hae" in keys:
             res[f"triggers_{hk}"] = trigger_classes(W, hk)
@@ -181,13 +182,24 @@ def analyse(path):
 
 
 def main():
-    files = sys.argv[1:] or sorted(glob.glob(os.path.join(HERE, "nuplan_results", "*_d0*.json")))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("files", nargs="*")
+    parser.add_argument("--out", help="JSON destination (explicit inputs otherwise only print a summary)")
+    args = parser.parse_args()
+    files = args.files or sorted(glob.glob(os.path.join(HERE, "nuplan_results", "*_d0*.json")))
     if not files:
         raise SystemExit("No raw nuPlan replay files found; analysis.json was not changed.")
+    if len({os.path.basename(f) for f in files}) != len(files):
+        parser.error("input basenames must be unique in the JSON report")
+    out = args.out or (None if args.files else os.path.join(HERE, "nuplan_results", "analysis.json"))
+    if out and any(os.path.realpath(out) == os.path.realpath(f) for f in files):
+        parser.error("output must not replace an input replay")
     allres = {os.path.basename(f): analyse(f) for f in files}
-    out = os.path.join(HERE, "nuplan_results", "analysis.json")
-    with open(out, "w") as f:
-        json.dump(allres, f, indent=1)
+    if not args.files and not any(report["windows"] for report in allres.values()):
+        raise SystemExit("No replay windows to analyse; output unchanged.")
+    if out:
+        with open(out, "w") as f:
+            json.dump(allres, f, indent=1)
     for name, r in allres.items():
         print(f"\n=== {name}: {r['windows']} windows / {r['logs']} logs, skipped {r['skipped']}, "
               f"lane change allowed {r['lane_change_allowed']}")

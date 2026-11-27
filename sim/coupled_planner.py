@@ -714,7 +714,7 @@ class CoupledSingleStage:
                 info["escape_level"] = level
 
         # L2: replace a feasible-but-slow topology with a reconstructed merge
-        if (self.use_hae and self.max_escape_level >= 2 and X is not None
+        if (self.use_hae and self.max_escape_level >= 2 and feas
                 and scn.allow_lane_change
                 and X[1, min(14, self.m.N)] < self.L2_RATIO * max(1.0, v_des)):
             h2, X2, st2 = self._topology(scn, X0_lon, t0, x6, v_des)
@@ -731,7 +731,7 @@ class CoupledSingleStage:
         self.last_s = ego_s
         clear_ahead = road_clear(scn, t0, ego_s, X0_lat[0], self.CLEAR_LAT, self.CLEAR_RANGE)
         predicted_stall = X is not None and X[1, min(9, self.m.N)] < self.STALL_V
-        if (self.use_hae and self.max_escape_level >= 1 and X is not None
+        if (self.use_hae and self.max_escape_level >= 1 and feas and not info["escaped"]
                 and clear_ahead and (self.stagnation >= self.STALL_COUNT or predicted_stall)):
             c_hae = -self.L1_LAMBDA * np.ones(self.m.N)
             res = self._solve_candidates(scn, X0_lon, t0, x6, max(self.L1_VREF, v_nom),
