@@ -16,7 +16,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from common import TripleIntegrator, collision, iso2631_weighted_rms
+from common import TripleIntegrator, collision, iso2631_weighted_rms, peak_jerk
 from scenarios import (make_scenario_A, make_scenario_B, make_scenario_C,
                        make_scenario_D, make_scenario_E, EGO_LANE, _in_lane)
 from planners import DecoupledBaseline, SingleStage, SingleStageHAE
@@ -54,19 +54,6 @@ def _nanmedian(values):
     return float(np.median(finite)) if finite else float("nan")
 
 
-def executed_peak_jerk(a0, accel, at_rest_reset, dt):
-    """Peak |da/dt| of the executed acceleration (starting from the entry a0). The
-    step in which the vehicle comes to rest is excluded: the brake laws end a stop
-    inside a step with a = 0 at standstill (the invariant checker exempts the same
-    step), which is not a commanded jerk."""
-    a = np.r_[float(a0), np.asarray(accel, float)]
-    if len(a) < 2:
-        return 0.0
-    jerk = np.abs(np.diff(a)) / dt
-    jerk[np.asarray(at_rest_reset, bool)] = 0.0
-    return float(jerk.max())
-
-
 def rollout(planner, scn):
     """One closed-loop episode. Returns metrics dict."""
     m = planner.m
@@ -96,8 +83,7 @@ def rollout(planner, scn):
     # code review finding 3). Before, the recorded acceleration was rate-limited
     # to J_ACT = 8, so the reported peak jerk could never exceed 8 and the ISO
     # input was a lagged signal the vehicle never had.
-    a0 = float(X_lon[2])
-    at_rest_reset = []   # step ends at rest after a stop inside it (a reset to 0 there)
+    a0, v0 = float(X_lon[2]), float(X_lon[1])
 
     t = 0.0
     for step in range(n_steps):
@@ -144,7 +130,6 @@ def rollout(planner, scn):
             stopped_time = 0.0
 
         a_rec = float(X_lon[2])
-        at_rest_reset.append(X_lon_prev[1] > 0. and X_lon[1] == 0. and a_rec == 0.)
         lon_hist.append(X_lon[0]); v_hist.append(X_lon[1]); a_hist.append(a_rec)
         lat_hist.append(X_lat[0]); alat_hist.append(X_lat[2])
 
@@ -156,7 +141,7 @@ def rollout(planner, scn):
     return dict(
         success=success, collided=collided, deadlock=deadlock,
         latencies=latencies, avg_speed=avg_speed,
-        max_jerk=executed_peak_jerk(a0, a_hist, at_rest_reset, DT_EXEC),
+        max_jerk=peak_jerk(np.r_[a0, a_hist], DT_EXEC, speed=np.r_[v0, v_hist]),
         iso_lon=iso2631_weighted_rms(a_hist, DT_EXEC),
         iso_lat=iso2631_weighted_rms(alat_hist, DT_EXEC),
         escaped=escaped_any, escape_level=max_escape_level,

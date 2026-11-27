@@ -380,6 +380,19 @@ class Agent:
         self.sim = (s_new, v_new)
 
 
+def axial_median(yaw, directed=False):
+    """Axial (mod pi) median of a yaw series: robust to single-frame 180 deg label
+    jumps. directed=True resolves the pi ambiguity by the MAJORITY of the frames
+    (median cos(yaw - axis)), not by the latest frame, which a single flipped
+    label would otherwise turn by pi (full code review 2026-11-27: a moving
+    follower became a non-follower)."""
+    yaw = np.asarray(yaw, float)
+    axis = np.angle(np.median(np.cos(2 * yaw)) + 1j * np.median(np.sin(2 * yaw))) / 2
+    if directed and np.median(np.cos(yaw - axis)) < 0:
+        axis += np.pi
+    return float(axis)
+
+
 def estimate(hist, t_now, order):
     """Past-only state estimate from observed positions (no logged velocity:
     nuPlan box velocities are produced offline and may use future frames).
@@ -505,11 +518,8 @@ class ReplayScenario(Scenario):
         # Before 2026-11-27 the raw per-frame yaw was used (full code review 8).
         first = int(np.searchsorted(a.t, a.t[sample] - HEADING_WIN - 1e-9))
         yaw = np.asarray(a.observed_yaw[first:sample + 1], float)
-        axial = np.angle(np.median(np.cos(2 * yaw)) + 1j * np.median(np.sin(2 * yaw))) / 2
-        # resolve the mod-pi ambiguity towards the latest frame's direction
-        if np.cos(axial - yaw[-1]) < 0:
-            axial += np.pi
-        return float(np.angle(np.exp(1j * (axial - np.arctan2(T[1], T[0])))))
+        heading = axial_median(yaw, directed=True)
+        return float(np.angle(np.exp(1j * (heading - np.arctan2(T[1], T[0])))))
 
     def view(self, ego_s, ego_l, t):
         """Followers are hidden only in the lane the ego last SETTLED in (centre
@@ -646,8 +656,7 @@ def build_window(log, t0, lmap, agents_mode, pred):
             # to 180 deg between frames (seen 2026-11-22: a parked van labelled at
             # 177, -2 and 45 deg, whose 45 deg frame reached into the adjacent
             # lane). Use one axial (mod pi) median heading for the whole track.
-            ax = np.angle(np.median(np.cos(2 * yaw_a)) + 1j * np.median(np.sin(2 * yaw_a))) / 2
-            yaw_a = np.full_like(yaw_a, ax)
+            yaw_a = np.full_like(yaw_a, axial_median(yaw_a))
         a = Agent(tr["t"][m] - t0, s, sgn * l, v, tr["L"], tr["W"], tr["cat"],
                   xy=tr["xy"][m], yaw=yaw_a, ref=ref, sgn=sgn,
                   # a (near-)static object holds its last position past the end of
@@ -1006,7 +1015,7 @@ def replay(planner, scn, meta):
                 progress=float(s_hist[-1] / es[-1]) if es[-1] > 5.0 else None,
                 s_end=float(s_hist[-1]), s_err_end=float(s_hist[-1] - es[-1]),
                 v_rmse=float(np.sqrt(np.mean((v_hist - ev) ** 2))),
-                avg_v=float(v_hist.mean()), max_jerk=float(peak_jerk(np.r_[0.0, a_hist], DT_EXEC)),
+                avg_v=float(v_hist.mean()), max_jerk=float(peak_jerk(np.r_[0.0, a_hist], DT_EXEC, speed=np.r_[scn.ego_v, v_hist])),
                 lane_changed=bool(np.max(np.abs(l_hist)) > 1.75),
                 levels=sorted(levels), lat_ms=lat[1:], backstop=bk_cycles[1:],
                 n_obs=n_obs[1:], iters=iters[1:])

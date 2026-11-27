@@ -194,11 +194,21 @@ def _segment_hits_box(start, end, width=LAT_HALF, length=LON_HALF):
 # --------------------------------------------------------------------------- #
 #  Ride-comfort metrics
 # --------------------------------------------------------------------------- #
-def peak_jerk(accel: np.ndarray, dt: float) -> float:
-    """Max |d a / dt| of an acceleration time series (m/s^3)."""
-    if len(accel) < 2:
+def peak_jerk(accel: np.ndarray, dt: float, speed=None) -> float:
+    """Max |d a / dt| of an executed acceleration series (m/s^3), the entry value
+    first. With speed (same length: entry speed first), the step in which the
+    vehicle comes to rest is excluded: the brake laws end a stop inside a step with
+    a = 0 at standstill (the invariant checker exempts the same step), which is not
+    a commanded jerk. The one comfort definition of every harness (synthetic,
+    nuPlan, bicycle; full code review 2026-11-27)."""
+    a = np.asarray(accel, float)
+    if len(a) < 2:
         return 0.0
-    return float(np.max(np.abs(np.diff(accel)) / dt))
+    jerk = np.abs(np.diff(a)) / dt
+    if speed is not None:
+        v = np.asarray(speed, float)
+        jerk[(v[:-1] > 0.) & (v[1:] == 0.) & (a[1:] == 0.)] = 0.0
+    return float(jerk.max())
 
 
 def iso2631_weighted_rms(accel: np.ndarray, dt: float) -> float:

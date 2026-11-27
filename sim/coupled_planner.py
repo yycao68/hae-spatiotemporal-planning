@@ -82,18 +82,19 @@ def steering_caps(x0_6, ref_v, jl_nominal):
     min(v0, ref_v) floored at 5 m/s, applied to the whole horizon although the
     plan may slow down within it: braking from 16.7 m/s kept |a_l| <= ~57 at steps
     planned at 6-8 m/s, where the steering allows 7-13 (full code review, finding
-    7). The floor caps are the L3 / L4 lateral law's (|a_l| <= ~3, |j_l| <= 5.36)
+    7). The floor caps (QP: |a_l| <= 5.11, |j_l| <= 5.36; the L3 / L4 law takes min(3, .))
     and hold down to the floor speed; below it the heading bound limits v_l.
+    QP: |a_l| <= 5.11 (25 tan(0.52) / 2.8), |j_l| <= 5.36; the L3 / L4 lateral law
+    additionally takes min(A_LAT_STOP = 3, 5.11).
     """
     speed = STEER_V_FLOOR
     alat_cap = speed ** 2 * np.tan(STEER_MAX) / WHEELBASE
     jlat_cap = min(float(jl_nominal), speed ** 2 * STEER_RATE_MAX / WHEELBASE)
-    # The cap row also binds the fixed initial state (k = 0). The cap shrinks with
-    # speed, so a lateral acceleration planned on the previous cycle could exceed
-    # this cycle's cap after the ego slowed down, making every QP infeasible by
-    # construction (same failure as the accel floor, see accel_floor). Never cap
-    # below the current lateral acceleration (2026-11-26 review).
-    alat_cap = max(alat_cap, abs(float(x0_6[5])))
+    # The entry |a_l| above the cap is admitted by dynamic_bounds' decaying
+    # envelope max(cap, |a_l0| - j * dt * k) (k = 0 holds the entry), not by raising
+    # the cap: since the cap became constant (83704eb), max(cap, |a_l0|) here lifted
+    # the bound to the entry value for the WHOLE horizon (entry 7 -> 7 at all 41
+    # states; full code review 2026-11-27).
     return float(alat_cap), float(jlat_cap)
 
 

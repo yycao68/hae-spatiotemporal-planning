@@ -272,6 +272,14 @@ class ReplayRegressionTests(unittest.TestCase):
         scene, _ = self.window({'van': van})
         self.assertAlmostEqual(scene._rel_heading(scene.agents[0], 15., 1.), 0., places=6)
 
+    def test_flipped_latest_yaw_keeps_a_follower_a_follower(self):
+        # full code review 2026-11-27: the mod-pi median was resolved towards the
+        # latest frame, so one flipped label gave dpsi = pi (follows = False)
+        yaw = np.where(np.isclose(self.times, 2.), np.pi, 0.)        # relative t = 1
+        car = self.track(15., 0., 4., 2., yaw, 'vehicle')
+        scene, _ = self.window({'car': car})
+        self.assertAlmostEqual(scene._rel_heading(scene.agents[0], 15., 1.), 0., places=6)
+
     def test_sliding_cone_label_is_predicted_at_rest(self):
         cone = self.track(15., -3.5, .6, .6, 0., 'traffic_cone')
         cone['xy'][:, 0] += 4. * self.times                      # label slides at 4 m/s

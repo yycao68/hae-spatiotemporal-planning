@@ -884,14 +884,46 @@ class ReviewSmallFixes(unittest.TestCase):
             self.assertEqual(module.OUT, os.path.join(here, name))
 
 
+class TwelfthReviewFixes(unittest.TestCase):
+    def test_entry_lateral_accel_decays_back_to_the_steering_cap(self):
+        from coupled_planner import dynamic_bounds, steering_caps
+        x0 = np.array([0., 10., 0., 0., 0., 7.])
+        cap, jcap = steering_caps(x0, 10., 8.)
+        lat = dynamic_bounds(x0, -5., 3., 5., cap, jcap, MODEL.dt, MODEL.N + 1)[3]
+        self.assertGreaterEqual(lat[0], 7.)                               # entry admitted
+        self.assertAlmostEqual(lat[-1], cap)                              # not the whole horizon
+        self.assertLess(cap, 5.2)
+
+    def test_one_flipped_latest_yaw_does_not_turn_the_heading(self):
+        from nuplan_replay import axial_median
+        yaw = np.r_[np.zeros(5), np.pi]
+        self.assertAlmostEqual(axial_median(yaw, directed=True), 0., places=9)
+
+    def test_async_primary_runs_on_the_cvxpy_backend(self):
+        import coupled_planner
+        from async_coupled_planner import CoupledAsyncHAE
+        with patch.object(coupled_planner, "QP_BACKEND", "cvxpy"):
+            p = CoupledAsyncHAE(MODEL)
+        scn = Scenario("open", 0., 10., [], False)
+        lon, lat, info = p.plan(scn, np.array([0., 10., 0.]), np.zeros(3), 0.)
+        self.assertEqual(lon.shape, (MODEL.N, 3))
+
+    def test_async_escape_delay_is_fixed_by_default(self):
+        from async_coupled_planner import CoupledAsyncHAE
+        self.assertEqual(CoupledAsyncHAE.ESCAPE_MS, 100.)
+
+
 class GammaVsContact(unittest.TestCase):
     def test_outside_gamma_is_not_necessarily_a_contact(self):
-        from reachability import certified_stop, contact_unavoidable, worst_stop_distance
+        from reachability import (certified_stop, contact_unavoidable, worst_stop_distance,
+                                  nominal_stop_distance, best_stop_distance)
         from common import LON_HALF
         gap = worst_stop_distance(10.) + LON_HALF + 1.            # between the two boundaries
         self.assertFalse(certified_stop(gap, 10.))
         self.assertFalse(contact_unavoidable(gap, 10.))
-        self.assertTrue(contact_unavoidable(worst_stop_distance(10.) + LON_HALF - .1, 10.))
+        # a gap the NOMINAL stop clears is not "unavoidable" (3b8feea used D_wc)
+        self.assertFalse(contact_unavoidable(nominal_stop_distance(10.) + LON_HALF + .1, 10.))
+        self.assertTrue(contact_unavoidable(best_stop_distance(10.) + LON_HALF - .1, 10.))
 
 
 class LatencyWarmup(unittest.TestCase):
@@ -932,8 +964,15 @@ class ExecutedJerkMetric(unittest.TestCase):
         self.assertAlmostEqual(r["max_jerk"], 25., places=6)
 
     def test_the_at_rest_reset_is_not_counted(self):
-        from benchmark import executed_peak_jerk
-        self.assertEqual(executed_peak_jerk(0., [-1., -2., 0.], [False, False, True], .2), 5.)
+        from common import peak_jerk
+        self.assertEqual(peak_jerk([0., -1., -2., 0.], .2, speed=[1., .8, .4, 0.]), 5.)
+        self.assertEqual(peak_jerk([0., -1., -2., 0.], .2), 10.)              # without speed: counted
+
+    def test_nuplan_and_bicycle_use_the_same_jerk_definition(self):
+        import inspect, nuplan_replay, bicycle_closed_loop
+        for module in (nuplan_replay, bicycle_closed_loop):
+            self.assertIn("peak_jerk(np.r_[0.0, a_hist]", inspect.getsource(module))
+            self.assertIn("speed=np.r_[scn.ego_v, v_hist]", inspect.getsource(module))
 
 
 class NuplanEscapeTiming(unittest.TestCase):

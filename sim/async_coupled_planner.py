@@ -42,7 +42,10 @@ from scenarios import (ob_in_lanes, alongside_at, lateral_overlap, shifted_plan_
 class CoupledAsyncHAE:
     name = "Coupled QP + async HAE"
     use_hae = True
-    ESCAPE_MS = None        # None: measured wall-clock escape time; a number: fixed model
+    # Escape delay model (ms): fixed by default so that results do not depend on
+    # machine load (nuPlan, synthetic tables, adversarial; full code review
+    # 2026-11-27, finding 2 / 6); None: the measured wall-clock time of the oracle.
+    ESCAPE_MS = 100.0
     PRIMARY_ITERS = 500     # OSQP iteration cap of the primary solve (~6 ms)
     COOLDOWN = 5            # cycles (1 s) without progress-triggered relaunch after a level-0 result
 
@@ -55,10 +58,14 @@ class CoupledAsyncHAE:
         # The cap is an iteration count (PRIMARY_ITERS ~ 6 ms on the evaluation
         # machine), not a wall-clock limit: before 2026-11-23 time_limit=6 ms made
         # the outcome depend on machine load (the same episode passed or failed).
-        try:
+        # backstop=False exists only on the direct backend: with QP_BACKEND =
+        # 'cvxpy' (CoupledQP) every primary solve raised TypeError (full code
+        # review 2026-11-27); the iteration cap is likewise direct-backend only.
+        import coupled_planner as _cp
+        direct = isinstance(self.qp, _cp.DirectCoupledOSQP)
+        self._fast_kw = {"backstop": False} if direct else {}
+        if direct:
             self.qp.prob.update_settings(max_iter=self.PRIMARY_ITERS)
-        except Exception:
-            pass
         # off-loop oracle: the synchronous stack, used only to DETERMINE which
         # level resolves a hard cycle and to recover its trajectory + timing.
         self._oracle = CoupledSingleStageHAE(model, v_des)
@@ -102,12 +109,12 @@ class CoupledAsyncHAE:
                                                 current_lane=corridor_lane(x6[3], cur),
                                                 rear=rear, ego_l_path=path)
             _, X, _ = solve_footprint_consistent(self.qp, build, x6, cur, ref_v, amin,
-                                                 None, backstop=False)
+                                                 None, **self._fast_kw)
             return X, False
         best = None
         for L, build in homotopy_builders(scn, ego_s, t0, self.m, ego_l=x6[3], rear=rear):
             _, X, st = solve_footprint_consistent(self.qp, build, x6, L, ref_v, amin,
-                                                  c_hae, backstop=False)
+                                                  c_hae, **self._fast_kw)
             if X is not None:
                 obj = self.qp.obj_val
                 if best is None or obj < best[1]:

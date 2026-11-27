@@ -105,13 +105,21 @@ def g_star(v0, a0=0.0):
     return worst_stop_distance(v0, a0) + L_MARG + EPS
 
 
+def best_stop_distance(v0, a0=0.0):
+    """Best-case forward travel under L4: the lower envelope (d = -delta, entry
+    offsets -e_s, -e_v), the counterpart of worst_stop_distance."""
+    return max(0.0, l4_profile(max(v0 - E_V, 0.0), a0, -DELTA)[1] - E_S)
+
+
 def contact_unavoidable(gap, speed, accel=0.0):
-    """Contact cannot be avoided by the worst-case stop: the centre-to-centre gap is
-    below D_wc + LON_HALF (the contact distance). Gamma (certified_stop) adds the
-    planning margin L_MARG = 6.5 instead, so between the two neither a certified
-    stop nor an unavoidable contact holds (full code review 2026-11-27, finding 10)."""
+    """Even the BEST-case L4 stop cannot avoid contact: the centre-to-centre gap is
+    below best_stop_distance + LON_HALF (the contact distance). Gamma
+    (certified_stop) uses the worst case plus the planning margin L_MARG = 6.5, so
+    between the two neither a certified stop nor an unavoidable contact holds.
+    (3b8feea used the worst case here, which called contact unavoidable where a
+    nominal stop avoids it; full code review 2026-11-27.)"""
     from common import LON_HALF
-    return gap < worst_stop_distance(speed, accel) + LON_HALF
+    return gap < best_stop_distance(speed, accel) + LON_HALF
 
 
 def gamma_boundary(vgrid, a0=0.0):
