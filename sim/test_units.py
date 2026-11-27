@@ -905,6 +905,18 @@ class ReviewSmallFixes(unittest.TestCase):
             self.assertEqual(module.OUT, os.path.join(here, name))
 
 
+class AsyncL3Exit(unittest.TestCase):
+    def test_async_leaves_l3_without_hysteresis_and_does_not_stall(self):
+        # scenario A seed 2: with a 5-cycle hysteresis for L3 the ego braked to a
+        # standstill behind a moving leader (deadlock); synchronous HAE succeeds
+        from benchmark import rollout
+        from async_coupled_planner import CoupledAsyncHAE
+        r = rollout(CoupledAsyncHAE(MODEL), S.make_scenario_A(rng=np.random.default_rng(2), noise=.2))
+        self.assertFalse(r["deadlock"])
+        self.assertTrue(r["success"])
+        self.assertEqual((CoupledAsyncHAE.CLEAR_CYCLES_L3, CoupledAsyncHAE.CLEAR_CYCLES), (1, 5))
+
+
 class TwelfthReviewFixes(unittest.TestCase):
     def test_entry_lateral_accel_decays_back_to_the_steering_cap(self):
         from coupled_planner import dynamic_bounds, steering_caps

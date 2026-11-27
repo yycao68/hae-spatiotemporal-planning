@@ -46,6 +46,8 @@ class CoupledAsyncHAE:
     # machine load (nuPlan, synthetic tables, adversarial; full code review
     # 2026-11-27, finding 2 / 6); None: the measured wall-clock time of the oracle.
     ESCAPE_MS = 100.0
+    CLEAR_CYCLES = 5        # consecutive nominal-feasible cycles before leaving L1 / L2
+    CLEAR_CYCLES_L3 = 1     # ... before leaving L3 (no hysteresis; see _plan)
     PRIMARY_ITERS = 500     # OSQP iteration cap of the primary solve (~6 ms)
     COOLDOWN = 5            # cycles (1 s) without progress-triggered relaunch after a level-0 result
 
@@ -233,7 +235,14 @@ class CoupledAsyncHAE:
                               and (self.mode != 2 or not self._slow_progress(scn, Xn, v_des)))
                 if nominal_ok:
                     self.clear_cycles += 1
-                    if self.clear_cycles >= 5:
+                    # L3 (emergency, target speed 0) is left as soon as nominal is
+                    # feasible and not stalled, as synchronous HAE does; the
+                    # anti-chatter hysteresis is for L1 / L2 (intent / topology).
+                    # With 5 cycles for L3 too, async kept braking ~1 s after
+                    # nominal was feasible and stopped behind a moving leader
+                    # (scenario A seeds 2, 3 with the fixed 100 ms escape; user's
+                    # choice 2026-11-27).
+                    if self.clear_cycles >= (self.CLEAR_CYCLES_L3 if self.mode == 3 else self.CLEAR_CYCLES):
                         self.mode = 0; self.clear_cycles = 0
                 else:
                     self.clear_cycles = 0
