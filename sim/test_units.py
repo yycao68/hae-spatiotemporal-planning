@@ -441,6 +441,23 @@ class QPBackends(unittest.TestCase):
             X2, status, _ = ref.solve(np.array([5., 14., 0., 0., 0., 0.]), lb, ub, EGO_LANE, 14.)
         self.assertIsNone(X2)
 
+    def test_pull_away_at_the_accel_limit_is_accepted(self):
+        from coupled_planner import DirectCoupledOSQP, CoupledQP
+        lb, ub = np.full(40, -1e4), np.full(40, 1e4)
+        Xd, _, _ = DirectCoupledOSQP(MODEL).solve(np.array([.058, .401, 1., 0., 0., 0.]), lb, ub, EGO_LANE, 10.,
+                                                  backstop=False)
+        Xc, _, _ = CoupledQP(MODEL).solve(np.array([0., 5., 2., 0., 0., 0.]), lb, ub, EGO_LANE, 10.)
+        for X in (Xd, Xc):
+            self.assertIsNotNone(X)
+            self.assertLessEqual(X[2].max(), 3. + 5e-3)                 # within the TRUE limit
+
+    def test_hae_does_not_escalate_on_an_empty_road_pull_away(self):
+        from benchmark import rollout
+        from coupled_planner import CoupledSingleStageHAE
+        result = rollout(CoupledSingleStageHAE(MODEL), Scenario("A_empty", 0., 2., [], False, sim_T=6., desired_speed=15.))
+        self.assertEqual(result["escape_levels_used"], [])
+        self.assertGreater(result["avg_speed"], 9.)
+
     def test_inverted_corridor_skips_the_backstop(self):
         from coupled_planner import DirectCoupledOSQP
         qp = DirectCoupledOSQP(MODEL)

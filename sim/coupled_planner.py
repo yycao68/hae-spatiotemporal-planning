@@ -100,10 +100,36 @@ def accel_ceiling(a0, amax, j_max, dt, N):
     return np.maximum(amax, float(a0) - j_max * dt * np.arange(N))
 
 
-def budget_cap(a0, al0, j_max, jl_max, dt, N):
+def budget_cap(a0, al0, j_max, jl_max, dt, N, budget=None):
     """(N,) |a_s| + |a_l| bound: A_BUDGET, relaxed to the entry sum minus what the
     jerk limits can remove by step k when the entry state exceeds it."""
-    return np.maximum(A_BUDGET, abs(float(a0)) + abs(float(al0)) - (j_max + jl_max) * dt * np.arange(N))
+    budget = A_BUDGET if budget is None else budget
+    return np.maximum(budget, abs(float(a0)) + abs(float(al0)) - (j_max + jl_max) * dt * np.arange(N))
+
+
+SOLVE_MARGIN = 0.05           # m/s^2: the QP's dynamic-limit rows are this much inside the true limits
+
+
+def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=0.0):
+    """(floor, ceiling, budget, lateral cap) per state k = 0..N1-1. With margin > 0
+    the nominal limits are moved inward by margin for k >= 1, inside the same
+    jerk-limited entry envelopes (still reachable from x0); k = 0 (the fixed entry
+    state) keeps the true bounds. The QP is solved with the tightened rows and its
+    plan is accepted against the TRUE rows to ROLLOUT_TOL: OSQP's converged
+    iterates miss a bound by up to ~0.01-0.03 (its tolerance is relative to the
+    ~240 m station rows), and before 2026-11-26 such plans -- every pull-away at
+    a_max = 3 -- were rejected as infeasible."""
+    a0, al0 = float(x0_6[2]), float(x0_6[5])
+    k = np.arange(N1)
+    floor = accel_floor(a0, amin + margin, j_max, dt, N1)
+    ceil = accel_ceiling(a0, a_max - margin, j_max, dt, N1)
+    budget = budget_cap(a0, al0, j_max, jlat_cap, dt, N1, A_BUDGET - margin)
+    lat = np.maximum(alat_cap - margin, abs(al0) - jlat_cap * dt * k)
+    if margin:
+        true = dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1)
+        for tight, base in zip((floor, ceil, budget, lat), true):
+            tight[0] = base[0]
+    return floor, ceil, budget, lat
 
 
 def road_clear(scn, t0, ego_s, ego_l, clear_lat, clear_range):
@@ -163,7 +189,7 @@ class CoupledQP:
         self.amax = cp.Parameter(N + 1, nonneg=True)
         self.budget = cp.Parameter(N + 1, nonneg=True)
         self.c_hae = cp.Parameter(N)                    # HAE linear cost on station
-        self.alat_abs_max = cp.Parameter(nonneg=True)    # steering-angle feasibility cap
+        self.alat_abs_max = cp.Parameter(N + 1, nonneg=True)    # steering-angle feasibility cap per state
         self.jl_abs_max = cp.Parameter(nonneg=True)      # steering-rate feasibility cap
 
         cons = [self.X[:, 0] == self.x0, self.X[1] >= 0., self.X[1] <= v_max,
@@ -237,17 +263,24 @@ class CoupledQP:
                                                         s - np.asarray(s_ub)[self.k_hard:]))
         return Xr
 
+    def _set_bounds(self, bounds):
+        self.amin.value, self.amax.value, self.budget.value, self.alat_abs_max.value = bounds
+
     def _residual_ok(self, X, s_lb, s_ub):
         if X is None:
             return False
         X = self._rollout_solution(s_lb, s_ub)
         if X is None:
             return False
-        # every constraint on the rolled-out plan, not only the hard corridor
+        # every constraint on the rolled-out plan against the TRUE limits (the
+        # solve used rows tightened by SOLVE_MARGIN), not only the hard corridor
+        self._set_bounds(self._bounds_true)
         try:
             viol = max(float(np.max(c.violation())) for c in self.prob.constraints)
         except (ValueError, TypeError):
             return False
+        finally:
+            self._set_bounds(self._bounds_tight)
         if not np.isfinite(viol) or viol > ROLLOUT_TOL:
             return False
         if self.k_hard == 0:                    # all-soft variant: nothing hard to check
@@ -271,13 +304,13 @@ class CoupledQP:
         self.s_max.value = s_ub
         self.l_tgt.value = np.full(N, float(l_target))
         self.ref_v.value = max(0.0, float(ref_v))
-        self.amin.value = accel_floor(x0_6[2], min(0.0, float(amin)), self.j_max, self.m.dt, N + 1)
         self.c_hae.value = np.zeros(N) if c_hae is None else np.asarray(c_hae, float)
         alat_cap, jlat_cap = steering_caps(x0_6, self.ref_v.value, self.jl_nominal)
-        self.alat_abs_max.value = alat_cap
         self.jl_abs_max.value = jlat_cap
-        self.amax.value = accel_ceiling(x0_6[2], self.a_max, self.j_max, self.m.dt, N + 1)
-        self.budget.value = budget_cap(x0_6[2], x0_6[5], self.j_max, jlat_cap, self.m.dt, N + 1)
+        args = (x0_6, min(0.0, float(amin)), self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
+        self._bounds_true = dynamic_bounds(*args)
+        self._bounds_tight = dynamic_bounds(*args, margin=SOLVE_MARGIN)
+        self._set_bounds(self._bounds_tight)
 
         t0 = time.perf_counter()
         # First-order OSQP: fast path, with tight infeasibility tolerances so it is
@@ -445,6 +478,12 @@ class DirectCoupledOSQP:
                                                         s - np.asarray(s_ub)[kh:N]))
         return z
 
+    def _apply_rows(self, l, u, bounds):
+        floor, ceil, budget, lat = bounds
+        l[self.r_accel] = floor; u[self.r_accel] = ceil
+        u[self.r_budget] = np.repeat(budget, 4)
+        l[self.r_lat_accel] = -lat; u[self.r_lat_accel] = lat
+
     def _residual_ok(self, X, s_lb, s_ub, xr=None):
         """Check the hard corridor and every constraint row of a supplied rollout."""
         if X is None:
@@ -457,7 +496,12 @@ class DirectCoupledOSQP:
             # budget by 0.2 (18 of 280 rolled-out iterates in 16 async episodes)
             r = self.A @ xr
             tol = ROLLOUT_TOL
-            bad = (r < self.l - tol) | (r > self.u + tol)
+            # against the TRUE dynamic limits (the solve used rows tightened by
+            # SOLVE_MARGIN, so a converged iterate's error stays inside them)
+            lo, hi = self.l.copy(), self.u.copy()
+            if getattr(self, "_true_rows", None) is not None:
+                self._apply_rows(lo, hi, self._true_rows)
+            bad = (r < lo - tol) | (r > hi + tol)
             bad[self.r_lo] = False; bad[self.r_hi] = False   # soft (slacked) corridor
             if bad.any():
                 return False
@@ -489,12 +533,11 @@ class DirectCoupledOSQP:
             q[self.iq_sig] = self.w_slack
         l, u = self.l, self.u
         l[self.r_init:self.r_init + 6] = x0_6; u[self.r_init:self.r_init + 6] = x0_6
-        l[self.r_accel] = accel_floor(x0_6[2], amin, self.j_max, self.m.dt, N + 1)
-        u[self.r_accel] = accel_ceiling(x0_6[2], self.a_max, self.j_max, self.m.dt, N + 1)
         alat_cap, jlat_cap = steering_caps(x0_6, ref_v, self.jl_nominal)
-        u[self.r_budget] = np.repeat(budget_cap(x0_6[2], x0_6[5], self.j_max, jlat_cap, self.m.dt, N + 1), 4)
-        l[self.r_lat_accel] = -alat_cap; u[self.r_lat_accel] = alat_cap
         l[self.r_lat_jerk] = -jlat_cap; u[self.r_lat_jerk] = jlat_cap
+        args = (x0_6, amin, self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
+        self._true_rows = dynamic_bounds(*args)          # the acceptance check's rows
+        self._apply_rows(l, u, dynamic_bounds(*args, margin=SOLVE_MARGIN))
         if kh:
             l[self.r_hard] = s_lb[:kh]; u[self.r_hard] = s_ub[:kh]
         l[self.r_lo] = s_lb[kh:N]; u[self.r_hi] = s_ub[kh:N]
