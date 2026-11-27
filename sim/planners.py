@@ -26,7 +26,8 @@ import numpy as np
 import cvxpy as cp
 
 from common import TripleIntegrator
-from scenarios import enumerate_homotopies, build_homotopy, corridor_lane, EGO_LANE, ADJ_LANE
+from scenarios import (enumerate_homotopies, build_homotopy, corridor_lane, lane_clear_dist,
+                       EGO_LANE, ADJ_LANE)
 
 BIG = 1e4
 
@@ -388,10 +389,14 @@ class SingleStage:
 
     def _solve_homotopies(self, scn, X0_lon, t0):
         ego_s = X0_lon[0]
-        v_des = 5.0 if self.l1_active else getattr(scn, "desired_speed", self.v_des)
+        # L1 only RAISES a stale (too low) intent to 5 m/s, it never caps a valid
+        # one (the coupled planner's rule since 2026-11-22; here before 2026-11-26
+        # one L1 activation pinned v_des to 5 m/s for the rest of the episode)
+        v_nom = getattr(scn, "desired_speed", self.v_des)
+        v_des = max(5.0, v_nom) if self.l1_active else v_nom
         p_ref, v_ref = cruise_reference(ego_s, v_des, self.m)
         results = []
-        for homo in enumerate_homotopies(scn, ego_s, t0, self.m):
+        for homo in enumerate_homotopies(scn, ego_s, t0, self.m, ego_l=getattr(self, "_ego_l", None)):
             traj, status, _ = self.lon.solve(
                 X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub, soft=True)
             obj = self.lon.prob.value if traj is not None else np.inf
@@ -401,6 +406,10 @@ class SingleStage:
     def plan(self, scn, X0_lon, X0_lat, t0):
         t_start = time.perf_counter()
         ego_s = X0_lon[0]
+        # the candidates' corridors keep the lane the ego still overlaps and drop
+        # the one it has left (corridor_lane, as the coupled planners); before
+        # 2026-11-26 current_lane was always EGO_LANE here
+        self._ego_l = float(X0_lat[0])
         results = self._solve_homotopies(scn, X0_lon, t0)
         feasible = [r for r in results if r[1] is not None]
         info = {"escaped": False, "escape_level": 0, "aeb": False}
@@ -492,7 +501,7 @@ class SoftConstrained(SingleStage):
         v_des = getattr(scn, "desired_speed", self.v_des)
         p_ref, v_ref = cruise_reference(ego_s, v_des, self.m)
         results = []
-        for homo in enumerate_homotopies(scn, ego_s, t0, self.m):
+        for homo in enumerate_homotopies(scn, ego_s, t0, self.m, ego_l=getattr(self, "_ego_l", None)):
             traj, status, _ = self.lon.solve(
                 X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub,
                 soft=True, allow_inner_slack=True)   # soften the hard near-horizon too
@@ -565,13 +574,23 @@ class SingleStageHAE(SingleStage):
             ego_s, max(5.0, getattr(scn, "desired_speed", self.v_des)), self.m)
         best = None
         for target in (ADJ_LANE, EGO_LANE):
-            remaining = abs(target - float(X0_lat[0]))
-            merge_steps = max(1, int(np.ceil(4.0 * remaining / abs(ADJ_LANE))))
+            # the merge step is where the planned lateral motion towards the target
+            # leaves the lane it is in (corridor_lane / lane_clear_dist), as the
+            # coupled merge_topology; before 2026-11-26 it was the fixed guess
+            # ceil(4 * remaining / lane width) with the nearest lane as current
+            # lane, which mid-change lay after the step the previous plan had
+            # cleared the lane, so L2 failed and L4 stopped between the lanes
+            cur = corridor_lane(float(X0_lat[0]), target)
+            lat_plan, _, _ = self.lat.solve(
+                X0_lat, np.full(self.m.N, target), np.zeros(self.m.N),
+                np.full(self.m.N, -BIG), np.full(self.m.N, BIG), soft=False)
+            if cur == target or lat_plan is None:
+                merge_steps = 0
+            else:
+                clear = np.abs(lat_plan[:, 0] - cur) >= lane_clear_dist()
+                merge_steps = int(np.argmax(clear)) if clear.any() else self.m.N
             homo = build_homotopy(
-                scn, ego_s, t0, target, self.m,
-                current_lane=EGO_LANE if abs(X0_lat[0]) < abs(X0_lat[0] - ADJ_LANE)
-                else ADJ_LANE,
-                merge_step=merge_steps)
+                scn, ego_s, t0, target, self.m, current_lane=cur, merge_step=merge_steps)
             traj, status, _ = self.lon.solve(
                 X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub, soft=True)
             if traj is not None:

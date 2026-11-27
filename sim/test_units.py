@@ -183,6 +183,31 @@ class DecoupledAxis(unittest.TestCase):
             self.assertGreaterEqual(traj[0, 2], accel + 5. * MODEL.dt - 1e-3)   # jerk-limited release
 
 
+class LegacySingleStage(unittest.TestCase):
+    def test_candidates_use_the_ego_offset(self):
+        import planners
+        from planners import SingleStage
+        planner = SingleStage(MODEL)
+        with patch('planners.enumerate_homotopies', wraps=planners.enumerate_homotopies) as enum:
+            planner.plan(scene([], allow_lc=True), np.array([0., 10., 0.]), np.array([ADJ_LANE, 0., 0.]), 0.)
+        self.assertEqual(enum.call_args.kwargs.get('ego_l'), ADJ_LANE)
+
+    def test_l1_raises_but_never_caps_the_intent(self):
+        import planners
+        from planners import SingleStage
+        planner = SingleStage(MODEL); planner.l1_active = True
+        with patch('planners.cruise_reference', wraps=planners.cruise_reference) as ref:
+            planner._ego_l = 0.
+            planner._solve_homotopies(scene([]), np.array([0., 10., 0.]), 0.)
+        self.assertEqual(ref.call_args.args[1], 16.7)
+
+    def test_l2_mid_change_keeps_the_lane_change(self):
+        from benchmark import rollout
+        from planners import SingleStageHAE
+        result = rollout(SingleStageHAE(MODEL), S.make_scenario_D(rng=np.random.default_rng(3), noise=0.2))
+        self.assertTrue(result['success'])
+
+
 class QPBackends(unittest.TestCase):
     def test_accel_floor_relaxes_only_below_comfort(self):
         from coupled_planner import accel_floor
