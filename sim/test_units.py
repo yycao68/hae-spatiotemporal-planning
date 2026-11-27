@@ -642,6 +642,24 @@ class BicycleReplay(unittest.TestCase):
         self.assertLess(abs(commands[0]), 0.1)
 
 
+class PrototypeTiming(unittest.TestCase):
+    def test_speedup_uses_only_jointly_accepted_instances(self):
+        import io, contextlib
+        import direct_osqp_proto as study
+        X = np.zeros((6, 41))
+        reference = iter([(X, "optimal", .002)] * 20 + [(X, "optimal_scs", .5) if i % 2 else (X, "optimal", .002)
+                                                         for i in range(300)])
+        fast = iter([(X, "optimal", .001)] * 20 + [(None, "infeasible_fast", .001) if i % 2 else (X, "optimal", .001)
+                                                    for i in range(300)])
+        cvx = SimpleNamespace(solve=lambda *a: next(reference), obj_val=1.)
+        direct = SimpleNamespace(solve=lambda *a, **k: next(fast), obj_val=1.)
+        out = io.StringIO()
+        with patch.object(study, 'CoupledQP', return_value=cvx), \
+                patch.object(study, 'DirectCoupledOSQP', return_value=direct), contextlib.redirect_stdout(out):
+            study.main()
+        self.assertIn("speedup (median): 2.0x", out.getvalue())          # the slow SCS solves excluded
+
+
 class Reachability(unittest.TestCase):
     def test_closed_form_stop_distance_matches_numeric(self):
         import reachability as R

@@ -63,28 +63,32 @@ def main():
     else:
         print("  equivalence inconclusive: no jointly solved trials")
 
-    # --- 2. timing ---
-    def bench(solve, label, n=300):
-        ts = []
-        rng2 = np.random.default_rng(1)
-        for _ in range(n):
-            x0, s_lb, s_ub, lt, rv = random_inputs(rng2, 40, s0=rng2.uniform(0, 40))
-            X, st, dt = solve(x0, s_lb, s_ub, lt, rv)
-            if X is not None:
-                ts.append(dt * 1e3)
-        print(f"  {label:24s} accepted={len(ts)}/{n} rejected={n - len(ts)}", end="  ")
-        if not ts:
-            print("no accepted timing samples")
-            return None
-        print(f"median={np.median(ts):6.2f} ms  p99={np.percentile(ts,99):6.2f} ms")
-        return np.median(ts)
-
-    print("\n=== per-solve wall time ===")
-    mc = bench(cvx.solve, "CVXPY reference")
-    md = bench(fast_solve, "direct OSQP.update")
-    if mc is not None and md is not None:
-        print(f"\nspeedup (median): {mc/md:.1f}x  ({mc:.2f} ms -> {md:.2f} ms per solve)")
-
+    # --- 2. timing, on the SAME instances: only those both paths accept ---
+    # (before 2026-11-26 each path kept its own accepted set: the CVXPY reference
+    # timed its slow SCS fallbacks on hard instances that the direct fast path
+    # rejected and dropped, which biased the median speed-up upward)
+    print("\n=== per-solve wall time (instances accepted by both paths) ===")
+    rng2 = np.random.default_rng(1)
+    pairs, n, accepted = [], 300, {"CVXPY reference": 0, "direct OSQP.update": 0}
+    for _ in range(n):
+        x0, s_lb, s_ub, lt, rv = random_inputs(rng2, 40, s0=rng2.uniform(0, 40))
+        Xc, _, tc = cvx.solve(x0, s_lb, s_ub, lt, rv)
+        Xd, _, td = fast_solve(x0, s_lb, s_ub, lt, rv)
+        accepted["CVXPY reference"] += Xc is not None
+        accepted["direct OSQP.update"] += Xd is not None
+        if Xc is not None and Xd is not None:
+            pairs.append((tc * 1e3, td * 1e3))
+    for label, k in accepted.items():
+        print(f"  {label:24s} accepted={k}/{n} rejected={n - k}")
+    print(f"  jointly accepted {len(pairs)}/{n}")
+    if not pairs:
+        print("  no jointly accepted instances")
+        return
+    tc, td = np.array(pairs).T
+    for label, ts in (("CVXPY reference", tc), ("direct OSQP.update", td)):
+        print(f"  {label:24s} median={np.median(ts):6.2f} ms  p99={np.percentile(ts, 99):6.2f} ms")
+    print(f"\nspeedup (median): {np.median(tc) / np.median(td):.1f}x  "
+          f"({np.median(tc):.2f} ms -> {np.median(td):.2f} ms per solve)")
 
 if __name__ == "__main__":
     main()
