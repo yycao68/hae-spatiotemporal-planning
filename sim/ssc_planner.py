@@ -232,6 +232,11 @@ class SSCPlanner:
         # l = -1.6 (target == cur) ignored the adjacent lane it still overlapped
         moving_lanes = {cur, target, S.corridor_lane(l0, target)}
         station0 = {id(ob): ob.state(t0)[0] for ob in scn.obstacles}   # once, not per sample
+        # reachable station from t0 (incl. t0 itself); a segment's position control
+        # points are non-decreasing (v >= 0), so the cap is the reach at the
+        # segment START -- the first control point is the position there
+        reach_t = np.r_[0.0, (np.arange(self.m.N) + 1) * self.m.dt]
+        reach = np.r_[ego_s - 0.05, S.reach_max(X0_lon, self.m)]
         for i in range(self.n_seg):
             changing = i < n_change
             lanes = moving_lanes if changing else {target}
@@ -251,8 +256,17 @@ class SSCPlanner:
                             hi = min(hi, s_o - LON_MARGIN)
                     elif getattr(ob, "follows", True):
                         # behind: only a follower sets a lower bound (same rule
-                        # as the coupled corridor, scenarios.build_homotopy)
-                        lo = max(lo, s_o + LON_MARGIN)
+                        # as the coupled corridor, scenarios.build_homotopy),
+                        # capped for a follower in the ego's own lane at the
+                        # station the ego can reach accelerating as hard as allowed
+                        # (reach_max) -- pull away as far as possible. Before
+                        # 2026-11-26 the cap was missing here, so a faster own-lane
+                        # follower made every SSC candidate infeasible and SSC
+                        # emergency-braked in front of it.
+                        lb = s_o + LON_MARGIN
+                        if ob_in_lanes(ob, l_o, {cur}):
+                            lb = min(lb, float(np.interp(i * H_SEG, reach_t, reach)))
+                        lo = max(lo, lb)
             s_lo.append(lo); s_hi.append(hi)
         return s_lo, s_hi, l_lo, l_hi
 

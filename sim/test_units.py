@@ -465,6 +465,14 @@ class SSCCorridor(unittest.TestCase):
         self.assertLess(l_hi[-1], EGO_LANE)                     # only the target lane at the end
 
 
+    def test_faster_own_lane_follower_does_not_force_a_stop(self):
+        from ssc_planner import SSCPlanner
+        follower = Obstacle(s0=-7., v=10., lane0=EGO_LANE)
+        lone = Scenario("f", 0., 8., [follower], False, desired_speed=10.)
+        lon, _, info = SSCPlanner(MODEL).plan(lone, np.array([0., 8., 0.]), np.zeros(3), 0.)
+        self.assertEqual(info["status"], "optimal")
+        self.assertGreater(lon[-1, 1], 8.)                               # pulls away, as coupled
+
     def test_return_to_lane_keeps_the_lane_still_overlapped(self):
         from ssc_planner import SSCPlanner
         p = SSCPlanner(MODEL)
