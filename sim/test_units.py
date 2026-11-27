@@ -775,6 +775,41 @@ class BicycleStopHold(unittest.TestCase):
         self.assertLess(xs[-1] - xs[len(xs) // 2], 1e-6)                 # no creep in the second half
 
 
+class Invariants(unittest.TestCase):
+    def test_valid_steps_pass(self):
+        from invariants import step_violations
+        from common import hold_acceleration
+        from planners import brake_primitive
+        x = np.array([0., 10., 1.])
+        self.assertEqual(step_violations(x, np.zeros(3), MODEL.propagate(x, np.full(40, -3.))[0], np.zeros(3), .2), [])
+        stop = brake_primitive(MODEL, np.array([0., 1., -2.]), -8., 8.)[0]
+        self.assertEqual(step_violations([0., 1., -2.], np.zeros(3), stop, np.zeros(3), .2), [])
+        lon, lat = hold_acceleration(np.array([0., 10., -5.]), np.array([1., .5, 0.]), .2)
+        self.assertEqual(step_violations([0., 10., -5.], [1., .5, 0.], lon, lat, .2), [])
+
+    def test_known_defect_classes_are_caught(self):
+        from invariants import step_violations
+        self.assertIn("lat_velocity_jump", step_violations([0, 10, 0], [1, 1, 0], [2, 10, 0], [1, 0, 0], .2))
+        self.assertIn("reverse", step_violations([0, .05, 0], [0, 0, 0], [0, -.15, -1], [0, 0, 0], .2))
+        self.assertIn("lon_position_jump", step_violations([0, 10, 0], [0, 0, 0], [2.2, 10, 0], [0, 0, 0], .2))
+        self.assertIn("budget", step_violations([0, 10, -7], [0, 0, -1], [2, 8.6, -7], [0, -.2, -1.1], .2))
+
+    def test_strict_mode_raises(self):
+        from invariants import StepMonitor, InvariantViolation
+        with patch.dict("os.environ", {"HAE_STRICT": "1"}):
+            monitor = StepMonitor("probe")
+            with self.assertRaises(InvariantViolation):
+                monitor.check([0, 10, 0], [1, 1, 0], [2, 10, 0], [1, 0, 0], .2, 0.)
+
+    def test_golden_wrapper_resets_between_windows(self):
+        import golden
+        inner = SimpleNamespace(plan=lambda *a: (np.zeros((40, 3)), np.zeros((40, 3)), {}))
+        w = golden.Watched(inner, "probe")
+        w.plan(None, [5., 1., 0.], np.zeros(3), 3.)
+        w.plan(None, [0., 1., 0.], np.zeros(3), 0.)                         # next window from t = 0
+        self.assertFalse(w.monitor.violated)
+
+
 class Reachability(unittest.TestCase):
     def test_closed_form_stop_distance_matches_numeric(self):
         import reachability as R
