@@ -119,8 +119,15 @@ class AxisQP:
         self.lb.value = np.asarray(s_lb, float) - p_free
         self.vhi.value = self.v_max - v_free
         self.vlo.value = self.v_min - v_free
-        self.ahi.value = self.a_max - a_free
-        self.alo.value = self.a_min - a_free
+        # an entry acceleration outside [a_min, a_max] (e.g. -7 after the AEB) is
+        # relaxed along the jerk-limited recovery envelope, as coupled_planner.
+        # accel_floor and the SSC; before 2026-11-26 every solve from a0 < -6 was
+        # infeasible by construction, so the AEB could only end at standstill
+        ramp = self.j_max * m.dt * np.arange(1, N + 1)
+        a_hi = np.maximum(self.a_max, X0[2] - ramp)
+        a_lo = np.minimum(self.a_min, X0[2] + ramp)
+        self.ahi.value = a_hi - a_free
+        self.alo.value = a_lo - a_free
 
         smask = np.zeros(N)
         if soft:
@@ -155,8 +162,8 @@ class AxisQP:
             pos_lower,
             np.max(traj[:, 1] - self.v_max),
             np.max(self.v_min - traj[:, 1]),
-            np.max(traj[:, 2] - self.a_max),
-            np.max(self.a_min - traj[:, 2]),
+            np.max(traj[:, 2] - a_hi),           # the same relaxed bounds as the QP
+            np.max(a_lo - traj[:, 2]),
             np.max(np.abs(self.J.value) - self.j_max),
         )
         if not np.isfinite(residual) or residual > tol:

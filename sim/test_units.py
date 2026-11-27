@@ -171,6 +171,18 @@ class BrakeComponents(unittest.TestCase):
         np.testing.assert_array_equal(X6[3:6, 1:].T, lat)
 
 
+class DecoupledAxis(unittest.TestCase):
+    def test_axis_qp_recovers_from_aeb_deceleration(self):
+        from planners import AxisQP, cruise_reference
+        qp = AxisQP(MODEL)
+        p_ref, v_ref = cruise_reference(0., 10., MODEL)
+        for accel in (-5.5, -6.5, -7.0):
+            traj, status, _ = qp.solve(np.array([0., 10., accel]), p_ref, v_ref,
+                                       np.full(40, -1e4), np.full(40, 1e4))
+            self.assertIsNotNone(traj, accel)
+            self.assertGreaterEqual(traj[0, 2], accel + 5. * MODEL.dt - 1e-3)   # jerk-limited release
+
+
 class QPBackends(unittest.TestCase):
     def test_accel_floor_relaxes_only_below_comfort(self):
         from coupled_planner import accel_floor
