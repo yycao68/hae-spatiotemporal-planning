@@ -529,6 +529,7 @@ class ReplayScenario(Scenario):
         # a stop line the ego is already past would act as a lower bound
         obs += [st for st in self.stops if st.t_end > t and st.s >= ego_s]
         self.obstacles = obs
+        self.__dict__.pop("_state_cache", None)     # new predictions: drop scenarios.ob_state's cache
         return self
 
 
@@ -612,7 +613,11 @@ def build_window(log, t0, lmap, agents_mode, pred):
             t_go = te[k_end] if k_end < len(te) else 1e9
             # 0.5 m stop-line tolerance: a hard bound exactly at the current
             # position of a stopped ego is a degenerate QP (OSQP runs to max_iter)
-            stops.append(VirtualStop(s_exp[k] + lon_margin() + 0.5, t_go))
+            # at the FURTHEST point the expert reached while held (it may creep
+            # at 0.3-0.5 m/s in a queue); before 2026-11-26 the first point
+            # below 0.3 m/s, which held the ego short of where the expert stopped
+            s_stop = float(np.max(s_exp[k:max(k + 1, k_end)]))
+            stops.append(VirtualStop(s_stop + lon_margin() + 0.5, t_go))
             k = k_end + 1
         else:
             k += 1

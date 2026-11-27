@@ -60,9 +60,10 @@ def record(n_windows, seed=0):
         db, t0 = cands[i]
         if db not in cache:
             cache.clear()
-            cache[db] = R.load_log(db)
-        log = cache[db]
-        w, _ = R.build_window(log, t0, R.LaneMap(log["map"]), "log", "cv")
+            log = R.load_log(db)
+            cache[db] = (log, R.LaneMap(log["map"]))      # map and KD-tree once per log
+        log, lane_map = cache[db]
+        w, _ = R.build_window(log, t0, lane_map, "log", "cv")
         if w is None:
             continue
         scn, meta = w

@@ -26,7 +26,7 @@ import numpy as np
 import cvxpy as cp
 
 from common import TripleIntegrator
-from scenarios import (enumerate_homotopies, build_homotopy, corridor_lane, lane_clear_dist, nearest_lane,
+from scenarios import (enumerate_homotopies, build_homotopy, corridor_lane, lane_clear_dist, nearest_lane, reach_max,
                        EGO_LANE, ADJ_LANE)
 
 BIG = 1e4
@@ -398,7 +398,8 @@ class SingleStage:
         v_des = max(5.0, v_nom) if self.l1_active else v_nom
         p_ref, v_ref = cruise_reference(ego_s, v_des, self.m)
         results = []
-        for homo in enumerate_homotopies(scn, ego_s, t0, self.m, ego_l=getattr(self, "_ego_l", None)):
+        for homo in enumerate_homotopies(scn, ego_s, t0, self.m, ego_l=getattr(self, "_ego_l", None),
+                                         rear=_rear(self, X0_lon)):
             traj, status, _ = self.lon.solve(
                 X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub, soft=True)
             obj = self.lon.prob.value if traj is not None else np.inf
@@ -505,13 +506,20 @@ class SoftConstrained(SingleStage):
         v_des = getattr(scn, "desired_speed", self.v_des)
         p_ref, v_ref = cruise_reference(ego_s, v_des, self.m)
         results = []
-        for homo in enumerate_homotopies(scn, ego_s, t0, self.m, ego_l=getattr(self, "_ego_l", None)):
+        for homo in enumerate_homotopies(scn, ego_s, t0, self.m, ego_l=getattr(self, "_ego_l", None),
+                                         rear=_rear(self, X0_lon)):
             traj, status, _ = self.lon.solve(
                 X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub,
                 soft=True, allow_inner_slack=True)   # soften the hard near-horizon too
             obj = self.lon.prob.value if traj is not None else np.inf
             results.append((homo, traj, status, obj))
         return results
+
+
+def _rear(planner, X0_lon):
+    """(ego offset, reach_max) for build_homotopy's own-lane follower cap."""
+    ego_l = getattr(planner, "_ego_l", None)
+    return None if ego_l is None else (ego_l, reach_max(np.asarray(X0_lon, float), planner.m))
 
 
 def _stop_corridor(scn, ego_s, ego_l, t0, model):
@@ -599,8 +607,12 @@ class SingleStageHAE(SingleStage):
             if cur == target:
                 merge_steps = 0
             else:
-                clear = np.abs(lat_plan[:, 0] - cur) >= lane_clear_dist()
-                merge_steps = int(np.argmax(clear)) if clear.any() else self.m.N
+                # the step after which the plan STAYS clear of the current lane
+                # (merge_topology's last_near + 1); argmax(clear), the FIRST clear
+                # step, was used before 2026-11-26 and let a plan that dips back
+                # into the lane drop the current-lane leader too early
+                near = np.flatnonzero(np.abs(lat_plan[:, 0] - cur) < lane_clear_dist())
+                merge_steps = int(near[-1]) + 1 if near.size else 0
             homo = build_homotopy(
                 scn, ego_s, t0, target, self.m, current_lane=cur, merge_step=merge_steps)
             traj, status, _ = self.lon.solve(

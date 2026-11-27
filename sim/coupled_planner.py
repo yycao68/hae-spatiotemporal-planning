@@ -290,7 +290,11 @@ class CoupledQP:
                             eps_abs=5e-4, eps_rel=5e-4, max_iter=6000, polish=True,
                             eps_prim_inf=1e-8, eps_dual_inf=1e-8)
         except cp.error.SolverError:
-            pass
+            # no solution from this solve: the variables still hold the previous
+            # solve's values (this problem is cached and shared across planners,
+            # windows and episodes), which must not be rolled out as this cycle's
+            # plan (before 2026-11-26 they were)
+            self.X.value = None; self.U.value = None
         if self._residual_ok(self.X.value, s_lb, s_ub):
             self.obj_val = float(self.prob.objective.value) + self._obj_const()   # of the rolled-out plan
             return self.X.value, "optimal", time.perf_counter() - t0

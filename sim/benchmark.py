@@ -37,6 +37,18 @@ def forward_gap(scn, ego_s, l_ego, t):
     return g
 
 
+def episode_success(scn, collided, deadlock, avg_speed):
+    """Scenario success (A/D: no collision, no deadlock, mean speed above the
+    scenario's min_avg_speed; C: no collision and moving; else no collision).
+    Shared by rollout and the bicycle replay (two copies before 2026-11-26)."""
+    if scn.name.startswith(("A", "D")):
+        return ((not collided) and (not deadlock)
+                and (avg_speed > getattr(scn, "min_avg_speed", 3.0)))
+    if scn.name.startswith("C"):
+        return (not collided) and (avg_speed > 1.0)
+    return not collided
+
+
 def _nanmedian(values):
     finite = [v for v in values if np.isfinite(v)]
     return float(np.median(finite)) if finite else float("nan")
@@ -121,13 +133,7 @@ def rollout(planner, scn):
     v_hist = np.array(v_hist); a_hist = np.array(a_hist); alat_hist = np.array(alat_hist)
     avg_speed = float(np.mean(v_hist))
 
-    if scn.name.startswith(("A", "D")):
-        success = ((not collided) and (not deadlock)
-                   and (avg_speed > getattr(scn, "min_avg_speed", 3.0)))
-    elif scn.name.startswith("C"):
-        success = (not collided) and (avg_speed > 1.0)
-    else:  # emergency cut-ins: a stable stop is an acceptable outcome
-        success = not collided
+    success = episode_success(scn, collided, deadlock, avg_speed)
 
     return dict(
         success=success, collided=collided, deadlock=deadlock,

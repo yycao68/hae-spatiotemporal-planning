@@ -25,6 +25,7 @@ from common import TripleIntegrator, collision, executed_samples, hold_accelerat
 from scenarios import Scenario, Obstacle, EGO_LANE, ADJ_LANE, _in_lane
 from async_coupled_planner import CoupledAsyncHAE
 from reachability import certified_stop, g_star
+from benchmark import forward_gap
 
 DT = 0.2
 
@@ -65,13 +66,7 @@ def observed_scn(scn, t, reveal):
                     desired_speed=scn.desired_speed, min_avg_speed=scn.min_avg_speed)
 
 
-def lead_gap(scn, s_ego, l_ego, t):
-    g = np.inf
-    for ob in scn.obstacles:
-        s_o, l_o, _ = ob.state(t)
-        if _in_lane(l_o, l_ego) and s_o >= s_ego:
-            g = min(g, s_o - s_ego)
-    return g
+lead_gap = forward_gap               # in-lane gap ahead, the synthetic harness's (benchmark.forward_gap)
 
 
 def run(scn, reveal=None, event_t=0.0, *, planner_cls=None):

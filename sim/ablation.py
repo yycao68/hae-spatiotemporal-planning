@@ -23,6 +23,7 @@ import numpy as np
 from common import TripleIntegrator
 from scenarios import (make_scenario_A, make_scenario_B, make_scenario_C,
                        make_scenario_D, make_scenario_E, enumerate_homotopies)
+import planners
 from planners import (SingleStage, SingleStageHAE, DecoupledBaseline,
                       AxisQP, cruise_reference)
 from benchmark import aggregate
@@ -35,7 +36,8 @@ class SingleStageSoftDist(SingleStage):
         ego_s = X0_lon[0]
         p_ref, v_ref = cruise_reference(ego_s, scn.desired_speed, self.m)
         res = []
-        for homo in enumerate_homotopies(scn, ego_s, t0, self.m, ego_l=getattr(self, "_ego_l", None)):
+        for homo in enumerate_homotopies(scn, ego_s, t0, self.m, ego_l=getattr(self, "_ego_l", None),
+                                         rear=planners._rear(self, X0_lon)):
             traj, status, _ = self.lon.solve(
                 X0_lon, p_ref, v_ref, homo.s_lb, homo.s_ub,
                 soft=True, allow_inner_slack=True)

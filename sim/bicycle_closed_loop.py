@@ -22,7 +22,7 @@ import os
 import numpy as np
 
 from bicycle import BicyclePlant, LateralTracker, DELTA_MAX, A_FRICTION
-from benchmark import forward_gap
+from benchmark import episode_success, forward_gap
 from common import TripleIntegrator, collision, peak_jerk
 from coupled_planner import CoupledSingleStageHAE
 from scenarios import (EGO_LANE, _in_lane, make_scenario_A, make_scenario_B,
@@ -45,13 +45,15 @@ def _road_velocity(plant: BicyclePlant):
     return plant.v * np.array([np.cos(plant.theta), np.sin(plant.theta)])
 
 
-def _success(scn, collided, deadlock, avg_speed):
-    if scn.name.startswith(("A", "D")):
-        return ((not collided) and (not deadlock)
-                and (avg_speed > getattr(scn, "min_avg_speed", 3.0)))
-    if scn.name.startswith("C"):
-        return (not collided) and (avg_speed > 1.0)
-    return not collided
+def _road_acceleration(plant: BicyclePlant, a_lon: float):
+    """Instantaneous road-frame acceleration: a_lon along the heading plus the
+    centripetal v * theta_dot (theta_dot = v tan(delta) / L) across it."""
+    c, s = np.cos(plant.theta), np.sin(plant.theta)
+    yaw_rate = plant.v * np.tan(plant.delta) / plant.L
+    return a_lon * np.array([c, s]) + plant.v * yaw_rate * np.array([-s, c])
+
+
+_success = episode_success          # the synthetic harness's rule (benchmark.episode_success)
 
 
 def rollout_bicycle(planner, scn, dt=DT_EXEC):
@@ -82,14 +84,21 @@ def rollout_bicycle(planner, scn, dt=DT_EXEC):
         escape_level = max(escape_level, info.get("escape_level", 0))
 
         l_ref, ld_ref, ldd_ref = map(float, lat_traj[0])
-        a_cmd = lon_traj[0, 2] * np.cos(plant.theta) + ldd_ref * np.sin(plant.theta)
         delta_cmd = tracker.steer(plant, l_ref, ld_ref, ldd_ref)
 
-        # Hold the first planned command over the planning interval, but check
-        # contacts on fine substeps of the nonlinear plant.
+        # The plan's accelerations ramp linearly over the step (constant jerk)
+        # from the current values to lon_traj[0, 2] / lat_traj[0, 2] at t + dt;
+        # the command follows that ramp at the substep midpoints. Before
+        # 2026-11-26 the end-of-step value was held for the whole step, so the
+        # plant braked / accelerated about half a step ahead of the plan.
+        # Contacts are checked on fine substeps of the nonlinear plant.
         substeps = 20
         h = dt / substeps
         for j in range(substeps):
+            frac = (j + 0.5) / substeps
+            a_s = X_lon[2] + frac * (lon_traj[0, 2] - X_lon[2])
+            a_l = X_lat[2] + frac * (ldd_ref - X_lat[2])
+            a_cmd = a_s * np.cos(plant.theta) + a_l * np.sin(plant.theta)
             _, _, util = plant.step(a_cmd, delta_cmd, h, substeps=1)
             tj = t + (j + 1) * h
             for ob in scn.obstacles:
@@ -103,7 +112,12 @@ def rollout_bicycle(planner, scn, dt=DT_EXEC):
 
         t += dt
         next_velocity = _road_velocity(plant)
-        acceleration = (next_velocity - velocity) / dt
+        # end-of-step acceleration (the planner's next initial state and the
+        # recorded comfort signal); the step mean dv/dt lags the ramp by half a
+        # step (2026-11-26, with the ramped command)
+        a_end = (lon_traj[0, 2] * np.cos(plant.theta) + ldd_ref * np.sin(plant.theta))
+        a_end = float(np.clip(a_end, -A_FRICTION, A_FRICTION))       # as BicyclePlant.step
+        acceleration = _road_acceleration(plant, a_end if plant.v > 0. else 0.)
         velocity = next_velocity
 
         s_hist.append(float(plant.x))

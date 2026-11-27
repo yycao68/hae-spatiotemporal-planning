@@ -114,6 +114,15 @@ class CorridorBounds(unittest.TestCase):
         self.assertLess(h.s_lb[0], 0.)                                 # not a wall ahead
         self.assertAlmostEqual(h.s_lb[0], follower.state(MODEL.dt)[0] + LON_MARGIN)
 
+    def test_alongside_uses_the_true_vehicle_lengths(self):
+        import nuplan_replay as replay
+        car = replay.Predicted(4.7, 10., 0., -2.4, 0., 4.5, 0., W=2.)     # 4.7 m ahead, beside
+        self.assertTrue(S.alongside_at(car, 0., 0., 0.))                  # overlaps the 5.18 m ego
+        far = replay.Predicted(5.0, 10., 0., -2.4, 0., 4.5, 0., W=2.)
+        self.assertFalse(S.alongside_at(far, 0., 0., 0.))                 # clear of it (> 4.84 m)
+        synthetic = Obstacle(s0=4.6, v=10., lane0=-2.2)
+        self.assertFalse(S.alongside_at(synthetic, 0., 0., 0.))           # synthetic 4.5 m unchanged
+
     def test_alongside_obstacle_does_not_bound_but_merging_one_does(self):
         alongside = Obstacle(s0=1., v=16.7, lane0=-2.2)                  # beside, inside the buffer
         h = build_homotopy(scene([alongside]), 0., 0., EGO_LANE, MODEL, ego_l=0.)
@@ -190,6 +199,26 @@ class DecoupledAxis(unittest.TestCase):
             self.assertGreaterEqual(traj[0, 2], accel + 5. * MODEL.dt - 1e-3)   # jerk-limited release
 
 
+class PredictionCache(unittest.TestCase):
+    def test_cache_never_returns_another_objects_state(self):
+        holder = SimpleNamespace(obstacles=[])
+        first = SimpleNamespace(state=lambda t: (1., 0., 0.))
+        self.assertEqual(S.ob_state(holder, first, 1.)[0], 1.)
+        key = next(iter(holder._state_cache))
+        second = SimpleNamespace(state=lambda t: (2., 0., 0.))
+        holder._state_cache[(id(second), key[1])] = holder._state_cache.pop(key)   # simulate id reuse
+        self.assertEqual(S.ob_state(holder, second, 1.)[0], 2.)
+
+    def test_replay_view_clears_the_cache(self):
+        from test_async_regressions import ReplayRegressionTests
+        helper = ReplayRegressionTests()
+        scene, _ = helper.window({'car': helper.track(30., 0., 4.5, 2., 0., 'vehicle')})
+        view = scene.view(0., 0., 0.)
+        S.ob_state(view, view.obstacles[0], .2)
+        self.assertTrue(view._state_cache)
+        self.assertFalse(scene.view(0., 0., .2).__dict__.get("_state_cache"))
+
+
 class LegacySingleStage(unittest.TestCase):
     def test_candidates_use_the_ego_offset(self):
         import planners
@@ -226,6 +255,21 @@ class LegacySingleStage(unittest.TestCase):
         with patch.object(planner, '_hae_topology', return_value=(None, None, "infeasible")) as l2:
             planner.plan(slow_leader, np.array([0., 10., 0.]), np.zeros(3), 0.)
         l2.assert_called()
+
+    def test_l2_merge_step_is_where_the_plan_stays_clear(self):
+        import planners
+        from planners import SingleStageHAE
+        planner = SingleStageHAE(MODEL)
+        dip = np.zeros((MODEL.N, 3)); dip[:, 0] = -3.5
+        dip[:3, 0] = [-1.0, -2.9, -1.2]                                   # clears, then dips back
+        seen = []
+        real_build = planners.build_homotopy
+        def build(*a, **k):
+            seen.append(k.get("merge_step")); return real_build(*a, **k)
+        with patch.object(planner.lat, 'solve', return_value=(dip, None, None)), \
+                patch('planners.build_homotopy', side_effect=build):
+            planner._hae_topology(scene([], allow_lc=True), np.array([0., 10., 0.]), np.array([0., 0., 0.]), 0.)
+        self.assertIn(3, seen)                                            # not 1 (first clear step)
 
     def test_l2_mid_change_keeps_the_lane_change(self):
         from benchmark import rollout
@@ -335,6 +379,17 @@ class QPBackends(unittest.TestCase):
             self.assertIsNotNone(Xd, x0)
             self.assertIsNotNone(Xc, x0)
             self.assertLessEqual(Xd[2, 1:].max(), max(3., x0[2]) + 1e-3)
+
+    def test_backstop_never_reuses_a_previous_solution_after_solver_error(self):
+        import cvxpy as cp
+        from coupled_planner import CoupledQP
+        ref = CoupledQP(MODEL)
+        lb, ub = np.full(40, -1e4), np.full(40, 1e4)
+        X, _, _ = ref.solve(np.array([0., 14., 0., 0., 0., 0.]), lb, ub, EGO_LANE, 14.)
+        self.assertIsNotNone(X)                                       # leaves values behind
+        with patch.object(ref.prob, 'solve', side_effect=cp.error.SolverError("x")):
+            X2, status, _ = ref.solve(np.array([5., 14., 0., 0., 0., 0.]), lb, ub, EGO_LANE, 14.)
+        self.assertIsNone(X2)
 
     def test_inverted_corridor_skips_the_backstop(self):
         from coupled_planner import DirectCoupledOSQP
@@ -532,6 +587,22 @@ class FactorizationProxy(unittest.TestCase):
             self.assertEqual(proxy.prev is not None, kept, status)
 
 
+class BicycleReplay(unittest.TestCase):
+    def test_command_follows_the_planned_acceleration_ramp(self):
+        import bicycle_closed_loop as B
+        commands = []
+        original = B.BicyclePlant.step
+        def record(plant, a_cmd, delta, h, substeps=4):
+            commands.append(a_cmd); return original(plant, a_cmd, delta, h, substeps=substeps)
+        plan_lon = np.tile([0., 10., -1.6], (MODEL.N, 1))
+        planner = SimpleNamespace(plan=lambda *a: (plan_lon, np.zeros((MODEL.N, 3)), {}))
+        scn = Scenario("ramp", 0., 10., [], False, sim_T=0.2)
+        with patch.object(B.BicyclePlant, 'step', record):
+            B.rollout_bicycle(planner, scn)
+        self.assertAlmostEqual(np.mean(commands[:20]), -0.8, places=6)     # ramp 0 -> -1.6
+        self.assertLess(abs(commands[0]), 0.1)
+
+
 class Reachability(unittest.TestCase):
     def test_closed_form_stop_distance_matches_numeric(self):
         import reachability as R
@@ -643,6 +714,20 @@ class ReplayHelpers(unittest.TestCase):
         self.assertGreaterEqual(view.obstacles[0].state(0.)[0], 0.)      # was -1.75 (a "follower")
         merge = build_homotopy(view, 0., 0., ADJ_LANE, MODEL, ego_l=0.)
         self.assertLess(merge.s_ub.min(), 0.)                             # no merge into its side
+
+    def test_virtual_stop_sits_where_the_creeping_expert_stopped(self):
+        import nuplan_replay as replay
+        replay._init(dict(d0=replay.DEFAULT_D0))
+        times = np.arange(0., 21., .1)
+        speed = np.where(times < 3., 5., np.where(times < 3.5, .2, np.where(times < 8., .4, 5.)))
+        x = np.concatenate([[0.], np.cumsum(speed[:-1] * .1)])
+        log = dict(t=times, xy=np.column_stack((x, 0 * x)), yaw=0 * times, v=speed,
+                   tracks={}, tag_t=np.array([]), tag_type=np.array([]))
+        road = SimpleNamespace(speed_limit=lambda *a: 10., adjacent_coverage=lambda *a: ({-1: 0., 1: 0.}, 1.))
+        scn, _ = replay.build_window(log, 1., road, 'log', 'cv')[0]
+        held = (times >= 3.) & (times < 8.)                                 # v < 0.5 m/s
+        furthest = x[held].max() - x[np.isclose(times, 1.)][0]             # window frame: s = 0 at t0
+        self.assertAlmostEqual(scn.stops[0].s - replay.lon_margin() - .5, furthest, delta=0.05)
 
     def test_margin_violation_thresholds(self):
         from nuplan_analysis import margin_violation, GAP_MIN, TTC_MIN

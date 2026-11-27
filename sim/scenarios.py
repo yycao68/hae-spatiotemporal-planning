@@ -199,30 +199,42 @@ def _in_lane(l_obs: float, l_lane: float, half_w: float | None = None) -> bool:
     return abs(l_obs - l_lane) < EGO_HALF_W + hw + LAT_BUFFER
 
 
-def alongside_at(ob, ego_s, ego_l, t0):
+def alongside_at(ob, ego_s, ego_l, t0, state0=None):
     """The alongside test of the corridor rule: at t0 the obstacle overlaps the
     ego longitudinally (0 <= s_o - ego_s < LON_HALF) but not laterally (true
     widths, no LAT_BUFFER). Braking cannot separate such a pair."""
     if getattr(ob, "all_lanes", False):
         return False
-    s_o0, l_o0, _ = ob.state(t0)
+    s_o0, l_o0, _ = ob.state(t0) if state0 is None else state0
     hw = getattr(ob, "half_w", None)
     hw = OBS_HALF_W if hw is None else hw
-    return 0.0 <= s_o0 - ego_s < LON_HALF and abs(l_o0 - ego_l) >= EGO_HALF_W + hw
+    # true geometry: the agent's real centre (undo the facing-end shift) and the
+    # real ego + agent half-lengths (hold_length), as the hold check's footprint
+    # test; synthetic obstacles have neither, so LON_HALF (4.5 m) as before.
+    # Before 2026-11-26 the synthetic 4.5 m was used on nuPlan too, where the
+    # shifted CAR_LEN box and the 5.18 m ego overlap up to 4.84 m.
+    gap = s_o0 + getattr(ob, "sh", 0.0) - ego_s
+    return (0.0 <= gap < getattr(ob, "hold_length", LON_HALF)
+            and abs(l_o0 - ego_l) >= EGO_HALF_W + hw)
 
 
 def ob_state(scn, ob, t):
-    """ob.state(t), memoized on the scenario object for this planning cycle's
-    view: build_homotopy is rebuilt for every footprint / merge-step iteration and
-    SSC samples every segment boundary twice and per candidate, so the same
-    predictions were evaluated many times (nuPlan Predicted / OraclePred states
-    interpolate logs). A nuPlan view is built per cycle; synthetic obstacles are
-    deterministic in absolute time, so the cache never returns a stale state."""
+    """ob.state(t), memoized on the scenario object: build_homotopy is rebuilt for
+    every footprint / merge-step iteration and SSC samples every segment boundary
+    twice and per candidate, so the same predictions were evaluated many times.
+    Each entry keeps the obstacle object itself and is used only for that same
+    object, so a reused id (Python recycles the addresses of freed predictions)
+    can never return another agent's state; nuPlan's view() also clears the cache
+    whenever it replaces the obstacle list. Before 2026-11-26 (175bc18) the key was
+    (id(ob), t) only and view() returns the same scenario object every cycle, so
+    stale or wrong agents' states were returned on nuPlan."""
     cache = scn.__dict__.setdefault("_state_cache", {})
     key = (id(ob), float(t))
-    state = cache.get(key)
-    if state is None:
-        state = cache[key] = ob.state(t)
+    hit = cache.get(key)
+    if hit is not None and hit[0] is ob:
+        return hit[1]
+    state = ob.state(t)
+    cache[key] = (ob, state)
     return state
 
 
@@ -364,14 +376,14 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
     staying = ego_l is not None and nearest_lane(ego_l) == l_target
 
     def alongside(ob):
-        return staying and alongside_at(ob, ego_s, ego_l, t0)
+        return staying and alongside_at(ob, ego_s, ego_l, t0, ob_state(scn, ob, t0))
 
     skip_ub = {id(ob) for ob in scn.obstacles if alongside(ob)}
     s_ub = np.full(N, big)
     s_lb = np.full(N, ego_s - big)
     forward_gap0 = big
     # station at t0, once per obstacle (it was re-evaluated at every step k)
-    station0 = {id(ob): ob.state(t0)[0] for ob in scn.obstacles}
+    station0 = {id(ob): ob_state(scn, ob, t0)[0] for ob in scn.obstacles}
     for k in range(N):
         t = t0 + (k + 1) * dt
         # Nominal construction is deliberately conservative and treats both lanes
@@ -417,7 +429,7 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
 
     initial_lanes = {current_lane, l_target}
     for ob in scn.obstacles:
-        s_o0, l_o0, _ = ob.state(t0)
+        s_o0, l_o0, _ = ob_state(scn, ob, t0)
         if ob_in_lanes(ob, l_o0, initial_lanes) and s_o0 >= ego_s:
             forward_gap0 = min(forward_gap0, s_o0 - ego_s)
     return Homotopy(name=f"lane@{l_target:.1f}", l_target=l_target,
@@ -448,9 +460,11 @@ def enumerate_homotopies(scn: Scenario, ego_s: float, t0: float, model,
     lanes = [EGO_LANE]
     if scn.allow_lane_change:
         lanes.append(ADJ_LANE)
+    # ego_l also reaches build_homotopy, so the alongside rule and (with rear) the
+    # own-lane follower cap apply here too (they did not before 2026-11-26)
     return [build_homotopy(scn, ego_s, t0, L, model,
                            current_lane=EGO_LANE if ego_l is None else corridor_lane(ego_l, L),
-                           rear=rear)
+                           rear=rear, ego_l=ego_l)
             for L in lanes]
 
 
