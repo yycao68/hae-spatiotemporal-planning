@@ -211,6 +211,21 @@ def alongside_at(ob, ego_s, ego_l, t0):
     return 0.0 <= s_o0 - ego_s < LON_HALF and abs(l_o0 - ego_l) >= EGO_HALF_W + hw
 
 
+def ob_state(scn, ob, t):
+    """ob.state(t), memoized on the scenario object for this planning cycle's
+    view: build_homotopy is rebuilt for every footprint / merge-step iteration and
+    SSC samples every segment boundary twice and per candidate, so the same
+    predictions were evaluated many times (nuPlan Predicted / OraclePred states
+    interpolate logs). A nuPlan view is built per cycle; synthetic obstacles are
+    deterministic in absolute time, so the cache never returns a stale state."""
+    cache = scn.__dict__.setdefault("_state_cache", {})
+    key = (id(ob), float(t))
+    state = cache.get(key)
+    if state is None:
+        state = cache[key] = ob.state(t)
+    return state
+
+
 def shifted_plan_if_safe(scn, t0, X0_lon, X0_lat, prev_lon, prev_lat, dt, n_cert):
     """The previous plan shifted one cycle, if it continues from the current state,
     is collision-free (true footprints, including between samples) and keeps the
@@ -367,7 +382,7 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
         else:
             lanes = {current_lane, l_target}
         for ob in scn.obstacles:
-            s_o, l_o, _ = ob.state(t)
+            s_o, l_o, _ = ob_state(scn, ob, t)
             by_lane = ob_in_lanes(ob, l_o, lanes)
             by_footprint = (not by_lane and ego_l_path is not None
                             and not getattr(ob, "all_lanes", False)

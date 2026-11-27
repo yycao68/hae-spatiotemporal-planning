@@ -239,7 +239,7 @@ class SSCPlanner:
             lo, hi = ego_s - S_BEHIND_FREE, ego_s + S_AHEAD_FREE
             for t in np.linspace(t0 + i * H_SEG, t0 + (i + 1) * H_SEG, 11):
                 for ob in scn.obstacles:
-                    s_o, l_o, _ = ob.state(t)
+                    s_o, l_o, _ = S.ob_state(scn, ob, t)
                     if not ob_in_lanes(ob, l_o, lanes):
                         continue
                     if station0[id(ob)] >= ego_s:
