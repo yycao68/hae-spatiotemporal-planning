@@ -324,6 +324,14 @@ class SSCCorridor(unittest.TestCase):
         self.assertLess(l_hi[-1], EGO_LANE)                     # only the target lane at the end
 
 
+    def test_return_to_lane_keeps_the_lane_still_overlapped(self):
+        from ssc_planner import SSCPlanner
+        p = SSCPlanner(MODEL)
+        adjacent = Obstacle(s0=12., v=10., lane0=ADJ_LANE)                # ahead in the lane it leaves
+        _, s_hi, _, _ = p._corridor(scene([adjacent], allow_lc=True), np.array([0., 14., 0.]), -1.6, 0., EGO_LANE)
+        self.assertLess(s_hi[0], 12. - LON_MARGIN + 2.1)
+
+
 class Reachability(unittest.TestCase):
     def test_closed_form_stop_distance_matches_numeric(self):
         import reachability as R

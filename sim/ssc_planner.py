@@ -226,9 +226,14 @@ class SSCPlanner:
                 hw = S.OBS_HALF_W if hw is None else hw
                 if 0.0 <= s_o0 - ego_s < LON_HALF and abs(l_o0 - l0) >= S.EGO_HALF_W + hw:
                     skip.add(id(ob))
+        # while moving, the lane the ego still overlaps also constrains it
+        # (scenarios.corridor_lane, the rule of the coupled and decoupled
+        # planners); before 2026-11-26 an ego returning to its nearest lane from
+        # l = -1.6 (target == cur) ignored the adjacent lane it still overlapped
+        moving_lanes = {cur, target, S.corridor_lane(l0, target)}
         for i in range(self.n_seg):
             changing = i < n_change
-            lanes = {cur, target} if changing else {target}
+            lanes = moving_lanes if changing else {target}
             if changing:
                 l_lo.append(min(l0, target) - L_HALF_BOX); l_hi.append(max(l0, target) + L_HALF_BOX)
             else:
