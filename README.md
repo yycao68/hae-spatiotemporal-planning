@@ -52,6 +52,12 @@ Table II uses episode seeds 0-49 and noise 0.20; the default mixed-event seed is
 - Measured planners in the per-scenario benchmark and baseline CI start without an unrelated solver warm start. Their timing series includes the first measured solve. In the synthetic benchmark and adversarial runner, a no-plan step is scored along the same brake-and-hold path used for execution.
 - Run `python3 -m unittest discover -s sim -q` from the repository root. Passing tests validate the contracts above; they do not regenerate paper results or establish new collision rates.
 
+### Interpreting safety and replay results
+
+- The reported stopping boundary at zero epsilon is not itself certified: the worst-case stop must leave positive clearance. Both adversarial studies use the same membership test. An empty Monte Carlo group has no observed collision rate.
+- nuPlan checks the logged expert and the planner for contact at the same ten sample times per control interval. Backstop activation rates and duration samples both exclude the first (warm-up) cycle.
+- The [review history](lane_change_rules_vs_apollo.md) records the eleven fixes following `175b544`. After integration with `d7a8944`, all 191 unit tests passed. The full nuPlan replay and paper benchmarks were not rerun for these fixes; archived rates and timing figures describe earlier runs.
+
 ## Code map (`sim/`)
 
 - `common.py` — triple integrator with precomputed batch matrices, collision box, comfort metrics.

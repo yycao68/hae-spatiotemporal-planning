@@ -24,7 +24,7 @@ np.seterr(all="ignore")
 from common import TripleIntegrator, collision, executed_samples, hold_acceleration
 from scenarios import Scenario, Obstacle, EGO_LANE, ADJ_LANE, _in_lane
 from async_coupled_planner import CoupledAsyncHAE
-from reachability import g_star
+from reachability import certified_stop, g_star
 
 DT = 0.2
 
@@ -132,10 +132,10 @@ LVL = {0: "nominal", 1: "L1", 2: "L2", 3: "L3", 4: "L4"}
 def report(tag, scn, r):
     print(f"\n=== {tag}: {scn.name} ===")
     if r["event"] is not None:
-          eg, ev, accel = r["event"]; gs = g_star(ev, accel)
-          print(f"  threat appears: gap={eg:.1f} m  v={ev:.1f} m/s  a={accel:.1f} m/s^2   "
+        eg, ev, accel = r["event"]; gs = g_star(ev, accel)
+        print(f"  threat appears: gap={eg:.1f} m  v={ev:.1f} m/s  a={accel:.1f} m/s^2   "
               f"Theorem 1: g*(v,a)={gs:.1f} m -> "
-              f"{'INSIDE Gamma (safe stop certified)' if eg >= gs else 'OUTSIDE Gamma (min-risk; stop may be unavoidable)'}")
+              f"{'INSIDE Gamma (safe stop certified)' if certified_stop(eg, ev, accel) else 'OUTSIDE Gamma (min-risk; stop may be unavoidable)'}")
     if r["trig"] is None:
         print("  (handled on the primary loop; no off-loop escape needed)")
     else:
@@ -170,16 +170,17 @@ def monte_carlo(n=24, seed=7):
         rev = rng.uniform(0.30, 0.50)
         r = run(make_G(s0), reveal={0: rev}, event_t=rev)
         eg, ev, accel = r["event"]
-        inside = eg >= g_star(ev, accel)
+        inside = certified_stop(eg, ev, accel)
         rows[inside].append(r["collided"])
         if r["trig"] is not None:
             tescs.append(r["trig"][1]); holds.append(max(1, int(np.ceil(r["trig"][1]/1e3/DT))))
             plats.append(max(r["hold_lat"]) if r["hold_lat"] else r["max_lat"])
     print("\n=== Monte-Carlo ghost reveals (n=%d), classified by Theorem 1 ===" % n)
     for inside, label in ((True, "inside  Gamma"), (False, "outside Gamma")):
-        c = rows[inside]; ncol = sum(c)
-        print(f"  {label}: {len(c):2d} episodes, collisions = {ncol:2d}  "
-              f"({'0% -> all safe stops' if ncol==0 else f'{100*ncol/max(1,len(c)):.0f}%'})")
+                outcomes = rows[inside]
+                ncol = sum(outcomes)
+                rate = f'{100*ncol/len(outcomes):.0f}%' if outcomes else 'not observed'
+                print(f"  {label}: {len(outcomes):2d} episodes, collisions = {ncol:2d}  ({rate})")
     if tescs:
         print(f"  async envelope (escapes): t_esc {min(tescs):.0f}-{max(tescs):.0f} ms, "
               f"hold {min(holds)}-{max(holds)} cyc, primary max {max(plats):.2f} ms")

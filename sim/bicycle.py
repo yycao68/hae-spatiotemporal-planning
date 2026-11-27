@@ -111,7 +111,7 @@ class LateralTracker:
 # --------------------------------------------------------------------------- #
 def quintic_lane_change(width, T, dt):
     """Smooth quintic lateral profile 0 -> width over T seconds, sampled at dt."""
-    n = int(T / dt) + 1
+    n = int(np.ceil(T / dt)) + 1
     t = np.linspace(0, T, n)
     tau = np.clip(t / T, 0, 1)
     s = 10 * tau ** 3 - 15 * tau ** 4 + 6 * tau ** 5          # quintic smoothstep
@@ -127,20 +127,20 @@ def run_lane_change(v0, T_lc, width=3.5, dt=0.05, lat_acc_limit=None):
     *planned* peak lateral acceleration stays within it (a speed-aware planner)."""
     if lat_acc_limit is not None:
         # peak |lddot| of the quintic is 5.7735*width/T^2 ; solve for T
-        peak_coeff = 5.7735 * width
+        peak_coeff = (10. / np.sqrt(3.)) * abs(width)
         T_need = np.sqrt(peak_coeff / lat_acc_limit)
         T_lc = max(T_lc, T_need)
     t, l, ld, ldd = quintic_lane_change(width, T_lc, dt)
     plant = BicyclePlant(x=0, y=0, theta=0, v=v0)
     tracker = LateralTracker()
     ys, deltas, alats, utils = [], [], [], []
-    for k in range(len(t)):
+    for k, interval in enumerate(np.diff(t)):
         delta = tracker.steer(plant, l[k], ld[k], ldd[k])
-        _, a_lat, util = plant.step(0.0, delta, dt)   # hold speed (a=0)
+        _, a_lat, util = plant.step(0.0, delta, interval)
         ys.append(plant.y); deltas.append(plant.delta)
         alats.append(a_lat); utils.append(util)
     ys = np.array(ys)
-    err = ys - l[:len(ys)]
+    err = ys - l[1:]
     return dict(T_lc=T_lc, v0=v0,
                 rms_err=float(np.sqrt(np.mean(err ** 2))),
                 max_err=float(np.max(np.abs(err))),

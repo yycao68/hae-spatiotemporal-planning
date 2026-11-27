@@ -87,7 +87,7 @@ def main():
         rev = rng.uniform(0.30, 0.50)
         r = adversarial.run(adversarial.make_G(s0), reveal={0: rev}, event_t=rev, planner_cls=SSCPlanner)
         eg, evv, accel = r["event"]
-        rows[eg >= adversarial.g_star(evv, accel)].append(r["collided"])
+        rows[adversarial.certified_stop(eg, evv, accel)].append(r["collided"])
     adv["mc"] = {"inside": [len(rows[True]), int(sum(rows[True]))], "outside": [len(rows[False]), int(sum(rows[False]))]}
     print(f"  ghost MC: inside Gamma {sum(rows[True])}/{len(rows[True])} collide, "
           f"outside {sum(rows[False])}/{len(rows[False])} collide", flush=True)

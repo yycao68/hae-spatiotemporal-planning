@@ -179,7 +179,7 @@ class CoupledAsyncHAE:
                 # which certified this plan; before 2026-11-26 it was rejected
                 # here, forcing a hold-brake next to a car in a narrow lane)
                 if (k < k_cert and 0.0 <= ds < common.LON_MARGIN - 1e-2
-                        and ob_in_lanes(ob, l_o, {nearest_lane(lat[k, 0])})
+                        and ob_in_lanes(ob, l_o, (nearest_lane(lat[k, 0]), lat[k, 0]))
                         and not (id(ob) in beside and not lateral_overlap(ob, l_o, lat[k, 0]))):
                     return None
         return lon, lat

@@ -107,6 +107,11 @@ def gamma_boundary(vgrid, a0=0.0):
     return np.array([g_star(v, a0) for v in vgrid])
 
 
+def certified_stop(gap, speed, accel=0.0):
+    boundary = g_star(speed, accel)
+    return gap >= boundary if EPS > 0. else gap > boundary
+
+
 def _step(s, v, a, d, dt):
     """One step of the hybrid L4 policy, exact within the step (jerk ramp integrated as a cubic;
     a stop inside the step found by bisection; brake-hold after it). Returns (s, v, a, h)."""

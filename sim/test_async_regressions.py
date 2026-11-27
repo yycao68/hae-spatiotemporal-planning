@@ -21,6 +21,23 @@ import nuplan_analysis
 
 
 class ReplayRegressionTests(unittest.TestCase):
+    def test_expert_contact_between_scoring_frames_is_detected(self):
+        meta = dict(expert_s=np.zeros(2), expert_xy=np.zeros((2, 2)), expert_yaw=np.zeros(2))
+        agent = SimpleNamespace(L=1., W=1., log_pose=lambda time: (np.array([0., 25.*(time - .3)]), 0.))
+        self.assertTrue(replay.obb_overlap(meta['expert_xy'][0], 0., replay.EGO_L, replay.EGO_W,
+                                           *agent.log_pose(.3), agent.L, agent.W))
+        self.assertTrue(replay.expert_hits(agent, meta))
+
+    def test_backstop_timings_exclude_the_discarded_warmup_cycle(self):
+        qp = SimpleNamespace(_backstop=lambda: None)
+        def plan(view, lon, lat, now):
+            if now == 0.:
+                qp._backstop()
+            return np.array([lon]), np.array([lat]), {'latency_ms': 0.}
+        result = replay.replay(SimpleNamespace(qp=qp, plan=plan), *self.window({}))
+        self.assertFalse(any(result['backstop']))
+        self.assertEqual(result['backstop_ms'], [])
+
     times = np.arange(0., 21., .1)
 
     def track(self, x, y, length, width, heading, label):

@@ -341,7 +341,8 @@ class Agent:
             return
         if self.sim is None:
             self.idm_init(t)
-            return
+            if self.sim is None:
+                return
         s, v = self.sim
         v0 = max(self.v0, 1.0)
         free = 1.0 - (v / v0) ** 4
@@ -394,6 +395,8 @@ class Predicted:
         tau = max(0.0, t - self.t_now)
         l = self.l0 + self.ldot * min(tau, PRED_LAT_T)
         v0, a = self.v0, self.a0
+        if v0 == 0 and a < 0:
+            return self.s0 - self.sh, l, 0.0
         # in either direction of travel (an oncoming agent has v0 < 0): a CA agent
         # that decelerates through zero stops instead of reversing, and its speed
         # magnitude is capped at V_CAP. Before 2026-11-26 both rules covered only
@@ -617,8 +620,7 @@ def build_window(log, t0, lmap, agents_mode, pred):
                 expert_v=np.interp(tk, te, v_exp), v_des=v_des, speed_limit=vlim,
                 allow_lc=bool(allow_lc), adj_cov=float(cov[side]), tags=tags,
                 n_reactive=sum(a.reactive for a in agents),
-                expert_xy=np.stack([np.interp(tk, te, xy[:, 0]), np.interp(tk, te, xy[:, 1])], 1),
-                expert_yaw=np.interp(tk, te, yaw_u))
+                expert_t=te, expert_xy=xy.copy(), expert_yaw=yaw_u)
     return (scn, meta), "ok"
 
 
@@ -664,11 +666,16 @@ def agent_pose(scn, a, t, s_sim=None):
 def expert_hits(a, meta):
     """Does the same footprint test flag the logged expert against this agent?
     (True = projection / label artefact rather than a planner decision.)"""
-    for k, t in enumerate(np.arange(1, len(meta["expert_s"]) + 1) * DT_EXEC):
+    cycles = np.arange(len(meta["expert_s"]))
+    times = ((cycles[:, None] + ALPHAS) * DT_EXEC).ravel()
+    stamps = meta.get("expert_t", (cycles + 1) * DT_EXEC)
+    xy = np.column_stack([np.interp(times, stamps, axis) for axis in meta["expert_xy"].T])
+    yaw = np.interp(times, stamps, np.unwrap(meta["expert_yaw"]))
+    for t, center, heading in zip(times, xy, yaw):
         lp = a.log_pose(t)
         if lp is None:
             continue
-        if obb_overlap(meta["expert_xy"][k], meta["expert_yaw"][k], EGO_L, EGO_W,
+        if obb_overlap(center, heading, EGO_L, EGO_W,
                        lp[0], lp[1], a.L, a.W):
             return True
     return False
@@ -760,7 +767,8 @@ def replay(planner, scn, meta):
             n_bk[0] += 1
             tb = time.perf_counter()
             out = orig_bk(*a, **k)
-            bk_ms.append((time.perf_counter() - tb) * 1e3)
+            if cycle_index > 0:
+                bk_ms.append((time.perf_counter() - tb) * 1e3)
             return out
         qp._backstop = counted
     it_acc = [0]
@@ -773,10 +781,13 @@ def replay(planner, scn, meta):
             return res
         qp.prob.solve = counted_solve
     bk_cycles = []
-    for _ in range(n):
+    for cycle_index in range(n):
         Xp, Lp = X_lon.copy(), X_lat.copy()
         before = n_bk[0]
         it_acc[0] = 0
+        for agent in scn.agents:
+            if agent.reactive and agent.sim is None:
+                agent.idm_init(t)
         view = scn.view(X_lon[0], X_lat[0], t)
         n_obs.append(len(view.obstacles))
         lon, latr, info = planner.plan(view, X_lon, X_lat, t)

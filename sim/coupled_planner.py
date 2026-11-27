@@ -302,7 +302,7 @@ class DirectCoupledOSQP:
     OSQP_INF = 1e30
 
     def __init__(self, model, k_hard=10, v_max=33.33, a_max=3.0,
-                 j_max=5.0, jl_max=8.0, w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3):
+                 j_max=5.0, jl_max=8.0, w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3, *, solver=None):
         import osqp
         self.m = model
         N = model.N
@@ -392,7 +392,7 @@ class DirectCoupledOSQP:
         self.r_hard = np.array(self.r_hard, int)
         self.r_lo = np.array(self.r_lo, int); self.r_hi = np.array(self.r_hi, int)
         self._ws = None                       # last converged (x, y) for warm starts
-        self.prob = osqp.OSQP()
+        self.prob = osqp.OSQP() if solver is None else solver
         self.prob.setup(P, self.q, self.A, self.l, self.u, verbose=False,
                         eps_abs=5e-4, eps_rel=5e-4, max_iter=6000, polish=True,
                         eps_prim_inf=1e-8, eps_dual_inf=1e-8, warm_start=True)

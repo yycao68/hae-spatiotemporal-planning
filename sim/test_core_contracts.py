@@ -115,6 +115,57 @@ class VehicleContracts(unittest.TestCase):
 
 
 class PlanningContracts(unittest.TestCase):
+    def test_acceleration_limited_lane_change_is_symmetric_in_direction(self):
+        with np.errstate(invalid='ignore'):
+            positive = bicycle.run_lane_change(10., 1., width=3.5, lat_acc_limit=1.)
+            negative = bicycle.run_lane_change(10., 1., width=-3.5, lat_acc_limit=1.)
+        self.assertAlmostEqual(negative['T_lc'], positive['T_lc'])
+
+    def test_lane_change_validation_integrates_only_the_reference_duration(self):
+        durations = []
+        original = bicycle.BicyclePlant.step
+        def measure(plant, accel, steering, dt):
+            durations.append(dt)
+            return original(plant, accel, steering, dt)
+        with patch.object(bicycle.BicyclePlant, 'step', measure):
+            result = bicycle.run_lane_change(8., 1., dt=.05)
+        self.assertAlmostEqual(sum(durations), result['T_lc'])
+
+    def test_shifted_plans_keep_margin_in_partly_occupied_lane(self):
+        model = common.TripleIntegrator()
+        leader = scenarios.Obstacle(s0=5.5, v=5., lane0=scenarios.ADJ_LANE)
+        scene = scenarios.Scenario('overlap', 0., 5., [leader], True)
+        lon = np.column_stack([np.arange(model.N) * model.dt * 5., np.full(model.N, 5.), np.zeros(model.N)])
+        lat = np.tile([-1.6, 0., 0.], (model.N, 1))
+        self.assertTrue(scenarios.lateral_overlap(leader, scenarios.ADJ_LANE, lat[0, 0]))
+        self.assertLess(common.LON_HALF, 5.5)
+        self.assertGreater(common.LON_MARGIN, 5.5)
+        asynchronous = CoupledAsyncHAE(model)
+        asynchronous.last_lon, asynchronous.last_lat = lon, lat
+        corridor = ssc.SSCPlanner(model)
+        corridor.prev = lon, lat
+        for planner in (asynchronous, corridor):
+            with self.subTest(planner=type(planner).__name__):
+                retained = planner._prev_still_safe(scene, 0., lon[0], lat[0])
+                self.assertTrue(retained is None, 'shifted plan violates the occupied-lane margin')
+
+    def test_direct_qp_station_origin_does_not_change_first_control(self):
+        model = common.TripleIntegrator()
+        for station in (0., 10000.):
+            solver = coupled.DirectCoupledOSQP(model)
+            initial = np.array([station, 10., 0., 0., 0., 0.])
+            solution, status, _ = solver.solve(initial, np.full(model.N, station - 80.),
+                                                np.full(model.N, station + 240.), 0., 10., backstop=False)
+            self.assertIsNotNone(solution, status)
+            np.testing.assert_allclose(solution[:, 1] - initial, [10.*model.dt, 0., 0., 0., 0., 0.], atol=.005, rtol=0.)
+
+    def test_brake_release_from_below_target_respects_entry_jerk(self):
+        model = common.TripleIntegrator(N=4, dt=.1)
+        start = np.array([0., 10., -8.])
+        plan = planners.brake_primitive(model, start, a_target=-7., j_limit=5.)
+        jerk = np.diff(np.r_[start[2], plan[:, 2]]) / model.dt
+        self.assertLessEqual(np.max(np.abs(jerk)), 5. + 1e-9)
+
     def test_recovery_does_not_accelerate_while_reporting_emergency_stop(self):
         model = common.TripleIntegrator()
         planner = planners.SingleStageHAE(model)
@@ -298,6 +349,19 @@ class PlanningContracts(unittest.TestCase):
 
 
 class ReplayContracts(unittest.TestCase):
+    def test_stationary_ca_prediction_does_not_reverse_under_braking(self):
+        obstacle = replay.Predicted(20., 0., -2., 0., 0., 4., 0.)
+        station, _, speed = obstacle.state(2.)
+        self.assertEqual((station + obstacle.sh, speed), (20., 0.))
+
+    def test_newly_visible_idm_agent_advances_on_initialization_step(self):
+        agent = SimpleNamespace(sim=None, v0=5., log_state=lambda time: (10. + 5. * time, 0., 5.))
+        def initialize(time):
+            agent.sim = (10. + 5. * time, 5.)
+        agent.idm_init = initialize
+        replay.Agent.idm_step(agent, 1., .2, None, 0.)
+        np.testing.assert_allclose(agent.sim, [16., 5.])
+
     def test_no_databases_does_not_replace_existing_replay_archive(self):
         import sys
         from unittest.mock import MagicMock
@@ -481,6 +545,27 @@ class ReplayContracts(unittest.TestCase):
 
 
 class ReportingContracts(unittest.TestCase):
+    def test_loading_factorization_study_leaves_osqp_setup_unchanged(self):
+        original = osqp.OSQP.setup
+        with patch.object(osqp.OSQP, 'setup', original):
+            runpy.run_path(str(Path(replay.__file__).with_name('nuplan_factorization.py')))
+            self.assertIs(osqp.OSQP.setup, original)
+
+    def test_safety_report_does_not_certify_zero_clearance(self):
+        speed = 16.7
+        result = dict(event=(reach.worst_stop_distance(speed) + reach.L_MARG, speed, 0.),
+                      trig=None, collided=False, min_gap=reach.L_MARG, final_v=0.)
+        with redirect_stdout(StringIO()) as output:
+            adversarial.report('boundary', SimpleNamespace(name='exact contact'), result)
+        self.assertNotIn('safe stop certified', output.getvalue())
+
+    def test_empty_safety_set_bin_does_not_claim_all_safe_stops(self):
+        result = dict(event=(1., 16.7, 0.), collided=True, trig=None)
+        with patch.object(adversarial, 'run', return_value=result), redirect_stdout(StringIO()) as output:
+            adversarial.monte_carlo(n=1)
+        empty_bin = next(line for line in output.getvalue().splitlines() if 'inside  Gamma:' in line)
+        self.assertNotIn('all safe stops', empty_bin)
+
     def test_summary_and_architecture_figures_render(self):
         from contextlib import chdir
         import matplotlib.pyplot as plt
@@ -741,11 +826,10 @@ class ReportingContracts(unittest.TestCase):
             proxy.update(vector, vector, vector)
             proxy.warm_start(x=vector, y=vector)
             fresh = Mock(); fresh.solve.return_value.info.status_val = 3
-            setup = Mock()
-            with patch.object(osqp, 'OSQP', return_value=fresh), patch.dict(proxy.solve.__globals__, _orig_setup=setup):
+            with patch.object(osqp, 'OSQP', return_value=fresh):
                 proxy.solve()
             fresh.warm_start.assert_called_once_with(x=vector, y=vector)
-            self.assertEqual(setup.call_args.kwargs['max_iter'], 75)
+            self.assertEqual(fresh.setup.call_args.kwargs['max_iter'], 75)
 
     def test_l1_probe_sweeps_shipped_planner_parameters(self):
         import l1_probe

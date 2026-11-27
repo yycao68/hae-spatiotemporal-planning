@@ -37,16 +37,10 @@ from common import TripleIntegrator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# capture the matrices handed to OSQP.setup (DirectCoupledOSQP keeps only the solver)
-_orig_setup = osqp.OSQP.setup
-
-
-def _setup(self, P, q, A, l, u, **kw):
-    self._cap = (P.copy(), A.copy(), kw)
-    return _orig_setup(self, P, q, A, l, u, **kw)
-
-
-osqp.OSQP.setup = _setup
+class _RecordingOSQP(osqp.OSQP):
+    def setup(self, P, q, A, l, u, **kw):
+        self._cap = (P.copy(), A.copy(), kw)
+        return super().setup(P, q, A, l, u, **kw)
 
 
 def record(n_windows, seed=0):
@@ -128,7 +122,7 @@ class _Proxy:
             kw = dict(self.kw)
             if self.mode == "fresh_cold":
                 kw["warm_start"] = False
-            _orig_setup(pr, self.P, q, self.A, l, u, **kw)
+            pr.setup(self.P, q, self.A, l, u, **kw)
             if self.prev is not None and self.mode == "fresh_warm_xy":
                 pr.warm_start(x=self.prev[0], y=self.prev[1])
             elif self.prev is not None and self.mode == "fresh_warm_x":
@@ -146,7 +140,7 @@ def replay_mode(seqs, mode):
     model = TripleIntegrator(N=40, dt=0.2)
     rows = []
     for seq in seqs:
-        qp = DirectCoupledOSQP(model)
+        qp = DirectCoupledOSQP(model, solver=_RecordingOSQP())
         px = _Proxy(qp.prob, mode)
         qp.prob = px
         for args in seq:

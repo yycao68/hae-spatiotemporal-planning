@@ -296,7 +296,7 @@ class SSCPlanner:
                 # (not on the extrapolated last row, which no corridor certified)
                 ds = s_o - lon[k, 0]
                 if (k < self.m.N - 1 and 0.0 <= ds < LON_MARGIN - 1e-2
-                        and ob_in_lanes(ob, l_o, {nearest_lane(lat[k, 0])})
+                        and ob_in_lanes(ob, l_o, (nearest_lane(lat[k, 0]), lat[k, 0]))
                         and not (id(ob) in beside and not S.lateral_overlap(ob, l_o, lat[k, 0]))):
                     return None
         return lon, lat

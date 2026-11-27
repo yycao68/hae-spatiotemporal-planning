@@ -199,9 +199,7 @@ def brake_primitive(model, X0, a_target=A_EMERGENCY, j_limit=5.0):
             if v <= 0.0:
                 v, a = 0.0, 0.0
                 continue
-            jerk = -j_limit if a > a_target else 0.0
-            if a + jerk * h < a_target:
-                jerk = (a_target - a) / h
+            jerk = max(-j_limit, min(j_limit, (a_target - a) / h))
             p_next = p + v * h + 0.5 * a * h ** 2 + jerk * h ** 3 / 6.0
             v_next = v + a * h + 0.5 * jerk * h ** 2
             a_next = a + jerk * h
