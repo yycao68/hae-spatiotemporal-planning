@@ -39,9 +39,11 @@ FIGS = os.path.join(HERE, "figs")
 os.makedirs(FIGS, exist_ok=True)
 
 # ---- parameters (identical to the planner; see coupled_planner.py / common.py)
-A_MIN = -8.0        # emergency deceleration authority  [m/s^2]
-J_E = 8.0           # emergency jerk authority          [m/s^3]
-L_MARG = 6.5        # bumper-to-bumper margin (CAR_LEN 4.5 + 2.0)  [m]
+# imported, not copied (thirteenth code review): the planners' stop law and margin
+import common as _common
+from planners import A_EMERGENCY as A_MIN      # emergency deceleration authority [m/s^2]
+J_E = 8.0           # emergency jerk authority (planners.brake_primitive's j_limit) [m/s^3]
+L_MARG = _common.LON_MARGIN   # planning margin (CAR_LEN 4.5 + 2.0) at import [m]
 # bounded uncertainty set W (stated explicitly in the paper):
 DELTA = 0.5         # additive acceleration disturbance |d| <= delta  [m/s^2]
 E_S = 0.20          # initial position error  [m]
@@ -102,7 +104,8 @@ def g_star(v0, a0=0.0):
     """Boundary of Gamma_eps: g0 >= D_wc(v0, a0) + L + eps, with the planning
     margin L = L_MARG (bumper gap 2 m), not the contact distance: outside Gamma a
     full stop may still avoid contact (see contact_unavoidable)."""
-    return worst_stop_distance(v0, a0) + L_MARG + EPS
+    # the margin read at call time: the nuPlan d0 sweep rescales common.LON_MARGIN
+    return worst_stop_distance(v0, a0) + _common.LON_MARGIN + EPS
 
 
 def best_stop_distance(v0, a0=0.0):

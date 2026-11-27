@@ -31,13 +31,12 @@ V_TOL = 1e-6            # m/s, exact-stop test
 # sustained creep is caught by the cumulative check (REVERSE_DRIFT) instead
 REVERSE_TOL = 5e-3
 REVERSE_DRIFT = 0.01    # m of accumulated backward travel per episode
-BUDGET = 8.0            # |a_s| + |a_l| (coupled_planner.A_BUDGET)
-BUDGET_TOL = 5e-3       # the plans' acceptance tolerance (coupled_planner.ROLLOUT_TOL)
+from coupled_planner import A_BUDGET as BUDGET, ROLLOUT_TOL as BUDGET_TOL  # noqa: E402 (single source)
 JERK_MAX = 8.0          # emergency jerk authority (m/s^3)
 JERK_TOL = 0.05         # m/s^2 per step
 CONT_TOL_V = 0.05       # m/s: v1 - v0 vs the trapezoid of a0, a1 (exact for linear accel)
 CONT_TOL_P = 0.05       # m:   p1 - p0 vs the trapezoid of v0, v1 (+ jerk term)
-HEADING_TAN = 0.3
+from coupled_planner import HEADING_TAN  # noqa: E402
 HEADING_TOL = 1e-3
 # (SSC's Bezier steps are not constant-jerk; the trapezoid tolerances above are
 # far below the 0.2-0.4 jumps these checks are meant to catch.)

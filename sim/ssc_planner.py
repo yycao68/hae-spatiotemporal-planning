@@ -295,7 +295,15 @@ class SSCPlanner:
         if cl is None:
             return None
         lon, lat = self.qp_s.sample(cs), self.qp_l.sample(cl)
-        cost = (5.0 * np.sum((lon[:, 1] - v_ref) ** 2) + 4.0 * np.sum((lat[:, 0] - target) ** 2))
+        # the same weights as the axis QPs and the coupled QP, incl. the jerk term
+        # w_j = 0.1 (left out before 2026-11-27, so the behaviour choice did not use
+        # the objective the QPs optimised; thirteenth code review). Jerk sampled on
+        # the planner grid from the entry acceleration, as the coupled QP's U.
+        dt = self.m.dt
+        jerk_s = np.diff(np.r_[float(X0_lon[2]), lon[:, 2]]) / dt
+        jerk_l = np.diff(np.r_[float(X0_lat[2]), lat[:, 2]]) / dt
+        cost = (5.0 * np.sum((lon[:, 1] - v_ref) ** 2) + 4.0 * np.sum((lat[:, 0] - target) ** 2)
+                + 0.1 * (np.sum(jerk_s ** 2) + np.sum(jerk_l ** 2)))
         return cost, lon, lat
 
     def _prev_still_safe(self, scn, t0, X0_lon, X0_lat):

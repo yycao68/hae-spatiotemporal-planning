@@ -65,6 +65,7 @@ class Watched:
         x_lon, x_lat = np.asarray(X0_lon, float), np.asarray(X0_lat, float)
         if self.prev is not None and t0 <= self.prev[4]:
             self.prev = None                 # a new episode / window on a reused planner
+            self.monitor.backward = 0.0      # reverse_drift is per episode (13th review)
         if self.prev is not None:
             lon0, lat0, plan_lon, plan_lat, t_prev = self.prev
             self.monitor.check(lon0, lat0, x_lon, x_lat, t0 - t_prev, t0)

@@ -105,7 +105,8 @@ STATIC_V = 0.3           # ... or slower than this on average (m/s)
 STATIC_CATS = frozenset({"traffic_cone", "barrier", "czone_sign"})
 ALPHAS = np.linspace(0.1, 1.0, 10)   # contact-test samples per executed step
 TTC_CLOSING_MIN = 0.1    # min_ttc counts a lead only while the ego closes on it faster than this (m/s)
-HEADING_MAX = float(np.arctan(0.3))  # = arctan(coupled_planner.HEADING_TAN)
+from coupled_planner import HEADING_TAN as _HEADING_TAN  # noqa: E402
+HEADING_MAX = float(np.arctan(_HEADING_TAN))
 CUT_IN_T = 3.0           # rear contact within this time of entering a lane = cut-in (s)
 FOLLOW_V = 0.5           # a follower behind (sets a lower bound) moves faster than this (m/s)
 FOLLOW_DPSI = np.radians(30.0)   # ... and is within this heading of the ego lane

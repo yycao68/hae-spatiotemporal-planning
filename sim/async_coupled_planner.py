@@ -276,6 +276,10 @@ class CoupledAsyncHAE:
             lon_e, lat_e, oinfo = o.plan(scn, X0_lon, X0_lat, t0)
             escape_ms = (time.perf_counter() - te) * 1e3
             info['background_ms'] = escape_ms
+            # the MEASURED off-loop solve time, kept for reporting (background_ms
+            # is removed from the primary latency in plan(); escape_ms below may be
+            # the fixed ESCAPE_MS model; thirteenth code review)
+            info['oracle_ms'] = escape_ms
             if self.ESCAPE_MS is not None:             # deterministic latency model
                 escape_ms = float(self.ESCAPE_MS)
             self.pending_mode = int(oinfo.get("escape_level", 4))   # only the level is reused

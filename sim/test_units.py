@@ -146,12 +146,16 @@ class CorridorBounds(unittest.TestCase):
         self.assertLess(h.s_ub.min(), 1e3)
 
     def test_reach_max_is_an_upper_bound_of_feasible_motion(self):
+        # upper bound of the motions within the TIGHTENED envelope reach_max models
+        # (ceiling 3 - SOLVE_MARGIN, budget less the steering cap; 13th review)
+        from coupled_planner import SOLVE_MARGIN, A_BUDGET, steering_caps
+        a_cap = min(3.0 - SOLVE_MARGIN, A_BUDGET - SOLVE_MARGIN - steering_caps(np.zeros(6), 0., 8.)[0])
         x = np.array([0., 10., -2.])
         reach = reach_max(x, MODEL, backoff=0.0)
         for jerks in (np.full(40, 5.), np.zeros(40), np.full(40, -5.)):
             traj = MODEL.propagate(x, jerks)
-            accel = np.minimum(traj[:, 2], 3.0)
-            self.assertTrue(np.all(traj[accel == traj[:, 2], 0] <= reach[accel == traj[:, 2]] + 1e-9))
+            inside = np.maximum.accumulate(traj[:, 2]) <= a_cap
+            self.assertTrue(np.all(traj[inside, 0] <= reach[inside] + 1e-9))
 
 
 class BrakeComponents(unittest.TestCase):
@@ -942,6 +946,40 @@ class ThirteenthReviewFixes(unittest.TestCase):
         with patch.object(coupled_planner, "QP_BACKEND", "cvxpy"):
             p = CoupledAsyncHAE(MODEL)
         p._fast_topology(Scenario("open", 0., 10., [], True), 0., 0., np.array([0., 10., 0., 0., 0., 0.]), 10.)
+
+
+class SweptFollowerBound(unittest.TestCase):
+    def test_follower_leaving_the_lane_test_later_keeps_its_bound(self):
+        # follower in the ego lane that drifts out of the lane test after 2 s
+        follower = Obstacle(-15., 10., EGO_LANE, t_cut=2., lane1=ADJ_LANE)
+        scn = Scenario("swept", 0., 10., [follower], False)
+        h = build_homotopy(scn, 0., 0., EGO_LANE, MODEL, swept=True, current_lane=EGO_LANE)
+        self.assertGreater(h.s_lb[0], -100.)                               # the follower's bound
+
+
+class ReachMaxFeasible(unittest.TestCase):
+    def test_capped_bound_is_reachable_by_the_tightened_qp(self):
+        from coupled_planner import DirectCoupledOSQP
+        qp = DirectCoupledOSQP(MODEL)
+        for v0, al0 in ((33., 0.), (32.5, 0.)):
+            x6 = np.array([0., v0, 0., 0., 0., al0])
+            lb = S.reach_max(x6[:3], MODEL)
+            X, status, _ = qp.solve(x6, lb, np.full(MODEL.N, 1e4), 0., 33.)
+            self.assertIsNotNone(X, (v0, al0, status))
+
+
+class SSCCandidateCost(unittest.TestCase):
+    def test_candidate_ranking_includes_the_jerk_term(self):
+        from ssc_planner import SSCPlanner
+        p = SSCPlanner(MODEL)
+        scn = Scenario("open", 0., 10., [], True)
+        x_lon, x_lat = np.array([0., 10., 0.]), np.array([0., 0., 0.])
+        cost, lon, lat = p._candidate(scn, x_lon, x_lat, 0., ADJ_LANE, 10.)
+        dt = MODEL.dt
+        tracking = 5. * np.sum((lon[:, 1] - 10.) ** 2) + 4. * np.sum((lat[:, 0] - ADJ_LANE) ** 2)
+        jerk = 0.1 * (np.sum((np.diff(np.r_[0., lon[:, 2]]) / dt) ** 2) + np.sum((np.diff(np.r_[0., lat[:, 2]]) / dt) ** 2))
+        self.assertGreater(jerk, 0.)
+        self.assertAlmostEqual(cost, tracking + jerk, places=6)
 
 
 class AsyncL3Exit(unittest.TestCase):

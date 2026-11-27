@@ -126,7 +126,7 @@ def budget_cap(a0, al0, j_max, jl_max, dt, N, budget=None):
 SOLVE_MARGIN = 0.05           # m/s^2: the QP's dynamic-limit rows are this much inside the true limits
 
 
-def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=0.0):
+def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=0.0, true=None):
     """(floor, ceiling, budget, lateral cap) per state k = 0..N1-1. With margin > 0
     the nominal limits are moved inward by margin for k >= 1, inside the same
     jerk-limited entry envelopes (still reachable from x0); k = 0 (the fixed entry
@@ -142,7 +142,10 @@ def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=
     budget = budget_cap(a0, al0, j_max, jlat_cap, dt, N1, A_BUDGET - margin)
     lat = np.maximum(alat_cap - margin, abs(al0) - jlat_cap * dt * k)
     if margin:
-        true = dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1)
+        # true: the caller's already computed true bounds (each solve computes
+        # them for the acceptance check; recomputing them here was a third pass)
+        if true is None:
+            true = dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1)
         for tight, base in zip((floor, ceil, budget, lat), true):
             tight[0] = base[0]
     return floor, ceil, budget, lat
@@ -332,7 +335,7 @@ class CoupledQP:
         self.jl_abs_max.value = jlat_cap
         args = (x0_6, min(0.0, float(amin)), self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
         self._bounds_true = dynamic_bounds(*args)
-        self._bounds_tight = dynamic_bounds(*args, margin=SOLVE_MARGIN)
+        self._bounds_tight = dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._bounds_true)
         self._set_bounds(self._bounds_tight)
 
         t0 = time.perf_counter()
@@ -569,7 +572,7 @@ class DirectCoupledOSQP:
         l[self.r_lat_jerk] = -jlat_cap; u[self.r_lat_jerk] = jlat_cap
         args = (x0_6, amin, self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
         self._true_rows = dynamic_bounds(*args)          # the acceptance check's rows
-        self._apply_rows(l, u, dynamic_bounds(*args, margin=SOLVE_MARGIN))
+        self._apply_rows(l, u, dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._true_rows))
         if kh:
             l[self.r_hard] = s_lb[:kh]; u[self.r_hard] = s_ub[:kh]
         l[self.r_lo] = s_lb[kh:N]; u[self.r_hi] = s_ub[kh:N]
@@ -947,12 +950,14 @@ class CoupledSingleStageHAE(CoupledSingleStage):
         build = lambda path: build_homotopy(scn, ego_s, t0, cur, self.m,
                                             current_lane=corridor_lane(x6[3], cur),
                                             rear=rear, ego_l_path=path)
-        homo = build(None)
         if self.max_escape_level >= 3:
             h3, X, st = solve_footprint_consistent(self.qp, build, x6, cur,
                                                    ref_v=0.0, amin=A_EMERGENCY)
             if X is not None:
                 return h3, X, "l3_emergency", 3
+        # the corridor for the L4 / failure return only (it was built on every L3
+        # cycle too; thirteenth code review)
+        homo = build(None)
         # L4: deterministic minimum-risk stop (longitudinal), hold lateral
         if self.max_escape_level >= 4:
             return homo, _brake_state(self.m, X0_lon, x6), "l4_minimum_risk_stop", 4

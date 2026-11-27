@@ -82,10 +82,12 @@ class CoupledSpatiotemporalQP:
             cost += w_l * cp.square(self.X[3, k + 1])                # stay near lane center
             cost += w_j * cp.sum_squares(self.U[:, k])           # jerk
             cons += [self.X[:, k + 1] == self.A @ self.X[:, k] + self.B @ self.U[:, k]]
-            cons += [self.X[1, k] >= 0.0, self.X[1, k] <= 33.33]      # speed
-            cons += [self.X[2, k] >= -4.0, self.X[2, k] <= 3.0]      # long accel
+            # state limits on the predicted states X[:, 1..N], as the shipped QP
+            # (they bound the fixed entry state and left X[:, N] free before)
+            cons += [self.X[1, k + 1] >= 0.0, self.X[1, k + 1] <= 33.33]      # speed
+            cons += [self.X[2, k + 1] >= -4.0, self.X[2, k + 1] <= 3.0]      # long accel
             # COUPLED single-stage constraint: shared acceleration budget.
-            cons += [cp.abs(self.X[2, k]) + cp.abs(self.X[5, k]) <= A_budget]
+            cons += [cp.abs(self.X[2, k + 1]) + cp.abs(self.X[5, k + 1]) <= A_budget]
             if k < self.k_hard:                              # 0-2 s: HARD
                 cons += [self.X[0, k + 1] >= self.s_min[k], self.X[0, k + 1] <= self.s_max[k]]
                 cons += [self.X[3, k + 1] >= self.l_min[k], self.X[3, k + 1] <= self.l_max[k]]

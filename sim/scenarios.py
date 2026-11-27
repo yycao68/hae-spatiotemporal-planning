@@ -456,7 +456,12 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
         # follower's position 8 s ahead, applied from step 0 -- a wall in front
         # of the ego that forced the decoupled baseline into AEB on nuPlan
         ub = s_ub.min()
-        lb = s_lb.min()
+        # the earliest bound among the steps a follower actually constrains: a step
+        # without one (s_lb = ego_s - big, e.g. a follower whose predicted lateral
+        # position leaves the lane test later) made the min drop the follower's
+        # bound altogether (thirteenth code review)
+        bound = s_lb[s_lb > ego_s - big]
+        lb = bound.min() if bound.size else ego_s - big
         s_ub[:] = ub
         s_lb[:] = lb
 
@@ -471,17 +476,30 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                     s_lb=s_lb, s_ub=s_ub, forward_gap0=forward_gap0, s_lb_hard=s_lb_hard)
 
 
-def reach_max(x_lon, model, a_max: float = 3.0, j_max: float = 5.0,
-              backoff: float = 0.1) -> np.ndarray:
+def reach_max(x_lon, model, a_max: float | None = None, j_max: float = 5.0,
+              backoff: float = 0.1, v_max: float = 33.33) -> np.ndarray:
     """(N,) station the ego reaches at steps 1..N accelerating as hard as the
-    QP allows (accel ramps to a_max at jerk j_max), minus a small backoff so a
-    lower bound capped at it stays strictly feasible."""
+    QP allows, minus a small backoff so a lower bound capped at it stays strictly
+    feasible. 'As the QP allows' is the TIGHTENED QP (thirteenth code review): the
+    ceiling 3 - SOLVE_MARGIN, the budget A_BUDGET - SOLVE_MARGIN less the
+    steering cap on |a_l| (so with any planned lateral acceleration), and the
+    speed limit; with a_max = 3 and no speed limit the capped bound could exceed
+    what the solve can reach (late steps near v_max, or |a_l| > 5)."""
+    if a_max is None:
+        from coupled_planner import SOLVE_MARGIN, A_BUDGET, steering_caps
+        alat_cap, _ = steering_caps(np.zeros(6), 0.0, 8.0)
+        a_max = min(3.0 - SOLVE_MARGIN, A_BUDGET - SOLVE_MARGIN - alat_cap)
     s, v, a = (float(x) for x in np.asarray(x_lon, float)[:3])
     out = np.empty(model.N)
     for k in range(model.N):
-        j = float(np.clip((a_max - a) / model.dt, -j_max, j_max))
+        target = a_max if v < v_max else 0.0
+        j = float(np.clip((target - a) / model.dt, -j_max, j_max))
+        v_next = v + a * model.dt + 0.5 * j * model.dt ** 2
+        if v_next > v_max:                              # hold the speed limit
+            j = float(np.clip(-a / model.dt, -j_max, j_max))
+            v_next = min(v + a * model.dt + 0.5 * j * model.dt ** 2, v_max)
         s += v * model.dt + 0.5 * a * model.dt ** 2 + j * model.dt ** 3 / 6.0
-        v += a * model.dt + 0.5 * j * model.dt ** 2
+        v = v_next
         a += j * model.dt
         out[k] = s - backoff * (k + 1)
     return out
