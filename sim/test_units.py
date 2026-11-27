@@ -394,6 +394,27 @@ class AsyncTriggers(unittest.TestCase):
         self.assertEqual(info['status'], 'optimal')
 
 
+class HoldAlongside(unittest.TestCase):
+    """The previous plan is kept next to a car alongside that the corridor's
+    alongside rule ignores (both async HAE and SSC)."""
+    def _check(self, planner):
+        alongside = Obstacle(s0=1., v=12., lane0=-2.2)                   # beside, inside the buffer
+        lon = np.column_stack((12. * 0.2 * np.arange(MODEL.N), np.full(MODEL.N, 12.), np.zeros(MODEL.N)))
+        lat = np.zeros((MODEL.N, 3))
+        planner.last_lon, planner.last_lat = lon, lat
+        planner.prev = (lon, lat)
+        kept = planner._prev_still_safe(scene([alongside]), 0., lon[0], lat[0])
+        self.assertIsNotNone(kept)
+
+    def test_async_hold_keeps_plan_next_to_alongside_car(self):
+        from async_coupled_planner import CoupledAsyncHAE
+        self._check(CoupledAsyncHAE(MODEL))
+
+    def test_ssc_hold_keeps_plan_next_to_alongside_car(self):
+        from ssc_planner import SSCPlanner
+        self._check(SSCPlanner(MODEL))
+
+
 class SSCCorridor(unittest.TestCase):
     def test_boxes_exclude_obstacle_over_each_segment(self):
         from ssc_planner import SSCPlanner, H_SEG

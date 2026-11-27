@@ -36,7 +36,7 @@ from common import collision
 
 from coupled_planner import (make_qp, CoupledSingleStageHAE, _split, A_EMERGENCY, coupled_brake,
                              merge_topology, road_clear, solve_footprint_consistent)
-from scenarios import (ob_in_lanes, homotopy_builders, build_homotopy, nearest_lane, corridor_lane, reach_max,
+from scenarios import (ob_in_lanes, alongside_at, lateral_overlap, homotopy_builders, build_homotopy, nearest_lane, corridor_lane, reach_max,
                        EGO_LANE, ADJ_LANE)
 
 DT_CYCLE = 0.2          # replanning interval (s); the escape compute spans
@@ -157,6 +157,7 @@ class CoupledAsyncHAE:
         if common.held_step_collides(scn.obstacles, t0, X0_lon, X0_lat, lon[0], lat[0], dt):
             return None
         k_cert = getattr(self.qp, "k_hard", self.m.N) - 1   # shifted rows of the hard window
+        beside = {id(ob) for ob in scn.obstacles if alongside_at(ob, X0_lon[0], X0_lat[0], t0)}
         for k in range(self.m.N):
             t = t0 + (k + 1) * dt
             for ob in scn.obstacles:
@@ -173,8 +174,13 @@ class CoupledAsyncHAE:
                 # certified against -- QP steps >= k_hard are slacked -- with the
                 # solver's corridor tolerance)
                 ds = s_o - lon[k, 0]
+                # (an obstacle alongside at t0 sets no margin while it does not
+                # overlap the plan laterally -- the corridor's alongside rule,
+                # which certified this plan; before 2026-11-26 it was rejected
+                # here, forcing a hold-brake next to a car in a narrow lane)
                 if (k < k_cert and 0.0 <= ds < common.LON_MARGIN - 1e-2
-                        and ob_in_lanes(ob, l_o, {nearest_lane(lat[k, 0])})):
+                        and ob_in_lanes(ob, l_o, {nearest_lane(lat[k, 0])})
+                        and not (id(ob) in beside and not lateral_overlap(ob, l_o, lat[k, 0]))):
                     return None
         return lon, lat
 

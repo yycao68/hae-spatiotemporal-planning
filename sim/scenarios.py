@@ -199,6 +199,18 @@ def _in_lane(l_obs: float, l_lane: float, half_w: float | None = None) -> bool:
     return abs(l_obs - l_lane) < EGO_HALF_W + hw + LAT_BUFFER
 
 
+def alongside_at(ob, ego_s, ego_l, t0):
+    """The alongside test of the corridor rule: at t0 the obstacle overlaps the
+    ego longitudinally (0 <= s_o - ego_s < LON_HALF) but not laterally (true
+    widths, no LAT_BUFFER). Braking cannot separate such a pair."""
+    if getattr(ob, "all_lanes", False):
+        return False
+    s_o0, l_o0, _ = ob.state(t0)
+    hw = getattr(ob, "half_w", None)
+    hw = OBS_HALF_W if hw is None else hw
+    return 0.0 <= s_o0 - ego_s < LON_HALF and abs(l_o0 - ego_l) >= EGO_HALF_W + hw
+
+
 def lateral_overlap(obstacle, lateral, ego_lateral):
     width = getattr(obstacle, "half_w", None)
     return abs(lateral - ego_lateral) < EGO_HALF_W + (OBS_HALF_W if width is None else width)
@@ -300,13 +312,7 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
     staying = ego_l is not None and nearest_lane(ego_l) == l_target
 
     def alongside(ob):
-        if not staying or getattr(ob, "all_lanes", False):
-            return False
-        s_o0, l_o0, _ = ob.state(t0)
-        hw = getattr(ob, "half_w", None)
-        hw = OBS_HALF_W if hw is None else hw
-        return (0.0 <= s_o0 - ego_s < LON_HALF
-                and abs(l_o0 - ego_l) >= EGO_HALF_W + hw)
+        return staying and alongside_at(ob, ego_s, ego_l, t0)
 
     skip_ub = {id(ob) for ob in scn.obstacles if alongside(ob)}
     s_ub = np.full(N, big)

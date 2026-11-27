@@ -280,6 +280,7 @@ class SSCPlanner:
         lat = np.vstack([lat[1:], lat[-1:]])
         if held_step_collides(scn.obstacles, t0, X0_lon, X0_lat, lon[0], lat[0], self.m.dt):
             return None
+        beside = {id(ob) for ob in scn.obstacles if S.alongside_at(ob, X0_lon[0], X0_lat[0], t0)}
         for k in range(self.m.N):
             t = t0 + (k + 1) * self.m.dt
             for ob in scn.obstacles:
@@ -294,7 +295,8 @@ class SSCPlanner:
                 # (not on the extrapolated last row, which no corridor certified)
                 ds = s_o - lon[k, 0]
                 if (k < self.m.N - 1 and 0.0 <= ds < LON_MARGIN - 1e-2
-                        and ob_in_lanes(ob, l_o, {nearest_lane(lat[k, 0])})):
+                        and ob_in_lanes(ob, l_o, {nearest_lane(lat[k, 0])})
+                        and not (id(ob) in beside and not S.lateral_overlap(ob, l_o, lat[k, 0]))):
                     return None
         return lon, lat
 
