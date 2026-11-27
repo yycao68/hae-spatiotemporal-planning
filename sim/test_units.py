@@ -190,6 +190,17 @@ class BrakeComponents(unittest.TestCase):
         self.assertTrue(np.all(np.abs(lon[:, 2]) + np.abs(lat[:, 2]) <= 8. + 1e-9))
         self.assertEqual(lat[-1, 1], 0.)
 
+    def test_brake_beyond_heading_bound_keeps_lateral_velocity_continuous(self):
+        from coupled_planner import coupled_brake
+        for lon0, lat0 in ((np.array([0., 2., 0.]), np.array([-1., 1., 0.])),
+                           (np.array([0., 0., 0.]), np.array([-1., .5, 0.]))):
+            lon, lat = coupled_brake(MODEL, lon0, lat0)
+            jerks = np.diff(np.r_[lat0[2], lat[:, 2]]) / MODEL.dt
+            stop = int(np.argmax(lat[:, 1] == 0.)) if (lat[:, 1] == 0.).any() else MODEL.N - 1
+            np.testing.assert_allclose(lat[:stop + 1], MODEL.propagate(lat0, jerks)[:stop + 1], atol=1e-9)
+            self.assertGreater(lat[0, 1], 0.)                            # not reset to 0 / to 0.3 v_s
+            self.assertLessEqual(max(abs(lon[:, 2]) + abs(lat[:, 2])), 8. + 1e-9)
+
     def test_brake_state_is_the_coupled_brake(self):
         from coupled_planner import _brake_state, coupled_brake
         x6 = np.array([5., 14., -1., 0.8, 0.6, 0.])

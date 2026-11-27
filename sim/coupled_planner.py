@@ -908,6 +908,17 @@ def coupled_brake(model, lon_state, lat_state):
             continue
         return lon, lat
 
+    # An entry heading already beyond the bound (|v_l| > HEADING_TAN * v_s, or v_s
+    # = 0 with lateral motion; SSC and the decoupled baseline have no heading
+    # bound) cannot be braked "along the heading" below without resetting v_l:
+    # before 2026-11-26 v_l jumped 1.0 -> 0.55 in one step (v_s = 2) or to 0 (v_s =
+    # 0). Keep the lateral state continuous instead: its ramp to rest under the
+    # shared budget, the heading bound left unenforced for this entry.
+    if abs(velocity[1]) > HEADING_TAN * max(velocity[0], 0.0) + 1e-10:
+        for lat in lateral_stop_ramps(model, lat_state, a_lat_max, jlat_cap):
+            lon = _budget_brake(model, lon_state, lat[:, 2])
+            if lon is not None:
+                return lon, lat
     slope = np.clip(velocity[1] / velocity[0], -HEADING_TAN, HEADING_TAN) if velocity[0] > 0 else 0.0
     authority = A_BUDGET / (1.0 + abs(slope))
     if slope:
