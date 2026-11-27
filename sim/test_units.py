@@ -581,6 +581,21 @@ class HoldAlongside(unittest.TestCase):
         self._check(SSCPlanner(MODEL))
 
 
+class HoldLaneChange(unittest.TestCase):
+    def test_held_lane_change_gets_no_alongside_exemption(self):
+        # beside the ego, faster: the margin binds only on the approach rows, while
+        # the plan does not overlap it laterally; it is far ahead when the plan merges
+        beside = Obstacle(s0=1., v=20., lane0=-2.4)
+        lon = np.column_stack((12. * .2 * np.arange(MODEL.N), np.full(MODEL.N, 12.), np.zeros(MODEL.N)))
+        lat = np.zeros((MODEL.N, 3))
+        lat[7:, 0] = np.linspace(0., ADJ_LANE, MODEL.N - 7)               # then a lane change into it
+        kept = S.shifted_plan_if_safe(scene([beside]), 0., lon[0], lat[0], lon, lat, MODEL.dt, MODEL.N - 1)
+        self.assertIsNone(kept)
+        stay = np.zeros((MODEL.N, 3))
+        kept = S.shifted_plan_if_safe(scene([beside]), 0., lon[0], stay[0], lon, stay, MODEL.dt, MODEL.N - 1)
+        self.assertIsNotNone(kept)                                       # staying: exempt as before
+
+
 class SSCCorridor(unittest.TestCase):
     def test_boxes_exclude_obstacle_over_each_segment(self):
         from ssc_planner import SSCPlanner, H_SEG

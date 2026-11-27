@@ -259,8 +259,14 @@ def shifted_plan_if_safe(scn, t0, X0_lon, X0_lat, prev_lon, prev_lat, dt, n_cert
     lon, lat = lon[1:], lat[1:]
     if held_step_collides(scn.obstacles, t0, X0_lon, X0_lat, lon[0], lat[0], dt):
         return None
-    beside = {id(ob) for ob in scn.obstacles
-              if alongside_at(ob, X0_lon[0], X0_lat[0], t0, ob_state(scn, ob, t0))}
+    # the alongside exemption is the corridor's rule for a plan that STAYS in the
+    # ego's lane (build_homotopy: staying); a held lane-change plan gets none
+    # (before 2026-11-26 it did, so a hold kept a lane change the planner itself
+    # would have bounded on its approach rows)
+    staying = nearest_lane(lat[-1, 0]) == nearest_lane(float(X0_lat[0]))
+    beside = ({id(ob) for ob in scn.obstacles
+               if alongside_at(ob, X0_lon[0], X0_lat[0], t0, ob_state(scn, ob, t0))}
+              if staying else set())
     for k in range(len(lon)):
         t = t0 + (k + 1) * dt
         for ob in scn.obstacles:
