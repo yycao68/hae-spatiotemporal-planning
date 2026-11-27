@@ -302,6 +302,19 @@ class QPBackends(unittest.TestCase):
         X = plan[:6 * 41].reshape(41, 6).T
         self.assertFalse(qp._residual_ok(X, wide_lb, wide_ub, plan))
 
+    def test_reference_backend_executes_a_dynamically_consistent_plan(self):
+        from coupled_planner import CoupledQP
+        ref = CoupledQP(MODEL)
+        lead = Obstacle(s0=40., v=8., lane0=EGO_LANE)
+        h = build_homotopy(scene([lead]), 0., 0., EGO_LANE, MODEL)
+        x0 = np.array([0., 14., -1., .4, .3, 0.])
+        X, _, _ = ref.solve(x0, h.s_lb, h.s_ub, EGO_LANE, 14.)
+        self.assertIsNotNone(X)
+        np.testing.assert_array_equal(X[:, 0], x0)
+        U = np.asarray(ref.U.value)
+        for k in range(MODEL.N):
+            np.testing.assert_allclose(X[:, k + 1], ref.A @ X[:, k] + ref.B @ U[:, k], atol=1e-12)
+
     def test_inverted_corridor_skips_the_backstop(self):
         from coupled_planner import DirectCoupledOSQP
         qp = DirectCoupledOSQP(MODEL)

@@ -199,15 +199,42 @@ class CoupledQP:
         return obj_constant(self.N, self._w_v, self._w_l,
                             float(self.ref_v.value), float(self.l_tgt.value[0]))
 
+    def _rollout_solution(self, s_lb, s_ub):
+        """Replace the solver's states by its clipped jerks rolled out from x0
+        through the model (and recompute the corridor slacks), as the direct
+        backend does for unconverged iterates: the executed state then follows
+        the dynamics from the true current state. Before 2026-11-26 the raw
+        SCS/OSQP iterate was executed with x0 and dynamics rows loose by 1e-2."""
+        U, X = self.U.value, self.X.value
+        if U is None or X is None or not (np.all(np.isfinite(U)) and np.all(np.isfinite(X))):
+            return None
+        U = np.array(U, float)
+        U[0] = np.clip(U[0], -self.j_max, self.j_max)
+        jl = float(self.jl_abs_max.value)
+        U[1] = np.clip(U[1], -jl, jl)
+        Xr = np.zeros_like(X)
+        Xr[:, 0] = self.x0.value
+        for k in range(self.N):
+            Xr[:, k + 1] = self.A @ Xr[:, k] + self.B @ U[:, k]
+        self.U.value, self.X.value = U, Xr
+        if self.N > self.k_hard:
+            s = Xr[0, self.k_hard + 1:]
+            self.sig.value = np.maximum(0.0, np.maximum(np.asarray(s_lb)[self.k_hard:] - s,
+                                                        s - np.asarray(s_ub)[self.k_hard:]))
+        return Xr
+
     def _residual_ok(self, X, s_lb, s_ub):
         if X is None:
             return False
-        # every constraint, not only the hard corridor (see DirectCoupledOSQP)
+        X = self._rollout_solution(s_lb, s_ub)
+        if X is None:
+            return False
+        # every constraint on the rolled-out plan, not only the hard corridor
         try:
             viol = max(float(np.max(c.violation())) for c in self.prob.constraints)
         except (ValueError, TypeError):
             return False
-        if not np.isfinite(viol) or viol > 1e-2:
+        if not np.isfinite(viol) or viol > ROLLOUT_TOL:
             return False
         if self.k_hard == 0:                    # all-soft variant: nothing hard to check
             return True
@@ -247,7 +274,7 @@ class CoupledQP:
         except cp.error.SolverError:
             pass
         if self._residual_ok(self.X.value, s_lb, s_ub):
-            self.obj_val = float(self.prob.value) + self._obj_const()
+            self.obj_val = float(self.prob.objective.value) + self._obj_const()   # of the rolled-out plan
             return self.X.value, "optimal", time.perf_counter() - t0
         # Fallback to the exact (SCS) solver: OSQP can mis-flag this larger coupled
         # QP as infeasible at states an exact solver handles. Only after SCS also
@@ -259,7 +286,7 @@ class CoupledQP:
             return None, "solver_error", time.perf_counter() - t0
         dt = time.perf_counter() - t0
         if self._residual_ok(self.X.value, s_lb, s_ub):
-            self.obj_val = float(self.prob.value) + self._obj_const()
+            self.obj_val = float(self.prob.objective.value) + self._obj_const()   # of the rolled-out plan
             return self.X.value, "optimal_scs", dt
         self.obj_val = np.inf
         return None, self.prob.status, dt
