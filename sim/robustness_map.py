@@ -135,7 +135,7 @@ def summarize(cells):
     s = dict(n_cells=len(cells), n_avoidable=len(av))
     for p in PLANNERS[1:]:
         k = sum(c[p]["ok"] for c in av)
-        s[p] = dict(success_avoidable=k, rate_avoidable=round(100.0 * k / len(av), 1),
+        s[p] = dict(success_avoidable=k, rate_avoidable=round(100.0 * k / len(av), 1) if av else None,
                     success_unavoidable=sum(c[p]["ok"] for c in cells if not c["bound"]["ok"]))
     hae_ok = [c for c in av if c["hae"]["ok"]]
     s["hae_levels_avoidable"] = {f"L{i}": sum(c["hae"]["level"] == i for c in av) for i in range(5)}
@@ -145,8 +145,10 @@ def summarize(cells):
     for p in ("coupled", "ssc"):
         s[f"hae_ok_{p}_fail"] = sum(c["hae"]["ok"] and not c[p]["ok"] for c in av)
         s[f"{p}_ok_hae_fail"] = sum(c[p]["ok"] and not c["hae"]["ok"] for c in av)
-    s["median_jerk_when_ok"] = {p: float(np.median([c[p]["jerk"] for c in av if c[p]["ok"]] or [np.nan]))
-                                for p in PLANNERS[1:]}
+    s["median_jerk_when_ok"] = {}
+    for p in PLANNERS[1:]:
+        jerks = [c[p]["jerk"] for c in av if c[p]["ok"]]
+        s["median_jerk_when_ok"][p] = float(np.median(jerks)) if jerks else None
     return s
 
 

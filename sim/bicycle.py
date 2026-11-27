@@ -57,16 +57,16 @@ class BicyclePlant:
         # state itself remains rate/angle limited above; saturation appears as
         # tracking error rather than impossible lateral acceleration.
         a_lon = float(np.clip(a_cmd, -A_FRICTION, A_FRICTION))
-        a_lat_req = self.v ** 2 * np.tan(self.delta) / self.L
+        peak_speed = self.v + max(0.0, a_lon) * dt
+        a_lat_req = peak_speed ** 2 * np.tan(self.delta) / self.L
         a_lat_allow = np.sqrt(max(0.0, A_FRICTION ** 2 - a_lon ** 2))
         a_lat_eff = float(np.clip(a_lat_req, -a_lat_allow, a_lat_allow))
-        if self.v > 1e-3:
-            delta_eff = float(np.arctan(a_lat_eff * self.L / (self.v ** 2)))
+        if peak_speed > 0.0:
+            delta_eff = float(np.arctan(a_lat_eff * self.L / peak_speed ** 2))
         else:
             delta_eff = self.delta
-        util = np.hypot(a_lon, a_lat_eff) / A_FRICTION
-
-        h = dt / substeps
+        moving_time = min(dt, self.v / -a_lon) if a_lon < 0.0 else dt
+        h = moving_time / substeps
         s = np.array([self.x, self.y, self.theta, self.v])
         for _ in range(substeps):
             k1 = self._deriv(s, a_lon, delta_eff)
@@ -76,6 +76,8 @@ class BicyclePlant:
             s = s + (h / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)
             s[3] = max(0.0, s[3])            # no reverse
         self.x, self.y, self.theta, self.v = s
+        if a_lon < 0.0 and moving_time < dt:
+            self.v, a_lon = 0.0, 0.0
         a_lat_real = self.v ** 2 * np.tan(delta_eff) / self.L
         return a_lon, a_lat_real, np.hypot(a_lon, a_lat_real) / A_FRICTION
 

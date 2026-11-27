@@ -129,7 +129,7 @@ def rollout_bicycle(planner, scn, dt=DT_EXEC):
         "deadlock": bool(deadlock),
         "avg_speed": float(np.mean(v_hist)),
         "escape_level": int(escape_level),
-        "max_jerk": float(peak_jerk(a_hist, dt)),
+        "max_jerk": float(peak_jerk(np.r_[0.0, a_hist], dt)),
         "max_abs_lat_err": float(np.max(np.abs(lat_err_hist))) if len(lat_err_hist) else 0.0,
         "rms_lat_err": float(np.sqrt(np.mean(lat_err_hist ** 2))) if len(lat_err_hist) else 0.0,
         "peak_friction": float(np.max(util_hist)) if util_hist else 0.0,

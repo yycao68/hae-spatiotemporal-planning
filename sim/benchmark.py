@@ -127,7 +127,7 @@ def rollout(planner, scn):
     return dict(
         success=success, collided=collided, deadlock=deadlock,
         latencies=latencies, avg_speed=avg_speed,
-        max_jerk=peak_jerk(a_hist, DT_EXEC),
+        max_jerk=peak_jerk(np.r_[0.0, a_hist], DT_EXEC),
         iso_lon=iso2631_weighted_rms(a_hist, DT_EXEC),
         iso_lat=iso2631_weighted_rms(alat_hist, DT_EXEC),
         escaped=escaped_any, escape_level=max_escape_level,

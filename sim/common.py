@@ -96,9 +96,11 @@ def collision(s_e, l_e, s_o, l_o,
 def executed_samples(lon_start, lat_start, lon_end, lat_end, dt):
     for alpha in np.linspace(0.0, 1.0, 21):
         blend = alpha ** 2 * (3 - 2 * alpha)
-        station = ((1 - blend) * lon_start[0] + blend * lon_end[0]
-                   + dt * alpha * (1 - alpha) * ((1 - alpha) * lon_start[1] - alpha * lon_end[1]))
-        yield alpha * dt, station, (1 - alpha) * lat_start[0] + alpha * lat_end[0]
+        tangent = dt * alpha * (1 - alpha)
+        def position(start, end):
+            return ((1 - blend) * start[0] + blend * end[0]
+                + tangent * ((1 - alpha) * start[1] - alpha * end[1]))
+        yield alpha * dt, position(lon_start, lon_end), position(lat_start, lat_end)
 
 
 def hold_width(obstacle):

@@ -72,7 +72,8 @@ def planner_table(W, key):
              for r in rs]))),
         level_windows={f"L{i}": int(sum(i in r["levels"] for r in rs)) for i in range(1, 5)},
         lane_changes=int(sum(r["lane_changed"] for r in rs)),
-        progress_median=float(np.median(prog)), progress_p10=float(np.percentile(prog, 10)),
+        progress_median=float(np.median(prog)) if prog else None,
+        progress_p10=float(np.percentile(prog, 10)) if prog else None,
         max_jerk_median=float(np.median([r["max_jerk"] for r in rs])),
         latency={q: float(np.percentile(lat, q)) for q in (50, 95, 99)} | {"max": float(lat.max())},
         backstop_cycle_frac=float(bk.mean()),
@@ -186,9 +187,11 @@ def main():
               f"lane change allowed {r['lane_change_allowed']}")
         for k, t in r["planners"].items():
             g = t["genuine_at_fault"]; mv = t["margin_violation"]; e = t["escape_windows"]
+            progress = '/'.join('n/a' if t[key] is None else f'{t[key]:.2f}'
+                                for key in ('progress_median', 'progress_p10'))
             print(f"  {k:10s} at-fault {100*g[0]:5.2f}% [{100*g[1]:.2f},{100*g[2]:.2f}]  "
                   f"margin-viol {100*mv[0]:5.1f}%  escape {100*e[0]:5.1f}%  "
-                  f"prog p50/p10 {t['progress_median']:.2f}/{t['progress_p10']:.2f}  "
+                  f"prog p50/p10 {progress}  "
                   f"lat p50/p99/max {t['latency'][50]:.1f}/{t['latency'][99]:.0f}/{t['latency']['max']:.0f} ms  "
                   f"backstop {100*t['backstop_cycle_frac']:.1f}%  LC {t['lane_changes']}  "
                   f"stop-viol {100*t['stop_violation'][0]:.1f}%  kinds {t['fault_kinds']}")
