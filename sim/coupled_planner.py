@@ -162,7 +162,7 @@ def road_clear(scn, t0, ego_s, ego_l, clear_lat, clear_range):
 
 def obj_constant(N, w_v, w_l, ref_v, l_target):
     """Constant part of the tracking cost sum_k w_v (v_k - v_ref)^2 + w_l (l_k - L)^2
-    (k = 0..N-1) that the QP drops (it only changes q). Candidate lanes are ranked
+    (k = 1..N, the predicted states) that the QP drops (it only changes q). Candidate lanes are ranked
     by objective value, so it must be added back: without it the l_target = -3.5 m
     candidate was credited N w_l L^2 = 1960 and won even on an empty road, i.e. the
     coupled planners changed lane without any reason (found 2026-11-25)."""

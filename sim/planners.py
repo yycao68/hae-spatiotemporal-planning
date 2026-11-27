@@ -323,6 +323,9 @@ def within_budget(lon, lat, budget=8.0, tol=5e-3):
 
 
 class DecoupledBaseline:
+    # AxisQP compiles its CVXPY problem on the first solve: the first cycle of a
+    # fresh instance pays it (benchmark.aggregate leaves that cycle out)
+    FIRST_SOLVE_COMPILES = True
     name = "Decoupled (DP + PJ-Path + PJ-Speed)"
 
     def __init__(self, model, v_des=16.7):
@@ -443,6 +446,7 @@ class DecoupledBaseline:
 #  2/3. Single-stage spatiotemporal QP (+ optional HAE)
 # --------------------------------------------------------------------------- #
 class SingleStage:
+    FIRST_SOLVE_COMPILES = True      # AxisQP (see DecoupledBaseline)
     name = "Single-stage spatiotemporal QP (no HAE)"
     use_hae = False
 

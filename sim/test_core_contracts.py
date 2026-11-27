@@ -1017,8 +1017,8 @@ class ReportingContracts(unittest.TestCase):
             if value is not None:
                 self.assertGreaterEqual(value[0], 0.)
                 self.assertGreaterEqual(value[1], value[0])
-        # every cycle of an episode instance counts (the t = 0 cycle too); only a
-        # single-call (warm-up) instance is excluded (2026-11-26)
+        # every cycle of every instance counts, a one-cycle episode too: there is no
+        # warm-up instance any more (39e4743; twelfth code review)
         with patch.object(ssc_compare, 'INSTANCES', []):
             planner = ssc_compare.CountingSSC(common.TripleIntegrator())
             scene = scenarios.make_scenario_A()
@@ -1026,7 +1026,8 @@ class ReportingContracts(unittest.TestCase):
             for cycle in range(2):
                 _, _, info = planner.plan(scene, [0.,scene.ego_v,0.], np.zeros(3), cycle*.2)
                 statuses.append(info['status'])
-            ssc_compare.CountingSSC(common.TripleIntegrator()).plan(scene, [0.,scene.ego_v,0.], np.zeros(3), 0.)
+            _, _, info = ssc_compare.CountingSSC(common.TripleIntegrator()).plan(scene, [0.,scene.ego_v,0.], np.zeros(3), 0.)
+            statuses.append(info['status'])
             self.assertEqual(ssc_compare.episode_statuses(), collections.Counter(statuses))
 
     def test_paper_table_dispatch_and_claim_gate(self):

@@ -40,8 +40,19 @@ class Watched:
         self.inner, self.monitor = planner, StepMonitor(label)
         self.prev = None            # (input lon, input lat, planned lon[0], planned lat[0], t)
 
+    _OWN = ("inner", "monitor", "prev")
+
     def __getattr__(self, name):
         return getattr(self.inner, name)
+
+    def __setattr__(self, name, value):
+        # the harnesses reset planner state between episodes (stagnation, last_s,
+        # l1_active, aeb_latched): those writes must reach the wrapped planner, not
+        # the wrapper (twelfth code review, finding 9)
+        if name in self._OWN:
+            object.__setattr__(self, name, value)
+        else:
+            setattr(self.inner, name, value)
 
     def reset(self):
         self.prev = None
@@ -64,6 +75,10 @@ class Watched:
                     or np.max(np.abs(x_lat[:3] - plan_lat[:3])) > self.OFF_PLAN_TOL):
                 self.monitor.counts["off_plan"] += 1
                 self.monitor.first.setdefault("off_plan", round(float(t0), 3))
+                if self.monitor.strict:
+                    from invariants import InvariantViolation
+                    raise InvariantViolation(f"{self.monitor.label} t={t0}: off_plan "
+                                             f"{np.round(x_lon, 4)} vs planned {np.round(plan_lon, 4)}")
         lon, lat, info = self.inner.plan(scn, X0_lon, X0_lat, t0)
         rows = (None, None)
         if lon is not None and lat is not None and len(lon) and len(lat):

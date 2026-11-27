@@ -80,6 +80,7 @@ def rollout_bicycle(planner, scn, dt=DT_EXEC):
     for _ in range(n_steps):
         X_lon = np.array([plant.x, velocity[0], acceleration[0]])
         X_lat = np.array([plant.y, velocity[1], acceleration[1]])
+        scn.__dict__.pop("_state_cache", None)      # within-cycle memo only (scenarios.ob_state)
         lon_traj, lat_traj, info = planner.plan(scn, X_lon, X_lat, t)
         escape_level = max(escape_level, info.get("escape_level", 0))
 

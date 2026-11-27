@@ -1,4 +1,7 @@
-"""Peak jerk with and without the 8 m/s^3 actuator rate limit of benchmark.rollout (10 seeds, noise 0.2)."""
+"""OBSOLETE since f3f63a7: benchmark.rollout no longer rate-limits the recorded
+acceleration (J_ACT removed), so both columns are the executed peak jerk (the
+first excludes the at-rest reset step, the second does not). Kept for reference.
+Peak jerk with and without the at-rest exclusion (10 seeds, noise 0.2)."""
 import sys, numpy as np; np.seterr(all="ignore"); sys.path.insert(0, '.')
 from common import TripleIntegrator
 from benchmark import rollout, DT_EXEC
@@ -12,7 +15,7 @@ def main():
     m = TripleIntegrator(N=40, dt=0.2)
     P = [("decoupled", DecoupledBaseline), ("soft", CoupledSoftConstrained), ("single_fb", CoupledSingleFallback),
          ("noHAE", CoupledSingleStage), ("SSC", SSCPlanner), ("HAE", CoupledSingleStageHAE)]
-    print("scenario  planner    recorded(clipped)  true peak jerk  [median over 10 seeds]")
+    print("scenario  planner    recorded(rollout)  true peak jerk  [median over 10 seeds]")
     for tag, fac in [("A",make_scenario_A),("B",make_scenario_B),("C",make_scenario_C),("D",make_scenario_D),("E",make_scenario_E)]:
         for name, cls in P:
             rec, raw = [], []

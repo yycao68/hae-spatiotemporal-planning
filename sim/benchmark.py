@@ -155,9 +155,11 @@ def rollout(planner, scn):
 def aggregate(planner_cls, scn_factory, n_mc=60, noise=0.20, seed0=0):
     model = TripleIntegrator(N=40, dt=0.2)
     # No warm-up on a throw-away instance (it compiled nothing the per-episode
-    # planners use); instead each episode's first cycle, which pays the
-    # per-instance compile / setup, is left out of the latency statistics (full
-    # code review 2026-11-27, findings 1 / 17).
+    # planners use). For planners that compile on their first solve
+    # (FIRST_SOLVE_COMPILES: the CVXPY AxisQP ones) each episode's first cycle is
+    # left out of the latency statistics; the others (DirectCoupledOSQP is set up
+    # in __init__, SSC builds per call) keep every cycle -- dropping their t = 0
+    # cycle biased their tail low (twelfth code review, finding 7).
 
     succ = 0
     all_lat, jerks, iso_l, iso_t = [], [], [], []
@@ -171,7 +173,9 @@ def aggregate(planner_cls, scn_factory, n_mc=60, noise=0.20, seed0=0):
         r = rollout(planner, scn)
         succ += int(r["success"])
         lat = list(r["latencies"])
-        all_lat.extend(lat[1:] or lat)              # first cycle: per-instance setup
+        if getattr(planner, "FIRST_SOLVE_COMPILES", False):
+            lat = lat[1:] or lat                    # first cycle: the compile
+        all_lat.extend(lat)
         jerks.append(r["max_jerk"]); iso_l.append(r["iso_lon"]); iso_t.append(r["iso_lat"])
         n_escape += int(r["escaped"]); n_aeb += int(r["aeb"])
         for level in r["escape_levels_used"]:

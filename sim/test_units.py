@@ -934,6 +934,21 @@ class TwelfthReviewFixes(unittest.TestCase):
         self.assertEqual(CoupledAsyncHAE.ESCAPE_MS, 100.)
 
 
+class GoldenWrapperWrites(unittest.TestCase):
+    def test_resets_reach_the_wrapped_planner_and_strict_raises_off_plan(self):
+        import golden
+        from invariants import InvariantViolation
+        inner = SimpleNamespace(stagnation=5, plan=lambda *a: (np.array([[2., 10., 0.]] * 40), np.zeros((40, 3)), {}))
+        w = golden.Watched(inner, "probe")
+        w.stagnation = 0
+        self.assertEqual(inner.stagnation, 0)
+        with patch.dict("os.environ", {"HAE_STRICT": "1"}):
+            w = golden.Watched(inner, "probe")
+            w.plan(None, [0., 10., 0.], np.zeros(3), 0.)
+            with self.assertRaises(InvariantViolation):
+                w.plan(None, [2.3, 10., 0.], np.zeros(3), .2)
+
+
 class GammaVsContact(unittest.TestCase):
     def test_outside_gamma_is_not_necessarily_a_contact(self):
         from reachability import (certified_stop, contact_unavoidable, worst_stop_distance,
@@ -954,8 +969,11 @@ class LatencyWarmup(unittest.TestCase):
             return dict(success=True, latencies=[100., 1., 1., 1.], max_jerk=0., iso_lon=0., iso_lat=0.,
                         escaped=False, aeb=False, escape_levels_used=[])
         with patch.object(benchmark, "rollout", side_effect=fake):
-            r = benchmark.aggregate(lambda m: SimpleNamespace(plan=lambda *a: None), S.make_scenario_A, n_mc=3)
-        self.assertEqual(r["p99"], 1.)                                      # setup cycle excluded
+            r = benchmark.aggregate(lambda m: SimpleNamespace(plan=lambda *a: None, FIRST_SOLVE_COMPILES=True),
+                                    S.make_scenario_A, n_mc=3)
+            kept = benchmark.aggregate(lambda m: SimpleNamespace(plan=lambda *a: None), S.make_scenario_A, n_mc=3)
+        self.assertEqual(r["p99"], 1.)                                      # compile cycle excluded
+        self.assertGreater(kept["p99"], 1.)                                 # no compile: every cycle counts
 
     def test_rollout_clears_the_prediction_memo_each_cycle(self):
         from benchmark import rollout

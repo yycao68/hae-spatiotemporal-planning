@@ -76,8 +76,10 @@ class CoupledSpatiotemporalQP:
         cost = 0
         cons = [self.X[:, 0] == self.x0]
         for k in range(N):
-            cost += w_v * cp.square(self.X[1, k] - self.ref_v)   # speed track
-            cost += w_l * cp.square(self.X[3, k])                # stay near lane center
+            # tracking on the predicted states X[:, 1..N], as the shipped coupled QP
+            # (bf49421; the kernel penalized the fixed X[:, 0] and left X[:, N] free)
+            cost += w_v * cp.square(self.X[1, k + 1] - self.ref_v)   # speed track
+            cost += w_l * cp.square(self.X[3, k + 1])                # stay near lane center
             cost += w_j * cp.sum_squares(self.U[:, k])           # jerk
             cons += [self.X[:, k + 1] == self.A @ self.X[:, k] + self.B @ self.U[:, k]]
             cons += [self.X[1, k] >= 0.0, self.X[1, k] <= 33.33]      # speed
@@ -95,7 +97,7 @@ class CoupledSpatiotemporalQP:
                          self.X[3, k + 1] >= self.l_min[k] - self.sig[1, j],
                          self.X[3, k + 1] <= self.l_max[k] + self.sig[1, j]]
         # HAE: pure first-order linear cost on longitudinal station (changes q only)
-        cost += self.c_hae @ self.X[0, :N]
+        cost += self.c_hae @ self.X[0, 1:N + 1]
 
         self.prob = cp.Problem(cp.Minimize(cost), cons)
         assert self.prob.is_dpp(), "problem must be DPP for parameterized reuse"

@@ -38,11 +38,10 @@ INSTANCES = []                      # per-instance status lists of the current t
 
 
 class CountingSSC(SSCPlanner):
-    """Records the status of every cycle per instance. scenario_success warms up one
-    throwaway instance (a single call) and builds a fresh instance per episode, so
-    instances with a single call are the warm-up and are excluded. Before
-    2026-11-26 the first call of EVERY instance was skipped, i.e. each episode's
-    real t = 0 cycle (the per-episode warm-up it assumed was removed in 175b544)."""
+    """Records the status of every cycle per instance (one instance per episode).
+    scenario_success no longer warms up a throw-away instance (39e4743), so every
+    instance is an episode and every cycle counts; the former single-call filter
+    would now drop a genuine one-cycle episode (twelfth code review)."""
     def plan(self, *a, **k):
         lon, lat, info = super().plan(*a, **k)
         if not hasattr(self, "_statuses"):
@@ -53,7 +52,7 @@ class CountingSSC(SSCPlanner):
 
 
 def episode_statuses():
-    return collections.Counter(s for st in INSTANCES if len(st) > 1 for s in st)
+    return collections.Counter(s for st in INSTANCES for s in st)
 
 
 def main():

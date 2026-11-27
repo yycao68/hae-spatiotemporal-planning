@@ -15,7 +15,7 @@ Every cell is run with
     * the decoupled baseline, the coupled QP without HAE, SSC, and the coupled QP + HAE (synchronous, the
       configuration of Table II).
 Success = no collision (as for B / E in the paper; a stop is an acceptable outcome). Also recorded per cell:
-HAE's highest level, whether the ego came to a stop, peak jerk (actuator-limited, as in the tables), minimum gap.
+HAE's highest level, whether the ego came to a stop, peak jerk (of the executed acceleration, as in the tables; common.peak_jerk), minimum gap.
 
 Run:  python3 robustness_map.py [--workers 8]   -> robustness_map.json, figs/robustness_map.png (~10 min)
 """
