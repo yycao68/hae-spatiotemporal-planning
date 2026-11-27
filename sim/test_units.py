@@ -856,6 +856,20 @@ class LaneChangeFollower(unittest.TestCase):
                                             current_lane=corridor_lane(0., ADJ_LANE)).s_lb_hard)
 
 
+class NuplanEscapeTiming(unittest.TestCase):
+    def test_safety_matrix_uses_a_fixed_escape_delay(self):
+        import nuplan_replay as R
+        from async_coupled_planner import CoupledAsyncHAE
+        saved = CoupledAsyncHAE.ESCAPE_MS
+        try:
+            R._init(dict(d0=R.DEFAULT_D0))
+            self.assertEqual(CoupledAsyncHAE.ESCAPE_MS, 100.)
+            R._init(dict(d0=R.DEFAULT_D0, escape_ms=0.))
+            self.assertIsNone(CoupledAsyncHAE.ESCAPE_MS)               # wall clock on request
+        finally:
+            CoupledAsyncHAE.ESCAPE_MS = saved
+
+
 class CoupledCostIndexing(unittest.TestCase):
     """Tracking / HAE costs on the predicted states X[:, 1..N], like the corridor
     rows (code review 2026-11-27: X[:, 0] was penalized and X[:, N] untracked)."""

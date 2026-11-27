@@ -1013,6 +1013,7 @@ def make_planners(names):
 
 
 _CFG = {}
+ESCAPE_MS_DEFAULT = 100.0
 
 
 def _init(cfg):
@@ -1028,6 +1029,14 @@ def _init(cfg):
     # infeasible (diagnosed 2026-11-22); 0.2 m keeps them out.
     scenarios.EGO_HALF_W = 0.5 * EGO_W
     scenarios.LAT_BUFFER = cfg.get("lat_buffer", LAT_BUFFER)
+    # async HAE's escape delay: a fixed model (default 100 ms) so that the safety
+    # matrix does not depend on machine load (9 workers, the other machine, the
+    # backstop solver); escape_ms = 0 restores the measured wall-clock time. The
+    # reported latencies are wall-clock either way (user's choice 2026-11-27, full
+    # code review finding 2).
+    from async_coupled_planner import CoupledAsyncHAE
+    escape_ms = float(cfg.get("escape_ms", ESCAPE_MS_DEFAULT))
+    CoupledAsyncHAE.ESCAPE_MS = escape_ms if escape_ms > 0 else None
 
 
 def run_log(db):
@@ -1064,19 +1073,22 @@ def main():
     ap.add_argument("--d0", type=float, default=DEFAULT_D0)
     ap.add_argument("--lat-buffer", type=float, default=LAT_BUFFER)
     ap.add_argument("--planners", default="decoupled,no_hae,hae,async_hae,ssc")
+    ap.add_argument("--escape-ms", type=float, default=ESCAPE_MS_DEFAULT,
+                    help="async HAE escape delay model in ms (0 = measured wall-clock time)")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     if args.logs < 0:
         ap.error("--logs must be nonnegative")
     if not args.out and (args.logs or args.planners != ap.get_default("planners")
                          or args.lat_buffer != LAT_BUFFER
+                         or args.escape_ms != ESCAPE_MS_DEFAULT
                          # the default margin 1.6620000000000004 is canonical (file d01.66);
                          # before 2026-11-26 it failed this test, so every default run aborted
                          or (args.d0 != DEFAULT_D0 and (float(f"{args.d0:.2f}") != args.d0
                                                        or f"{args.d0:.2f}" == f"{DEFAULT_D0:.2f}"))):
         ap.error("specify --out for partial or noncanonical replay settings")
     cfg = dict(pred=args.pred, agents=args.agents, d0=args.d0, lat_buffer=args.lat_buffer,
-               planners=args.planners.split(","))
+               planners=args.planners.split(","), escape_ms=args.escape_ms)
     out = args.out or os.path.join(
         HERE, "nuplan_results", f"{args.pred}_{args.agents}_d0{args.d0:.2f}.json")
     dbs = sorted(glob.glob(os.path.join(DB_DIR, "*.db")))
