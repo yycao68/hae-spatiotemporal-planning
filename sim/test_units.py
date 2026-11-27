@@ -441,6 +441,18 @@ class QPBackends(unittest.TestCase):
             X2, status, _ = ref.solve(np.array([5., 14., 0., 0., 0., 0.]), lb, ub, EGO_LANE, 14.)
         self.assertIsNone(X2)
 
+    def test_release_from_a_held_stop_does_not_fire_l1(self):
+        from coupled_planner import CoupledSingleStageHAE
+        planner = CoupledSingleStageHAE(MODEL)
+        line = SimpleNamespace(all_lanes=True, state=lambda t: (6.5 + .1, 0., 0.), follows=False)
+        held = Scenario("A_held", 0., 0., [line], False, desired_speed=10.)
+        for k in range(15):                                              # waiting at the line, 3 s
+            planner.plan(held, np.array([0., 0., 0.]), np.zeros(3), .2 * k)
+        self.assertEqual(planner.stagnation, 0)
+        _, _, info = planner.plan(Scenario("A_free", 0., 0., [], False, desired_speed=10.),
+                                  np.array([0., 0., 0.]), np.zeros(3), 3.)
+        self.assertEqual(info["escape_level"], 0)
+
     def test_pull_away_at_the_accel_limit_is_accepted(self):
         from coupled_planner import DirectCoupledOSQP, CoupledQP
         lb, ub = np.full(40, -1e4), np.full(40, 1e4)

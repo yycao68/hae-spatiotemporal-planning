@@ -448,13 +448,15 @@ class SingleStage:
                 info["escape_level"] = max(info["escape_level"], 2)
 
         # stagnation watchdog (HAE L1)
-        if self.last_s is not None and abs(ego_s - self.last_s) < 0.02:
+        from coupled_planner import road_clear          # (lazy: coupled_planner imports this module)
+        clear_ahead = road_clear(scn, t0, ego_s, X0_lat[0], 2.5, 30.0)
+        if not clear_ahead:                             # held: not a stall (as the coupled planner)
+            self.stagnation = 0
+        elif self.last_s is not None and abs(ego_s - self.last_s) < 0.02:
             self.stagnation += 1
         else:
             self.stagnation = max(0, self.stagnation - 1)
         self.last_s = ego_s
-        from coupled_planner import road_clear          # (lazy: coupled_planner imports this module)
-        clear_ahead = road_clear(scn, t0, ego_s, X0_lat[0], 2.5, 30.0)
         predicted_stagnation = lon_traj is not None and lon_traj[K_STALL, 1] < 0.5
         if (self.use_hae and self.max_escape_level >= 1 and feasible and not info["escaped"]
                 and clear_ahead and (self.stagnation >= 3 or predicted_stagnation)):

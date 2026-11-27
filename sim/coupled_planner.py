@@ -782,12 +782,19 @@ class CoupledSingleStage:
                 info["escape_level"] = max(info["escape_level"], 2)
 
         # L1: stagnation watchdog (pure linear-cost injection)
-        if self.last_s is not None and abs(ego_s - self.last_s) < self.STALL_DS:
+        # stagnation counts only on a clear road (a stall without a reason): held at
+        # a stop line or in a queue the counter is reset, so a release does not
+        # fire L1 although the nominal plan already moves off. Before 2026-11-26 it
+        # kept counting while held (15 at a 3 s release); the async oracle resets
+        # it before every call, so the two schedules now agree.
+        clear_ahead = road_clear(scn, t0, ego_s, X0_lat[0], self.CLEAR_LAT, self.CLEAR_RANGE)
+        if not clear_ahead:
+            self.stagnation = 0
+        elif self.last_s is not None and abs(ego_s - self.last_s) < self.STALL_DS:
             self.stagnation += 1
         else:
             self.stagnation = max(0, self.stagnation - 1)
         self.last_s = ego_s
-        clear_ahead = road_clear(scn, t0, ego_s, X0_lat[0], self.CLEAR_LAT, self.CLEAR_RANGE)
         predicted_stall = X is not None and X[1, min(9, self.m.N)] < self.STALL_V
         if (self.use_hae and self.max_escape_level >= 1 and feas and not info["escaped"]
                 and clear_ahead and (self.stagnation >= self.STALL_COUNT or predicted_stall)):
