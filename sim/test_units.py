@@ -1,0 +1,331 @@
+"""Unit tests of the core building blocks that the contract / regression suites do
+not exercise directly: lane geometry, scenario perturbation, corridor bounds, the
+shared-budget brake and its pieces, the async triggers and hysteresis, the SSC
+corridor, the QP backends' agreement, reachability and the replay helpers.
+
+Run:  python3 -m unittest test_units
+"""
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import numpy as np
+
+import common
+import scenarios as S
+from common import TripleIntegrator, collision, LON_MARGIN, LAT_HALF
+from scenarios import (EGO_LANE, ADJ_LANE, Obstacle, Scenario, build_homotopy, corridor_lane,
+                       lane_clear_dist, lateral_overlap, nearest_lane, reach_max, _in_lane, _pert)
+
+np.seterr(all="ignore")
+MODEL = TripleIntegrator(N=40, dt=0.2)
+
+
+def scene(obstacles, allow_lc=False, v=16.7):
+    return Scenario("unit", 0.0, v, list(obstacles), allow_lc)
+
+
+class LaneGeometry(unittest.TestCase):
+    def test_nearest_lane_and_midpoint_tie(self):
+        self.assertEqual(nearest_lane(0.4), EGO_LANE)
+        self.assertEqual(nearest_lane(-3.0), ADJ_LANE)
+        self.assertEqual(nearest_lane(ADJ_LANE / 2), EGO_LANE)       # tie -> ego lane
+
+    def test_in_lane_threshold_equals_lane_clear_dist(self):
+        d = lane_clear_dist()
+        self.assertTrue(_in_lane(d - 1e-6, 0.0))
+        self.assertFalse(_in_lane(d + 1e-6, 0.0))
+        self.assertAlmostEqual(lane_clear_dist(0.5), S.EGO_HALF_W + 0.5 + S.LAT_BUFFER)
+
+    def test_corridor_lane_keeps_left_lane_only_while_overlapping(self):
+        self.assertEqual(corridor_lane(-0.5, ADJ_LANE), EGO_LANE)     # still overlaps ego lane
+        self.assertEqual(corridor_lane(ADJ_LANE, ADJ_LANE), ADJ_LANE)  # fully across
+        self.assertEqual(corridor_lane(0.0, EGO_LANE), ADJ_LANE if abs(ADJ_LANE) < lane_clear_dist()
+                         else EGO_LANE)
+
+    def test_lateral_overlap_uses_true_widths_without_buffer(self):
+        ob = SimpleNamespace()
+        self.assertTrue(lateral_overlap(ob, 1.99, 0.0))
+        self.assertFalse(lateral_overlap(ob, 2.0, 0.0))
+        self.assertTrue(lateral_overlap(SimpleNamespace(half_w=2.0), 2.9, 0.0))
+
+    def test_hold_width_matches_synthetic_collision_box(self):
+        self.assertEqual(common.hold_width(SimpleNamespace()), LAT_HALF)
+        self.assertEqual(common.hold_width(SimpleNamespace(half_w=0.5)), S.EGO_HALF_W + 0.5)
+
+    def test_collision_is_symmetric_and_strict(self):
+        self.assertTrue(collision(0., 0., 4.49, 1.99))
+        self.assertFalse(collision(0., 0., 4.5, 0.))
+        self.assertFalse(collision(0., 0., 0., 2.0))
+        self.assertEqual(collision(1., 2., 3., 2.5), collision(3., 2.5, 1., 2.))
+
+
+class ScenarioPerturbation(unittest.TestCase):
+    def test_pert_is_multiplicative_within_bounds(self):
+        rng = np.random.default_rng(0)
+        f = _pert(rng, 0.2)
+        draws = np.array([f() for _ in range(2000)])
+        self.assertTrue(np.all((draws >= 0.8) & (draws <= 1.2)))
+        self.assertGreater(draws.std(), 0.05)
+        self.assertEqual(_pert(None, 0.2)(), 1.0)
+        self.assertEqual(_pert(np.random.default_rng(0), 0.0)(), 1.0)
+
+    def test_scenario_b_parameters_stay_within_twenty_percent(self):
+        nominal = S.make_scenario_B().obstacles[0]
+        for seed in range(20):
+            ob = S.make_scenario_B(rng=np.random.default_rng(seed), noise=0.2).obstacles[0]
+            for name in ("s0", "v", "t_cut"):
+                ratio = getattr(ob, name) / getattr(nominal, name)
+                self.assertTrue(0.8 - 1e-12 <= ratio <= 1.2 + 1e-12, (seed, name, ratio))
+
+
+class CorridorBounds(unittest.TestCase):
+    def test_leader_sets_upper_bound_with_margin(self):
+        lead = Obstacle(s0=30., v=10., lane0=EGO_LANE)
+        h = build_homotopy(scene([lead]), 0., 0., EGO_LANE, MODEL)
+        for k in range(MODEL.N):
+            s_o = lead.state((k + 1) * MODEL.dt)[0]
+            self.assertAlmostEqual(h.s_ub[k], s_o - LON_MARGIN)
+        self.assertTrue(np.all(h.s_lb < -1e3))
+
+    def test_other_lane_obstacle_does_not_bound_stay_candidate(self):
+        h = build_homotopy(scene([Obstacle(s0=10., v=5., lane0=ADJ_LANE)]), 0., 0., EGO_LANE, MODEL,
+                           current_lane=EGO_LANE, ego_l=0.)
+        self.assertTrue(np.all(h.s_ub > 1e3))
+
+    def test_follower_sets_lower_bound_capped_by_reachability(self):
+        follower = Obstacle(s0=-20., v=25., lane0=EGO_LANE)
+        x_lon = np.array([0., 16.7, 0.])
+        rear = (0.0, reach_max(x_lon, MODEL))
+        h = build_homotopy(scene([follower]), 0., 0., EGO_LANE, MODEL, rear=rear, ego_l=0.)
+        lb_raw = np.array([follower.state((k + 1) * MODEL.dt)[0] + LON_MARGIN for k in range(MODEL.N)])
+        np.testing.assert_allclose(h.s_lb, np.minimum(lb_raw, rear[1]))
+
+    def test_swept_corridor_is_a_static_wall(self):
+        lead = Obstacle(s0=30., v=10., lane0=EGO_LANE)
+        h = build_homotopy(scene([lead]), 0., 0., EGO_LANE, MODEL, swept=True)
+        self.assertTrue(np.allclose(h.s_ub, h.s_ub[0]))
+        self.assertAlmostEqual(h.s_ub[0], lead.state(MODEL.dt)[0] - LON_MARGIN)   # step 1 = t 0.2 s
+
+    def test_alongside_obstacle_does_not_bound_but_merging_one_does(self):
+        alongside = Obstacle(s0=1., v=16.7, lane0=-2.2)                  # beside, inside the buffer
+        h = build_homotopy(scene([alongside]), 0., 0., EGO_LANE, MODEL, ego_l=0.)
+        self.assertTrue(np.all(h.s_ub > 1e3))
+        merging = Obstacle(s0=1., v=16.7, lane0=-2.2, t_cut=0.4, lane1=EGO_LANE)
+        h = build_homotopy(scene([merging]), 0., 0., EGO_LANE, MODEL, ego_l=0.)
+        self.assertLess(h.s_ub.min(), 1e3)
+
+    def test_reach_max_is_an_upper_bound_of_feasible_motion(self):
+        x = np.array([0., 10., -2.])
+        reach = reach_max(x, MODEL, backoff=0.0)
+        for jerks in (np.full(40, 5.), np.zeros(40), np.full(40, -5.)):
+            traj = MODEL.propagate(x, jerks)
+            accel = np.minimum(traj[:, 2], 3.0)
+            self.assertTrue(np.all(traj[accel == traj[:, 2], 0] <= reach[accel == traj[:, 2]] + 1e-9))
+
+
+class BrakeComponents(unittest.TestCase):
+    def test_budget_brake_keeps_budget_and_never_reverses(self):
+        from coupled_planner import _budget_brake
+        a_lat = np.r_[np.linspace(-1.6, -3., 4), np.linspace(-3., 0., 4), np.zeros(32)]
+        lon = _budget_brake(MODEL, np.array([0., 12., 0.]), a_lat)
+        self.assertTrue(np.all(np.abs(lon[:, 2]) + np.abs(a_lat) <= 8. + 1e-9))
+        self.assertTrue(np.all(np.diff(lon[:, 0]) >= -1e-12))
+        self.assertTrue(np.all(lon[:, 1] >= 0.))
+        self.assertEqual(lon[-1, 1], 0.)
+        moving = np.r_[True, lon[:-1, 1] > 0.] & (lon[:, 1] > 0.)    # the stop step resets a to 0
+        steps = np.abs(np.diff(np.r_[0., lon[:, 2]]))[moving]
+        self.assertTrue(np.all(steps <= 8. * MODEL.dt + 1e-9))
+
+    def test_budget_brake_rejects_entry_over_budget(self):
+        from coupled_planner import _budget_brake
+        self.assertIsNone(_budget_brake(MODEL, np.array([0., 12., -8.]), np.full(40, -3.)))
+
+    def test_lateral_stop_ramps_end_at_rest_within_limits(self):
+        from planners import lateral_stop_ramps
+        initial = np.array([1., 1.2, 0.5])
+        ramps = list(lateral_stop_ramps(MODEL, initial, 3.0, 8.0))
+        self.assertTrue(ramps)
+        first = ramps[0]
+        self.assertEqual(first[-1, 1], 0.); self.assertEqual(first[-1, 2], 0.)
+        jerks = np.diff(np.r_[initial[2], first[:, 2]]) / MODEL.dt
+        self.assertLessEqual(np.abs(jerks).max(), 8. + 1e-9)
+        self.assertLessEqual(np.abs(first[:, 2]).max(), 3. + 1e-9)
+        stop = int(np.argmax(first[:, 1] == 0.))
+        np.testing.assert_allclose(first[:stop + 1], MODEL.propagate(initial, jerks)[:stop + 1], atol=1e-9)
+
+    def test_settle_or_brake_respects_budget_against_coast(self):
+        from planners import settle_or_brake, coast_trajectory
+        lon0, lat0 = np.array([0., 10., 0.]), np.array([1., 1., 0.])
+        lon, lat = settle_or_brake(MODEL, lon0, lat0, coast_trajectory(MODEL, lon0))
+        self.assertTrue(np.all(np.abs(lon[:, 2]) + np.abs(lat[:, 2]) <= 8. + 1e-9))
+        self.assertEqual(lat[-1, 1], 0.)
+
+    def test_brake_state_is_the_coupled_brake(self):
+        from coupled_planner import _brake_state, coupled_brake
+        x6 = np.array([5., 14., -1., 0.8, 0.6, 0.])
+        X6 = _brake_state(MODEL, x6[:3], x6)
+        lon, lat = coupled_brake(MODEL, x6[:3], x6[3:])
+        np.testing.assert_array_equal(X6[:, 0], x6)
+        np.testing.assert_array_equal(X6[0:3, 1:].T, lon)
+        np.testing.assert_array_equal(X6[3:6, 1:].T, lat)
+
+
+class QPBackends(unittest.TestCase):
+    def test_accel_floor_relaxes_only_below_comfort(self):
+        from coupled_planner import accel_floor
+        np.testing.assert_array_equal(accel_floor(-2., -5., 5., 0.2, 4), np.full(4, -5.))
+        np.testing.assert_allclose(accel_floor(-8., -5., 5., 0.2, 5), [-8., -7., -6., -5., -5.])
+
+    def test_steering_caps_never_bind_current_lateral_accel(self):
+        from coupled_planner import steering_caps
+        cap, jcap = steering_caps(np.array([0., 2., 0., 0., 0., 4.9]), 0., 8.)
+        self.assertGreaterEqual(cap, 4.9)
+        self.assertLessEqual(jcap, 8.)
+        slow, _ = steering_caps(np.array([0., 1., 0., 0., 0., 0.]), 0., 8.)
+        fast, _ = steering_caps(np.array([0., 20., 0., 0., 0., 0.]), 20., 8.)
+        self.assertLess(slow, fast)
+
+    def test_direct_osqp_matches_the_reference_formulation(self):
+        # the hand-built OSQP problem must be the CVXPY formulation: compare with
+        # that formulation solved to high accuracy (interior point), and the
+        # objectives (incl. the dropped tracking constants) of both backends
+        import cvxpy as cp
+        from coupled_planner import DirectCoupledOSQP, CoupledQP
+        lead = Obstacle(s0=40., v=8., lane0=EGO_LANE)
+        h = build_homotopy(scene([lead]), 0., 0., EGO_LANE, MODEL)
+        x6 = np.array([0., 14., 0., 0., 0., 0.])
+        direct = DirectCoupledOSQP(MODEL)
+        Xd, _, _ = direct.solve(x6, h.s_lb, h.s_ub, EGO_LANE, 14., backstop=False)
+        ref = CoupledQP(MODEL)
+        Xr, _, _ = ref.solve(x6, h.s_lb, h.s_ub, EGO_LANE, 14.)
+        self.assertIsNotNone(Xd); self.assertIsNotNone(Xr)
+        self.assertGreaterEqual(ref.obj_val, direct.obj_val - 1e-6)   # fast path is not worse
+        ref.prob.solve(solver=cp.CLARABEL)
+        exact = float(ref.prob.value) + ref._obj_const()
+        self.assertAlmostEqual(direct.obj_val, exact, delta=1e-5 * abs(exact))
+        np.testing.assert_allclose(Xd, np.array(ref.X.value), atol=2e-3)
+
+    def test_footprint_consistent_plan_satisfies_its_own_corridor(self):
+        from coupled_planner import make_qp, solve_footprint_consistent, corridor_satisfied
+        qp = make_qp(MODEL)
+        lead = Obstacle(s0=25., v=6., lane0=EGO_LANE)
+        scn = scene([lead])
+        x6 = np.array([0., 12., 0., 0., 0., 0.])
+        build = lambda path: build_homotopy(scn, 0., 0., EGO_LANE, MODEL, ego_l_path=path, ego_l=0.)
+        homo, X, _ = solve_footprint_consistent(qp, build, x6, EGO_LANE, 12.)
+        self.assertIsNotNone(X)
+        self.assertTrue(corridor_satisfied(qp, X, build(X[3, 1:])))
+
+
+class AsyncTriggers(unittest.TestCase):
+    def setUp(self):
+        from async_coupled_planner import CoupledAsyncHAE
+        self.p = CoupledAsyncHAE(MODEL)
+
+    def _plan(self, v):
+        X = np.zeros((6, MODEL.N + 1)); X[1] = v
+        return X
+
+    def test_stall_trigger_needs_clear_road(self):
+        clear = scene([])
+        self.assertTrue(self.p._stalled(clear, [0., 0., 0.], [0., 0., 0.], 0., self._plan(0.1)))
+        self.assertFalse(self.p._stalled(clear, [0., 0., 0.], [0., 0., 0.], 0., self._plan(5.)))
+        blocked = scene([Obstacle(s0=10., v=0., lane0=EGO_LANE)])
+        self.assertFalse(self.p._stalled(blocked, [0., 0., 0.], [0., 0., 0.], 0., self._plan(0.1)))
+
+    def test_slow_progress_trigger_needs_lane_change(self):
+        ratio = self.p._oracle.L2_RATIO
+        slow = self._plan(0.9 * ratio * 16.7)
+        self.assertTrue(self.p._slow_progress(scene([], allow_lc=True), slow, 16.7))
+        self.assertFalse(self.p._slow_progress(scene([], allow_lc=False), slow, 16.7))
+        self.assertFalse(self.p._slow_progress(scene([], allow_lc=True), self._plan(16.7), 16.7))
+
+    def test_deescalation_needs_five_clear_cycles(self):
+        self.p.mode = 2
+        good = (self._plan(16.7), False)
+        with patch.object(self.p, '_fast_solve', return_value=good), \
+                patch.object(self.p, '_stalled', return_value=False), \
+                patch.object(self.p, '_slow_progress', return_value=False):
+            modes = []
+            for _ in range(5):
+                self.p.plan(scene([]), np.array([0., 16.7, 0.]), np.zeros(3), 0.)
+                modes.append(self.p.mode)
+        self.assertEqual(modes, [2, 2, 2, 2, 0])
+
+    def test_cooldown_suppresses_progress_relaunch(self):
+        self.p.cooldown = 3
+        with patch.object(self.p, '_fast_solve', return_value=(self._plan(1.), False)), \
+                patch.object(self.p, '_slow_progress', return_value=True), \
+                patch.object(self.p._oracle, 'plan') as oracle:
+            _, _, info = self.p.plan(scene([], allow_lc=True), np.array([0., 16.7, 0.]), np.zeros(3), 0.)
+        oracle.assert_not_called()
+        self.assertEqual(info['status'], 'optimal')
+
+
+class SSCCorridor(unittest.TestCase):
+    def test_boxes_exclude_obstacle_over_each_segment(self):
+        from ssc_planner import SSCPlanner, H_SEG
+        p = SSCPlanner(MODEL)
+        lead = Obstacle(s0=30., v=8., lane0=EGO_LANE)
+        s_lo, s_hi, l_lo, l_hi = p._corridor(scene([lead]), np.array([0., 14., 0.]), 0., 0., EGO_LANE)
+        for i, hi in enumerate(s_hi):
+            s_min = min(lead.state(t)[0] for t in np.linspace(i * H_SEG, (i + 1) * H_SEG, 9))
+            self.assertLessEqual(hi, s_min - LON_MARGIN + 1e-9)
+
+    def test_lane_change_boxes_span_both_lanes_then_target(self):
+        from ssc_planner import SSCPlanner
+        p = SSCPlanner(MODEL)
+        _, _, l_lo, l_hi = p._corridor(scene([], allow_lc=True), np.array([0., 14., 0.]), 0., 0., ADJ_LANE)
+        self.assertLessEqual(l_lo[0], ADJ_LANE); self.assertGreaterEqual(l_hi[0], EGO_LANE)
+        self.assertLess(l_hi[-1], EGO_LANE)                     # only the target lane at the end
+
+
+class Reachability(unittest.TestCase):
+    def test_closed_form_stop_distance_matches_numeric(self):
+        import reachability as R
+        for v in (5., 16.7, 25.):
+            closed = R.l4_profile(v, 0., 0.)[1]
+            numeric = R.numeric_stop_distance(v, 0., 0.)
+            self.assertAlmostEqual(closed, numeric, delta=0.02)
+
+    def test_boundary_grows_with_speed_and_exceeds_nominal(self):
+        import reachability as R
+        g = [R.g_star(v) for v in (5., 10., 16.7, 25.)]
+        self.assertTrue(np.all(np.diff(g) > 0))
+        self.assertGreater(R.worst_stop_distance(16.7), R.nominal_stop_distance(16.7))
+        self.assertAlmostEqual(R.nominal_stop_distance(16.7), 25.45, delta=0.01)
+
+
+class ReplayHelpers(unittest.TestCase):
+    def test_shift_places_facing_end(self):
+        import nuplan_replay as replay
+        self.assertAlmostEqual(replay._shift(12.8, True), (12.8 - common.CAR_LEN) / 2)
+        self.assertAlmostEqual(replay._shift(12.8, False), -replay._shift(12.8, True))
+        self.assertLess(replay._shift(0.8, True), 0.)           # short object: no car-length margin
+
+    def test_cv_estimate_recovers_constant_velocity(self):
+        import nuplan_replay as replay
+        t = np.arange(-1.0, 0.01, 0.05)
+        hist = list(zip(t, 3. + 7. * t, 0.5 - 0.2 * t))
+        s, v, a, l, ld = replay.estimate(hist, 0., 1)
+        self.assertAlmostEqual(v, 7.); self.assertAlmostEqual(ld, -0.2); self.assertEqual(a, 0.)
+        _, v2, a2, _, _ = replay.estimate([(tt, tt ** 2, 0.) for tt in t], 0., 2)
+        self.assertAlmostEqual(a2, 2.); self.assertAlmostEqual(v2, 0., places=6)
+
+    def test_prediction_stops_without_reversing(self):
+        import nuplan_replay as replay
+        p = replay.Predicted(10., 4., -2., 0., 0., 4.5, 0.)
+        s = [p.state(t)[0] for t in np.linspace(0., 6., 61)]
+        self.assertTrue(np.all(np.diff(s) >= -1e-12))
+        self.assertAlmostEqual(s[-1] - s[0], 4.0, places=6)      # v^2 / (2|a|)
+
+    def test_margin_violation_thresholds(self):
+        from nuplan_analysis import margin_violation, GAP_MIN, TTC_MIN
+        self.assertFalse(margin_violation(dict(min_gap=GAP_MIN, min_ttc=TTC_MIN)))
+        self.assertTrue(margin_violation(dict(min_gap=GAP_MIN - 1e-3, min_ttc=np.inf)))
+        self.assertTrue(margin_violation(dict(min_gap=np.inf, min_ttc=TTC_MIN - 1e-3)))
+
+
+if __name__ == "__main__":
+    unittest.main()
