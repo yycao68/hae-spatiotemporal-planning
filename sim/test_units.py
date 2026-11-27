@@ -210,13 +210,20 @@ class BrakeComponents(unittest.TestCase):
             self.assertGreater(lat[0, 1], 0.)                            # not reset to 0 / to 0.3 v_s
             self.assertLessEqual(max(abs(lon[:, 2]) + abs(lat[:, 2])), 8. + 1e-9)
 
-    def test_l4_lateral_law_at_speed_uses_jerk_eight(self):
+    def test_l4_lateral_law_uses_the_low_speed_steering_caps(self):
         from coupled_planner import coupled_brake
         lon, lat = coupled_brake(MODEL, np.array([0., 16.7, 0.]), np.array([-1., 1.2, 0.]))
         jerks = np.abs(np.diff(np.r_[0., lat[:, 2]])) / MODEL.dt
-        self.assertGreater(jerks.max(), 5.36 + 1e-6)                    # not the 5 m/s floor cap
-        self.assertLessEqual(jerks.max(), 8. + 1e-9)
+        self.assertLessEqual(jerks.max(), 5.36 + 1e-2)                  # realizable at 5 m/s too
         self.assertLessEqual(np.abs(lat[:, 2]).max(), 3. + 1e-9)
+
+    def test_baseline_failure_keeps_its_longitudinal_model(self):
+        from planners import settle_or_brake, coast_trajectory
+        lon0, lat0 = np.array([0., 2., -5.]), np.array([-1., .5, 0.])
+        coast = coast_trajectory(MODEL, lon0)
+        lon, lat = settle_or_brake(MODEL, lon0, lat0, coast)
+        np.testing.assert_array_equal(lon, coast)                        # held -5, not a -6.4 brake
+        self.assertTrue(np.all(abs(lon[:, 2]) + abs(lat[:, 2]) <= 8. + 1e-9))
 
     def test_brake_state_is_the_coupled_brake(self):
         from coupled_planner import _brake_state, coupled_brake

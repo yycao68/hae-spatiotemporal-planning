@@ -937,11 +937,12 @@ def coupled_brake(model, lon_state, lat_state):
         return brake_primitive(model, lon_state, A_EMERGENCY, 8.0), lat
     velocity = np.array([lon_state[1], lat_state[1]])
     accel = np.array([lon_state[2], lat_state[2]])
-    # steering caps at the actual speed: ref_v = 0 pinned them to the 5 m/s floor
-    # (|j_l| <= 5.36, |a_l| <= 5.1 at every speed) before 2026-11-26; at speed the
-    # documented L4 lateral law |a_l| <= 3, |j_l| <= 8 now applies, and only a slow
-    # ego is limited further by its steering
-    alat_cap, jlat_cap = steering_caps(np.r_[lon_state, lat_state], float(lon_state[1]), 8.0)
+    # steering caps at the 5 m/s speed floor (ref_v = 0), as the L3 QP: the stop
+    # decelerates through low speed, where the steering allows only |j_l| <= 5.36,
+    # so these caps hold over the whole stop (L4 lateral law |a_l| <= min(A_LAT_STOP,
+    # cap) = 3, |j_l| <= 5.36). 8659d72 used the entry speed (jerk 8 at speed),
+    # which was not realizable once the ego had slowed (revised 2026-11-26).
+    alat_cap, jlat_cap = steering_caps(np.r_[lon_state, lat_state], 0.0, 8.0)
     a_lat_max = min(A_LAT_STOP, alat_cap)
     for lat in lateral_stop_ramps(model, lat_state, a_lat_max, jlat_cap):
         lon = _budget_brake(model, lon_state, lat[:, 2])

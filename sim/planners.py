@@ -252,8 +252,20 @@ def lateral_stop_ramps(model, initial, accel_limit, jerk_limit):
         yield lat
 
 
-def lateral_settle(model, X0_lat, lon_traj=None, a_lat=3.0, j_lat=8.0, budget=8.0):
-    """Return a compatible lateral stop, or None when the axes must brake together."""
+def _lateral_stop_limits():
+    """The L3/L4 lateral stop law: steering caps at the 5 m/s floor (|a_l| <= 3,
+    |j_l| <= 5.36), shared with coupled_brake (2026-11-26)."""
+    from coupled_planner import steering_caps, A_LAT_STOP
+    alat_cap, jlat_cap = steering_caps(np.zeros(6), 0.0, 8.0)
+    return min(A_LAT_STOP, alat_cap), jlat_cap
+
+
+def lateral_settle(model, X0_lat, lon_traj=None, budget=8.0, heading_tan=0.3):
+    """Lateral stop from the entry state under the L4 lateral law, preferring a ramp
+    that keeps the budget against lon_traj, is at rest once the ego has stopped and
+    keeps the heading bound |v_l| <= heading_tan * v_s; None if no such ramp. Before
+    2026-11-26 it used fixed 3 / 8 and no heading bound (a second stop law)."""
+    a_lat, j_lat = _lateral_stop_limits()
     for lat in lateral_stop_ramps(model, X0_lat, a_lat, j_lat):
         if lon_traj is not None:
             if np.any(abs(lat[:, 2]) + abs(lon_traj[:, 2]) > budget + 1e-10):
@@ -261,14 +273,28 @@ def lateral_settle(model, X0_lat, lon_traj=None, a_lat=3.0, j_lat=8.0, budget=8.
             prior = np.vstack((X0_lat, lat[:-1]))
             if np.any(abs(prior[lon_traj[:, 1] <= 0., 1:]) > 1e-10):
                 continue
+            if np.any(abs(lat[:, 1]) > heading_tan * lon_traj[:, 1] + 1e-10):
+                continue
         return lat
     return None
 
 
 def settle_or_brake(model, lon_state, lat_state, lon):
+    """Lateral plan for a failure whose longitudinal plan is given (the baselines'
+    held-acceleration coast, the decoupled lateral-QP failure): the compatible
+    lateral stop, else the fastest ramp of the same law -- the longitudinal failure
+    model is kept. Before 2026-11-26 an incompatible case replaced it with
+    coupled_brake, i.e. an unlabelled maximum brake (-6.4 instead of the held -5)."""
     lat = lateral_settle(model, lat_state, lon)
     if lat is not None or lon is None:
         return lon, lat
+    # else the fastest ramp that still keeps the shared budget against lon (the
+    # stop-at-rest and heading preferences dropped); only if none does, both axes
+    # brake together
+    a_lat, j_lat = _lateral_stop_limits()
+    for ramp in lateral_stop_ramps(model, lat_state, a_lat, j_lat):
+        if np.all(abs(ramp[:, 2]) + abs(lon[:, 2]) <= 8.0 + 1e-10):
+            return lon, ramp
     from coupled_planner import coupled_brake
     return coupled_brake(model, lon_state, lat_state)
 
