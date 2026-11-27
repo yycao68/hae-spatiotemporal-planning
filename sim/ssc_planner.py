@@ -83,8 +83,12 @@ class _AxisBezierQP:
         self.S = [np.zeros((N, self.nv)) for _ in range(4)]   # pos, vel, acc, jerk rows
         for k in range(N):
             t = (k + 1) * dt
-            i = min(int(t // h), n_seg - 1)
-            tau = np.array([(t - i * h) / h])
+            # segment index with a tolerance: a sample on a boundary whose float
+            # value lies just below it (e.g. 2.3999999999999995 // 0.4 = 5) went
+            # to the END of the previous segment before 2026-11-26 (C2-continuous,
+            # so only the jerk row differed)
+            i = min(int(np.floor(t / h + 1e-9)), n_seg - 1)
+            tau = np.array([min(1.0, max(0.0, (t - i * h) / h))])
             for order in range(4):
                 for j in range(nc):
                     self.S[order][k, i * nc + j] = _bern_deriv(DEG, j, tau, order)[0] / h ** order

@@ -476,6 +476,18 @@ class SSCCorridor(unittest.TestCase):
         self.assertLess(l_hi[-1], EGO_LANE)                     # only the target lane at the end
 
 
+    def test_boundary_samples_start_the_next_segment(self):
+        from ssc_planner import _AxisBezierQP, H_SEG, DEG
+        qp = _AxisBezierQP(int(round(8.0 / H_SEG)), H_SEG, MODEL.dt, MODEL.N, ("v", 5.0), 0.1,
+                           v_box=(0., 33.33), a_box=(-5., 3.), j_box=(-5., 5.))
+        nc = DEG + 1
+        for k in range(MODEL.N - 1):
+            t = (k + 1) * MODEL.dt
+            if abs(t / H_SEG - round(t / H_SEG)) < 1e-6:                # on a boundary
+                row = qp.S[0][k]
+                first = int(round(t / H_SEG)) * nc
+                self.assertAlmostEqual(row[first], 1.0, msg=t)          # tau = 0 of the next segment
+
     def test_faster_own_lane_follower_does_not_force_a_stop(self):
         from ssc_planner import SSCPlanner
         follower = Obstacle(s0=-7., v=10., lane0=EGO_LANE)
