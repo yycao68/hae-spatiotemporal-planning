@@ -107,6 +107,13 @@ class CorridorBounds(unittest.TestCase):
         self.assertTrue(np.allclose(h.s_ub, h.s_ub[0]))
         self.assertAlmostEqual(h.s_ub[0], lead.state(MODEL.dt)[0] - LON_MARGIN)   # step 1 = t 0.2 s
 
+    def test_swept_follower_stays_behind_the_ego(self):
+        follower = Obstacle(s0=-10., v=15., lane0=EGO_LANE)
+        h = build_homotopy(scene([follower]), 0., 0., EGO_LANE, MODEL, swept=True)
+        self.assertTrue(np.allclose(h.s_lb, h.s_lb[0]))
+        self.assertLess(h.s_lb[0], 0.)                                 # not a wall ahead
+        self.assertAlmostEqual(h.s_lb[0], follower.state(MODEL.dt)[0] + LON_MARGIN)
+
     def test_alongside_obstacle_does_not_bound_but_merging_one_does(self):
         alongside = Obstacle(s0=1., v=16.7, lane0=-2.2)                  # beside, inside the buffer
         h = build_homotopy(scene([alongside]), 0., 0., EGO_LANE, MODEL, ego_l=0.)

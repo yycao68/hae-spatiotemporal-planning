@@ -347,8 +347,13 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                 s_lb[k] = max(s_lb[k], lb)
 
     if swept:                       # collapse to a static wall (SL projection)
+        # every obstacle frozen at its current position: the earliest (tightest)
+        # upper bound of a leader, and the EARLIEST lower bound of a follower,
+        # which lies behind the ego. Before 2026-11-26 lb = s_lb.max(), i.e. the
+        # follower's position 8 s ahead, applied from step 0 -- a wall in front
+        # of the ego that forced the decoupled baseline into AEB on nuPlan
         ub = s_ub.min()
-        lb = s_lb.max()
+        lb = s_lb.min()
         s_ub[:] = ub
         s_lb[:] = lb
 
