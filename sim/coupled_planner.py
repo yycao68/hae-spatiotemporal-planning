@@ -93,6 +93,19 @@ def accel_floor(a0, amin, j_max, dt, N):
     return np.minimum(amin, float(a0) + j_max * dt * np.arange(N))
 
 
+def accel_ceiling(a0, amax, j_max, dt, N):
+    """(N,) upper counterpart of accel_floor: a_max, relaxed to a0 - j_max k dt
+    where the current acceleration exceeds it (e.g. a measured x-acceleration in
+    the bicycle replay). Before 2026-11-26 a_max bound the fixed initial state."""
+    return np.maximum(amax, float(a0) - j_max * dt * np.arange(N))
+
+
+def budget_cap(a0, al0, j_max, jl_max, dt, N):
+    """(N,) |a_s| + |a_l| bound: A_BUDGET, relaxed to the entry sum minus what the
+    jerk limits can remove by step k when the entry state exceeds it."""
+    return np.maximum(A_BUDGET, abs(float(a0)) + abs(float(al0)) - (j_max + jl_max) * dt * np.arange(N))
+
+
 def road_clear(scn, t0, ego_s, ego_l, clear_lat, clear_range):
     """Clear-road test of the L1 watchdog: no obstacle ahead within clear_range
     that is laterally closer than clear_lat (stop lines block every lane)."""
@@ -130,6 +143,7 @@ class CoupledQP:
         self.N, self.k_hard = N, k_hard
         self.jl_nominal = jl_max
         self.j_max = j_max
+        self.a_max = a_max
         self._w_v, self._w_l = w_v, w_l
         A1 = model.A; B1 = model.B
         self.A = sp.block_diag([A1, A1]).toarray()      # 6x6
@@ -146,6 +160,8 @@ class CoupledQP:
         self.l_tgt = cp.Parameter(N)                    # lateral target per step
         self.ref_v = cp.Parameter(nonneg=True)
         self.amin = cp.Parameter(N, nonpos=True)        # longitudinal accel floor per step (accel_floor)
+        self.amax = cp.Parameter(N, nonneg=True)        # longitudinal accel ceiling per step (accel_ceiling)
+        self.budget = cp.Parameter(N, nonneg=True)      # |a_s| + |a_l| bound per step (budget_cap)
         self.c_hae = cp.Parameter(N)                    # HAE linear cost on station
         self.alat_abs_max = cp.Parameter(nonneg=True)    # steering-angle feasibility cap
         self.jl_abs_max = cp.Parameter(nonneg=True)      # steering-rate feasibility cap
@@ -159,10 +175,10 @@ class CoupledQP:
             cost += w_j * cp.sum_squares(self.U[:, k])
             cons += [self.X[:, k + 1] == self.A @ self.X[:, k] + self.B @ self.U[:, k]]
             cons += [self.X[1, k] >= 0.0, self.X[1, k] <= v_max]
-            cons += [self.X[2, k] <= a_max, self.X[2, k] >= self.amin[k]]
+            cons += [self.X[2, k] <= self.amax[k], self.X[2, k] >= self.amin[k]]
             cons += [self.X[5, k] <= self.alat_abs_max,
                      self.X[5, k] >= -self.alat_abs_max]
-            cons += [cp.abs(self.X[2, k]) + cp.abs(self.X[5, k]) <= A_BUDGET]   # coupled budget
+            cons += [cp.abs(self.X[2, k]) + cp.abs(self.X[5, k]) <= self.budget[k]]   # coupled budget
             cons += [self.U[0, k] <= j_max, self.U[0, k] >= -j_max]      # long. jerk (comfort)
             cons += [self.U[1, k] <= self.jl_abs_max,
                      self.U[1, k] >= -self.jl_abs_max]                  # lat. jerk / steer rate
@@ -262,6 +278,8 @@ class CoupledQP:
         alat_cap, jlat_cap = steering_caps(x0_6, self.ref_v.value, self.jl_nominal)
         self.alat_abs_max.value = alat_cap
         self.jl_abs_max.value = jlat_cap
+        self.amax.value = accel_ceiling(x0_6[2], self.a_max, self.j_max, self.m.dt, N)
+        self.budget.value = budget_cap(x0_6[2], x0_6[5], self.j_max, jlat_cap, self.m.dt, N)
 
         t0 = time.perf_counter()
         # First-order OSQP: fast path, with tight infeasibility tolerances so it is
@@ -310,6 +328,7 @@ class DirectCoupledOSQP:
         self.w_v, self.w_l, self.w_slack = w_v, w_l, w_slack
         self.jl_nominal = jl_max
         self.j_max = j_max
+        self.a_max = a_max
         self._bk = None                       # lazy CVXPY/SCS backstop
         self._bk_kw = dict(k_hard=k_hard, v_max=v_max, a_max=a_max, j_max=j_max,
                            jl_max=jl_max, w_v=w_v, w_l=w_l, w_j=w_j, w_slack=w_slack)
@@ -354,12 +373,14 @@ class DirectCoupledOSQP:
                 co += [(ui(k) + dd, -Bd[d, dd]) for dd in range(2) if Bd[d, dd]]
                 add(co, 0.0, 0.0)
         self.r_accel = []
+        self.r_budget = []                    # 4 |a_s| +- |a_l| rows per step
         self.r_lat_accel = []
         self.r_lat_jerk = []
         for k in range(N):
             add([(xi(k) + 1, 1.0)], 0.0, v_max)
             self.r_accel.append(r); add([(xi(k) + 2, 1.0)], -5.0, a_max)
             self.r_lat_accel.append(r); add([(xi(k) + 5, 1.0)], -A_BUDGET, A_BUDGET)
+            self.r_budget += [r, r + 1, r + 2, r + 3]
             add([(xi(k) + 2, 1.0), (xi(k) + 5, 1.0)], -np.inf, A_BUDGET)
             add([(xi(k) + 2, 1.0), (xi(k) + 5, -1.0)], -np.inf, A_BUDGET)
             add([(xi(k) + 2, -1.0), (xi(k) + 5, 1.0)], -np.inf, A_BUDGET)
@@ -387,6 +408,7 @@ class DirectCoupledOSQP:
         self.l[np.isneginf(self.l)] = -self.OSQP_INF
         self.u[np.isposinf(self.u)] = self.OSQP_INF
         self.r_accel = np.array(self.r_accel, int)
+        self.r_budget = np.array(self.r_budget, int)
         self.r_lat_accel = np.array(self.r_lat_accel, int)
         self.r_lat_jerk = np.array(self.r_lat_jerk, int)
         self.r_hard = np.array(self.r_hard, int)
@@ -469,7 +491,9 @@ class DirectCoupledOSQP:
         l, u = self.l, self.u
         l[self.r_init:self.r_init + 6] = x0_6; u[self.r_init:self.r_init + 6] = x0_6
         l[self.r_accel] = accel_floor(x0_6[2], amin, self.j_max, self.m.dt, N)
+        u[self.r_accel] = accel_ceiling(x0_6[2], self.a_max, self.j_max, self.m.dt, N)
         alat_cap, jlat_cap = steering_caps(x0_6, ref_v, self.jl_nominal)
+        u[self.r_budget] = np.repeat(budget_cap(x0_6[2], x0_6[5], self.j_max, jlat_cap, self.m.dt, N), 4)
         l[self.r_lat_accel] = -alat_cap; u[self.r_lat_accel] = alat_cap
         l[self.r_lat_jerk] = -jlat_cap; u[self.r_lat_jerk] = jlat_cap
         if kh:

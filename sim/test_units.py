@@ -325,6 +325,17 @@ class QPBackends(unittest.TestCase):
         for k in range(MODEL.N):
             np.testing.assert_allclose(X[:, k + 1], ref.A @ X[:, k] + ref.B @ U[:, k], atol=1e-12)
 
+    def test_entry_state_above_accel_cap_or_budget_is_feasible(self):
+        from coupled_planner import DirectCoupledOSQP, CoupledQP
+        lb, ub = np.full(40, -1e4), np.full(40, 1e4)
+        for x0 in (np.array([0., 12., 3.4, 0., 0., 0.]),               # a_s above a_max = 3
+                   np.array([0., 12., -6., -.2, .5, -2.6])):            # |a_s| + |a_l| = 8.6
+            Xd, _, _ = DirectCoupledOSQP(MODEL).solve(x0, lb, ub, EGO_LANE, 12., backstop=False)
+            Xc, _, _ = CoupledQP(MODEL).solve(x0, lb, ub, EGO_LANE, 12.)
+            self.assertIsNotNone(Xd, x0)
+            self.assertIsNotNone(Xc, x0)
+            self.assertLessEqual(Xd[2, 1:].max(), max(3., x0[2]) + 1e-3)
+
     def test_inverted_corridor_skips_the_backstop(self):
         from coupled_planner import DirectCoupledOSQP
         qp = DirectCoupledOSQP(MODEL)
