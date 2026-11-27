@@ -210,6 +210,14 @@ class BrakeComponents(unittest.TestCase):
             self.assertGreater(lat[0, 1], 0.)                            # not reset to 0 / to 0.3 v_s
             self.assertLessEqual(max(abs(lon[:, 2]) + abs(lat[:, 2])), 8. + 1e-9)
 
+    def test_l4_lateral_law_at_speed_uses_jerk_eight(self):
+        from coupled_planner import coupled_brake
+        lon, lat = coupled_brake(MODEL, np.array([0., 16.7, 0.]), np.array([-1., 1.2, 0.]))
+        jerks = np.abs(np.diff(np.r_[0., lat[:, 2]])) / MODEL.dt
+        self.assertGreater(jerks.max(), 5.36 + 1e-6)                    # not the 5 m/s floor cap
+        self.assertLessEqual(jerks.max(), 8. + 1e-9)
+        self.assertLessEqual(np.abs(lat[:, 2]).max(), 3. + 1e-9)
+
     def test_brake_state_is_the_coupled_brake(self):
         from coupled_planner import _brake_state, coupled_brake
         x6 = np.array([5., 14., -1., 0.8, 0.6, 0.])
