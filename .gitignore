@@ -26,3 +26,7 @@ sim/figs/reach_tube.png
 *.xdv
 # raw per-window nuPlan replay outputs (74 MB; regenerate with sim/nuplan_replay.py)
 sim/nuplan_results/*_d0*.json
+# outputs of the legacy sim/verify_results.py (regenerate by running it)
+sim/verification.json
+sim/verification.md
+sim/figs/verification_dashboard.png
