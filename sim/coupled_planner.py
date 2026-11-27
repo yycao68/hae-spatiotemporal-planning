@@ -76,8 +76,16 @@ def steering_caps(x0_6, ref_v, jl_nominal):
 
     The same caps are applied to the direct OSQP fast path and the CVXPY/SCS
     backstop, so recovery levels solve the same constrained problem.
+
+    The speed is the floor STEER_V_FLOOR for every solve (ref_v is kept in the
+    signature for the callers but no longer used). Before 2026-11-27 it was
+    min(v0, ref_v) floored at 5 m/s, applied to the whole horizon although the
+    plan may slow down within it: braking from 16.7 m/s kept |a_l| <= ~57 at steps
+    planned at 6-8 m/s, where the steering allows 7-13 (full code review, finding
+    7). The floor caps are the L3 / L4 lateral law's (|a_l| <= ~3, |j_l| <= 5.36)
+    and hold down to the floor speed; below it the heading bound limits v_l.
     """
-    speed = max(STEER_V_FLOOR, min(abs(float(x0_6[1])), max(STEER_V_FLOOR, float(ref_v))))
+    speed = STEER_V_FLOOR
     alat_cap = speed ** 2 * np.tan(STEER_MAX) / WHEELBASE
     jlat_cap = min(float(jl_nominal), speed ** 2 * STEER_RATE_MAX / WHEELBASE)
     # The cap row also binds the fixed initial state (k = 0). The cap shrinks with

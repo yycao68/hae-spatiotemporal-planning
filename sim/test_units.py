@@ -380,9 +380,13 @@ class QPBackends(unittest.TestCase):
         cap, jcap = steering_caps(np.array([0., 2., 0., 0., 0., 4.9]), 0., 8.)
         self.assertGreaterEqual(cap, 4.9)
         self.assertLessEqual(jcap, 8.)
+        # floor-speed caps for every solve (the plan may slow within the horizon;
+        # full code review 2026-11-27, finding 7): no growth with the entry speed
         slow, _ = steering_caps(np.array([0., 1., 0., 0., 0., 0.]), 0., 8.)
-        fast, _ = steering_caps(np.array([0., 20., 0., 0., 0., 0.]), 20., 8.)
-        self.assertLess(slow, fast)
+        fast, fast_j = steering_caps(np.array([0., 20., 0., 0., 0., 0.]), 20., 8.)
+        self.assertEqual(slow, fast)
+        self.assertLessEqual(fast, 5.2)
+        self.assertLessEqual(fast_j, 5.36 + 1e-6)
 
     def test_direct_osqp_matches_the_reference_formulation(self):
         # the hand-built OSQP problem must be the CVXPY formulation: compare with
