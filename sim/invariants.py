@@ -40,8 +40,10 @@ class InvariantViolation(AssertionError):
 
 
 def _stopped_in_step(start, end, dt):
-    """The step ends at rest after a stop inside it (the brake laws reset a to 0)."""
-    return end[1] == 0.0 and end[2] == 0.0 and start[1] >= 0.0
+    """A step that ends at rest (the brake laws reset a to 0) and whose entry speed
+    can be removed within dt at the largest deceleration in play."""
+    return (end[1] == 0.0 and end[2] == 0.0
+            and 0.0 <= start[1] <= max(BUDGET, abs(start[2])) * dt + V_TOL)
 
 
 def step_violations(lon0, lat0, lon1, lat1, dt):

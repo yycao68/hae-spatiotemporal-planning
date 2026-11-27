@@ -154,6 +154,12 @@ class CorridorBounds(unittest.TestCase):
 
 
 class BrakeComponents(unittest.TestCase):
+    def test_every_planner_shares_one_emergency_authority(self):
+        import coupled_planner, planners
+        self.assertIs(coupled_planner.A_EMERGENCY, planners.A_EMERGENCY)
+        self.assertEqual(planners.A_EMERGENCY, -8.)
+        self.assertEqual(planners.brake_primitive.__defaults__[0], -8.)    # the decoupled AEB's default
+
     def test_budget_brake_keeps_budget_and_never_reverses(self):
         from coupled_planner import _budget_brake
         a_lat = np.r_[np.linspace(-1.6, -3., 4), np.linspace(-3., 0., 4), np.zeros(32)]
@@ -738,6 +744,20 @@ class BicycleReplay(unittest.TestCase):
 
 
 class PrototypeTiming(unittest.TestCase):
+    def test_direct_solver_is_judged_against_the_exact_optimum(self):
+        import io, contextlib
+        import direct_osqp_proto as study
+        X = np.zeros((6, 41))
+        def solved(*args, **kwargs):
+            return X, "optimal", .001
+        for direct_objective, expected in ((100. + 1e-6, 0), (105., 1)):
+            with patch.object(study, "CoupledQP", return_value=SimpleNamespace(solve=solved, obj_val=110.)), \
+                    patch.object(study, "DirectCoupledOSQP", return_value=SimpleNamespace(solve=solved, obj_val=direct_objective)), \
+                    patch.object(study, "exact_objective", return_value=100.), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(study.main(), expected)
+        self.assertIn("gap to the exact optimum", out.getvalue())
+
     def test_speedup_uses_only_jointly_accepted_instances(self):
         import io, contextlib
         import direct_osqp_proto as study
@@ -756,6 +776,17 @@ class PrototypeTiming(unittest.TestCase):
 
 
 class BicycleStopHold(unittest.TestCase):
+    def test_held_brake_at_rest_applies_no_deceleration(self):
+        import bicycle_closed_loop as B
+        from bicycle import A_FRICTION
+        from coupled_planner import coupled_brake
+        plant = B.BicyclePlant(v=0.)
+        self.assertEqual(plant.step(-A_FRICTION, 0., .1, substeps=1), (0., 0., 0.))
+        planner = SimpleNamespace(plan=lambda scn, lon, lat, t: (*coupled_brake(MODEL, lon, lat), {}))
+        result = B.rollout_bicycle(planner, Scenario("stop", 0., 3., [], False, sim_T=3.))
+        self.assertLess(result["peak_friction"], 1.)                      # 8 m/s^2 < the 8.34 tyre budget
+        self.assertFalse(result["friction_saturated"])
+
     def test_planned_stop_holds_the_brake(self):
         import bicycle_closed_loop as B
         from planners import brake_primitive
@@ -800,6 +831,26 @@ class Invariants(unittest.TestCase):
             monitor = StepMonitor("probe")
             with self.assertRaises(InvariantViolation):
                 monitor.check([0, 10, 0], [1, 1, 0], [2, 10, 0], [1, 0, 0], .2, 0.)
+
+    def test_stop_inside_a_step_must_be_physically_reachable(self):
+        from invariants import step_violations
+        z = np.zeros(3)
+        self.assertTrue(step_violations([0, 10, 0], z, [2., 0, 0], z, .2))        # 10 m/s -> rest in 0.2 s
+        self.assertTrue(step_violations([0, 16.7, 0], z, [1.67, 0, 0], z, .2))
+        self.assertEqual(step_violations([0, 1.4, -8], z, [.14, 0, 0], z, .2), [])
+
+    def test_golden_nuplan_wraps_planner_instances_not_classes(self):
+        import golden
+        import nuplan_replay as R
+        built = []
+        def run_log(db):
+            built.append(R.make_planners(["no_hae"])["no_hae"](MODEL, v_des=10.))
+            return [], {}, "log", "place"
+        with patch("glob.glob", return_value=["x.db"]), patch.object(R, "_init"), \
+                patch.object(R, "run_log", side_effect=run_log):
+            result = golden._nuplan(1)
+        self.assertIsInstance(built[0], golden.Watched)
+        self.assertIn("no_hae", result["_invariants"])
 
     def test_golden_wrapper_resets_between_windows(self):
         import golden

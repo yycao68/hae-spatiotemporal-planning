@@ -109,11 +109,13 @@ def _nuplan(n_logs):
     original = R.make_planners
 
     def watched_planners(names):
-        made = original(names)
-        for key in list(made):
-            made[key] = Watched(made[key], key)
-            monitors.setdefault(key, []).append(made[key].monitor)
-        return made
+        def watched(key, cls):                   # make_planners returns classes, run_log instantiates them
+            def build(*args, **kw):
+                planner = Watched(cls(*args, **kw), key)
+                monitors.setdefault(key, []).append(planner.monitor)
+                return planner
+            return build
+        return {key: watched(key, cls) for key, cls in original(names).items()}
     R.make_planners = watched_planners
     out = {}
     try:

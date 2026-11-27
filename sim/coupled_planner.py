@@ -29,12 +29,11 @@ from common import TripleIntegrator, LON_MARGIN, LANE_WIDTH
 from scenarios import (enumerate_homotopies, build_homotopy, homotopy_builders,
                        nearest_lane, corridor_lane, lane_clear_dist, reach_max,
                        EGO_LANE, ADJ_LANE)
-from planners import brake_primitive, coast_trajectory, lateral_stop_ramps, settle_or_brake
+from planners import A_EMERGENCY, brake_primitive, coast_trajectory, lateral_stop_ramps, settle_or_brake
 
 BIG = 1e4
 ROLLOUT_TOL = 5e-3            # hard-row tolerance of a rolled-out (unconverged) plan
 A_BUDGET = 8.0                 # shared |a_s|+|a_l| friction-circle budget (m/s^2)
-A_EMERGENCY = -8.0             # emergency longitudinal deceleration authority
 WHEELBASE = 2.8                # bicycle replay wheelbase (m)
 STEER_MAX = 0.52               # steering angle limit (~30 deg)
 STEER_RATE_MAX = 0.6           # steering-rate limit (rad/s)

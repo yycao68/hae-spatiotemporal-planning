@@ -184,7 +184,7 @@ def cruise_reference(ego_s, v_des, model):
     return ego_s + v_des * t, np.full(model.N, v_des)
 
 
-A_EMERGENCY = -7.0             # emergency-brake authority (beyond comfort a_min=-5)
+A_EMERGENCY = -8.0             # emergency-brake authority (beyond comfort a_min=-5); every planner's stop law
 
 
 def brake_primitive(model, X0, a_target=A_EMERGENCY, j_limit=5.0):

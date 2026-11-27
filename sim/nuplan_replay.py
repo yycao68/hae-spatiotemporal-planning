@@ -37,7 +37,8 @@ Windows where the expert turns by more than MAX_TURN_DEG are skipped (outside th
 planner's lane-following scope) and counted.
 
 Map (nuplan_map_cache.py): the desired speed is the speed limit of the lane the
-ego starts in; a lane change (L2 / adjacent-lane homotopy) is allowed only if a
+ego starts in (1.05 x the ego's speed over the preceding second where the map has
+none); a lane change (L2 / adjacent-lane homotopy) is allowed only if a
 same-direction lane centreline runs alongside the reference line
 over the whole look-ahead distance (centre offset 3.0-4.0 m; frame mirrored if that lane is on the +l side,
 because the planners model the adjacent lane at l = -LANE_WIDTH).
@@ -589,7 +590,9 @@ def build_window(log, t0, lmap, agents_mode, pred):
 
     # map: speed limit and adjacent same-direction lane
     vlim = lmap.speed_limit(xy[0], ref.T[int(np.searchsorted(ref.s, 0.0))])
-    v_des = float(np.clip(vlim if np.isfinite(vlim) else v_exp.max() * 1.05, 5.0, 22.0))
+    # without a map speed limit: the ego's own speed over the second before t0 (past only)
+    recent = log["v"][np.searchsorted(t, t0 - 1.0):i0 + 1]
+    v_des = float(np.clip(vlim if np.isfinite(vlim) else recent.max() * 1.05, 5.0, 22.0))
     s_need = max(40.0, v_des * HORIZON_T)
     cov, on_centre = lmap.adjacent_coverage(ref, s_need)
     side = max(cov, key=lambda k: (cov[k], -k))

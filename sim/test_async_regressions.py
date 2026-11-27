@@ -21,6 +21,15 @@ import nuplan_analysis
 
 
 class ReplayRegressionTests(unittest.TestCase):
+    def test_desired_speed_without_a_map_limit_uses_only_past_ego_speed(self):
+        times = np.arange(0., 21., .1)
+        log = dict(t=times, xy=np.column_stack((2 * times, 0 * times)), yaw=0 * times,
+                   v=np.where(times <= 1., 12., 20.), tracks={}, tag_t=np.array([]), tag_type=np.array([]))
+        road = SimpleNamespace(speed_limit=lambda *args: np.nan,
+                               adjacent_coverage=lambda *args: ({-1: 0., 1: 0.}, 1.))
+        scenario, meta = replay.build_window(log, 1., road, 'log', 'cv')[0]
+        self.assertAlmostEqual(meta['v_des'], 12. * 1.05)                  # the later 20 m/s is not seen
+
     def test_expert_contact_between_scoring_frames_is_detected(self):
         meta = dict(expert_s=np.zeros(2), expert_xy=np.zeros((2, 2)), expert_yaw=np.zeros(2))
         agent = SimpleNamespace(L=1., W=1., log_pose=lambda time: (np.array([0., 25.*(time - .3)]), 0.))

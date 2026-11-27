@@ -7,10 +7,24 @@ Run:  python3 direct_osqp_proto.py
 from __future__ import annotations
 
 import numpy as np
+import cvxpy as cp
 from functools import partial
 
 from common import TripleIntegrator
 from coupled_planner import CoupledQP
+
+EXACT_TOL = 1e-4          # direct OSQP's relative objective gap to the interior-point optimum
+
+
+def exact_objective(qp):
+    """Optimum of the problem currently loaded in a CoupledQP (interior point), or None."""
+    if not hasattr(qp, "prob") or not hasattr(qp, "_obj_const"):
+        return None
+    try:
+        qp.prob.solve(solver=cp.CLARABEL)
+        return float(qp.prob.value) + qp._obj_const()
+    except cp.error.SolverError:
+        return None
 
 
 # The QP under study is the SHIPPED one: before 2026-11-26 this file carried its own
@@ -42,6 +56,7 @@ def main():
     #         soft region may be degenerate, so also compare objective values) ---
     print("=== equivalence (CVXPY vs direct-OSQP) ===")
     worst_all = worst_hard = worst_obj = 0.0
+    gap_cvx, gap_direct = [], []
     compared = 0
     kh = 10
     for t in range(20):
@@ -55,13 +70,24 @@ def main():
         worst_hard = max(worst_hard, float(np.max(np.abs(Xc[:, :kh + 1] - Xd[:, :kh + 1]))))
         oc, od = cvx.obj_val, direct.obj_val
         worst_obj = max(worst_obj, abs(oc - od) / (abs(oc) + 1e-6))
+        exact = exact_objective(cvx)
+        if exact is not None:
+            gap_cvx.append(abs(oc - exact) / abs(exact)); gap_direct.append(abs(od - exact) / abs(exact))
     print(f"  comparable trials: {compared}/20")
     if compared:
         print(f"  worst max|dX| all states   = {worst_all:.2e}")
-        print(f"  worst max|dX| near-horizon = {worst_hard:.2e}  (hard-constrained, must match)")
+        print(f"  worst max|dX| near-horizon = {worst_hard:.2e}  (difference of the two backends)")
         print(f"  worst relative full objective gap = {worst_obj:.2e}")
     else:
         print("  equivalence inconclusive: no jointly solved trials")
+    status = 0
+    if gap_direct:
+        # both OSQP paths stop at the same tolerance, so their mutual gap says little about
+        # either; the interior-point optimum decides
+        print(f"  gap to the exact optimum (Clarabel): CVXPY-OSQP {max(gap_cvx):.2e}, direct OSQP {max(gap_direct):.2e}")
+        if max(gap_direct) > EXACT_TOL:
+            print(f"  FAIL: direct OSQP is farther than {EXACT_TOL:g} from the exact optimum")
+            status = 1
 
     # --- 2. timing, on the SAME instances: only those both paths accept ---
     # (before 2026-11-26 each path kept its own accepted set: the CVXPY reference
@@ -83,12 +109,14 @@ def main():
     print(f"  jointly accepted {len(pairs)}/{n}")
     if not pairs:
         print("  no jointly accepted instances")
-        return
+        return status
     tc, td = np.array(pairs).T
     for label, ts in (("CVXPY reference", tc), ("direct OSQP.update", td)):
         print(f"  {label:24s} median={np.median(ts):6.2f} ms  p99={np.percentile(ts, 99):6.2f} ms")
     print(f"\nspeedup (median): {np.median(tc) / np.median(td):.1f}x  "
           f"({np.median(tc):.2f} ms -> {np.median(td):.2f} ms per solve)")
+    return status
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

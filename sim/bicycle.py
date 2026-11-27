@@ -58,6 +58,8 @@ class BicyclePlant:
         # state itself remains rate/angle limited above; saturation appears as
         # tracking error rather than impossible lateral acceleration.
         a_lon = float(np.clip(a_cmd, -A_FRICTION, A_FRICTION))
+        if self.v <= 0.0:
+            a_lon = max(a_lon, 0.0)          # a held brake at rest applies no deceleration
         peak_speed = self.v + max(0.0, a_lon) * dt
         a_lat_req = peak_speed ** 2 * np.tan(self.delta) / self.L
         a_lat_allow = np.sqrt(max(0.0, A_FRICTION ** 2 - a_lon ** 2))
