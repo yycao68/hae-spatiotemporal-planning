@@ -1,3 +1,4 @@
+import collections
 import unittest
 import sqlite3
 import runpy
@@ -917,12 +918,17 @@ class ReportingContracts(unittest.TestCase):
             if value is not None:
                 self.assertGreaterEqual(value[0], 0.)
                 self.assertGreaterEqual(value[1], value[0])
-        with patch.dict(ssc_compare.STATUS, clear=True):
+        # every cycle of an episode instance counts (the t = 0 cycle too); only a
+        # single-call (warm-up) instance is excluded (2026-11-26)
+        with patch.object(ssc_compare, 'INSTANCES', []):
             planner = ssc_compare.CountingSSC(common.TripleIntegrator())
             scene = scenarios.make_scenario_A()
+            statuses = []
             for cycle in range(2):
                 _, _, info = planner.plan(scene, [0.,scene.ego_v,0.], np.zeros(3), cycle*.2)
-            self.assertEqual(dict(ssc_compare.STATUS), {info['status']:1})
+                statuses.append(info['status'])
+            ssc_compare.CountingSSC(common.TripleIntegrator()).plan(scene, [0.,scene.ego_v,0.], np.zeros(3), 0.)
+            self.assertEqual(ssc_compare.episode_statuses(), collections.Counter(statuses))
 
     def test_paper_table_dispatch_and_claim_gate(self):
         import verify_results as checks
