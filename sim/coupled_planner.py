@@ -206,9 +206,12 @@ class CoupledQP:
             cp.abs(self.X[2]) + cp.abs(self.X[5]) <= self.budget]
         cost = 0
         for k in range(N):
-            # DPP-safe tracking: square(var) - 2*param*var (drop param^2 constant)
-            cost += self.w(w_v) * (cp.square(self.X[1, k]) - 2 * self.ref_v * self.X[1, k])
-            cost += w_l * (cp.square(self.X[3, k]) - 2 * self.l_tgt[k] * self.X[3, k])
+            # DPP-safe tracking: square(var) - 2*param*var (drop param^2 constant).
+            # On the PREDICTED states X[:, 1..N], like the corridor rows: before
+            # 2026-11-27 the fixed X[:, 0] was penalized and X[:, N] untracked
+            # (the last jerk was free of any tracking term; code review).
+            cost += self.w(w_v) * (cp.square(self.X[1, k + 1]) - 2 * self.ref_v * self.X[1, k + 1])
+            cost += w_l * (cp.square(self.X[3, k + 1]) - 2 * self.l_tgt[k] * self.X[3, k + 1])
             cost += w_j * cp.sum_squares(self.U[:, k])
             cons += [self.X[:, k + 1] == self.A @ self.X[:, k] + self.B @ self.U[:, k]]
             cons += [self.U[0, k] <= j_max, self.U[0, k] >= -j_max]      # long. jerk (comfort)
@@ -231,7 +234,7 @@ class CoupledQP:
             # heading bound (no sideways sliding at low speed)
             cons += [self.X[4, k + 1] <= HEADING_TAN * self.X[1, k + 1],
                      -self.X[4, k + 1] <= HEADING_TAN * self.X[1, k + 1]]
-        cost += self.c_hae @ self.X[0, :N]               # HAE linear-cost injection
+        cost += self.c_hae @ self.X[0, 1:N + 1]          # HAE linear-cost injection (predicted states)
 
         self.prob = cp.Problem(cp.Minimize(cost), cons)
         assert self.prob.is_dpp(), "coupled QP must be DPP for parameter reuse"
@@ -392,13 +395,13 @@ class DirectCoupledOSQP:
         xi = lambda k: 6 * k
         ui = lambda k: 6 * (N + 1) + 2 * k
         si = lambda j: 6 * (N + 1) + 2 * N + j
-        kk = np.arange(N)
+        kk = np.arange(1, N + 1)              # predicted states X[:, 1..N] (as CoupledQP)
         self.iq_s, self.iq_v, self.iq_l = 6 * kk, 6 * kk + 1, 6 * kk + 3
         self.iq_sig = (si(0) + np.arange(M)) if M > 0 else np.array([], int)
 
         Pd = np.zeros(nz)
         for k in range(N):
-            Pd[xi(k) + 1] = 2 * w_v; Pd[xi(k) + 3] = 2 * w_l
+            Pd[xi(k + 1) + 1] = 2 * w_v; Pd[xi(k + 1) + 3] = 2 * w_l
             Pd[ui(k) + 0] = 2 * w_j; Pd[ui(k) + 1] = 2 * w_j
         P = sp.diags(Pd).tocsc()
         self.Pd = Pd                          # diagonal Hessian (objective evaluation)

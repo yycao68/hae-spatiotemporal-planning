@@ -852,6 +852,32 @@ class LaneChangeFollower(unittest.TestCase):
                                             current_lane=corridor_lane(0., ADJ_LANE)).s_lb_hard)
 
 
+class CoupledCostIndexing(unittest.TestCase):
+    """Tracking / HAE costs on the predicted states X[:, 1..N], like the corridor
+    rows (code review 2026-11-27: X[:, 0] was penalized and X[:, N] untracked)."""
+
+    def test_direct_backend_tracks_the_predicted_states(self):
+        from coupled_planner import DirectCoupledOSQP
+        qp = DirectCoupledOSQP(MODEL)
+        N = MODEL.N
+        self.assertIn(6 * N + 1, qp.iq_v)                    # terminal speed tracked
+        self.assertNotIn(1, qp.iq_v)                         # fixed initial state not
+        self.assertEqual(qp.Pd[1], 0.)
+        self.assertGreater(qp.Pd[6 * N + 1], 0.)
+
+    def test_cvxpy_backend_objective_depends_on_the_terminal_state(self):
+        from coupled_planner import CoupledQP
+        qp = CoupledQP(MODEL)
+        X, _, _ = qp.solve(np.array([0., 10., 0., 0., 0., 0.]), np.full(MODEL.N, -1e4),
+                           np.full(MODEL.N, 1e4), 0., 15.)
+        self.assertIsNotNone(X)
+        base = float(qp.prob.objective.value)
+        Xv = qp.X.value.copy(); Xv[1, -1] += 1.; qp.X.value = Xv
+        self.assertNotAlmostEqual(float(qp.prob.objective.value), base, places=3)
+        Xv[1, -1] -= 1.; Xv[1, 0] += 1.; qp.X.value = Xv
+        self.assertAlmostEqual(float(qp.prob.objective.value), base, places=6)
+
+
 class CoupledBrakeStoppingDistance(unittest.TestCase):
     """L4 never gives up stopping distance for the heading bound or lateral
     continuity (code review 2026-11-27: a reduced-braking variant stopped up to
