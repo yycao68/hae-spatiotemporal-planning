@@ -183,8 +183,10 @@ def main():
     p.set_corridor(x0, s_lo, s_hi, l_lo, l_hi)
     st, _, _ = p.solve()
     X = p.X.value
-    hard_viol = max(0.0, float(np.max(np.maximum(
-        X[0, :p.k_hard] - s_hi[:p.k_hard], s_lo[:p.k_hard] - X[0, :p.k_hard]))))
+    hard = slice(1, p.k_hard + 1)
+    hard_viol = max(0., *(float(np.max(np.maximum(X[axis, hard] - upper[:p.k_hard],
+                                                  lower[:p.k_hard] - X[axis, hard])))
+                          for axis, lower, upper in ((0, s_lo, s_hi), (3, l_lo, l_hi)))) if X is not None else np.inf
     print("\n[C3] Temporal stratification")
     print(f"   max hard-zone (0-2 s) corridor violation = {hard_viol:.2e} m  "
           f"(should be <= solver tol)")

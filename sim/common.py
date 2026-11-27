@@ -93,6 +93,17 @@ def collision(s_e, l_e, s_o, l_o,
     return (abs(s_e - s_o) < lon) and (abs(l_e - l_o) < lat)
 
 
+def hold_acceleration(lon_start, lat_start, dt):
+    station, speed, accel = lon_start
+    offset, lateral_speed, lateral_accel = lat_start
+    moving = min(dt, max(0., speed) / -accel) if accel < 0. else dt
+    lon = np.array([station + moving * (speed + .5 * moving * accel),
+                    max(0., speed + moving * accel), 0. if moving < dt else accel])
+    lat = np.array([offset + dt * (lateral_speed + .5 * dt * lateral_accel),
+                    lateral_speed + dt * lateral_accel, lateral_accel])
+    return lon, lat
+
+
 def executed_samples(lon_start, lat_start, lon_end, lat_end, dt, alphas=None):
     """(elapsed, station, lateral) on the executed step: cubic Hermite in both axes
     from the end-point positions and velocities. alphas: sample fractions of the

@@ -151,7 +151,7 @@ def evaluate_claims(batch: dict, brake: dict, benchmark: dict,
             and d["SingleStageHAE"]["level_rates"]["L2"] > 0.0),
         "l3_emergency_qp_recovers_moderate_cutin": (
             level_ablation["B_L3"]["HAELevel3"]["success_rate"]
-            > level_ablation["B_L3"]["SingleStage"]["success_rate"]),
+            > level_ablation["B_L3"]["HAELevel2"]["success_rate"]),
         "l4_recovers_when_l3_is_insufficient": (
             e["SingleStageHAE"]["success_rate"] > e["HAELevel3"]["success_rate"]
             if "HAELevel3" in e else

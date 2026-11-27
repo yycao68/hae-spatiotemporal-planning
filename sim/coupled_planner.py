@@ -378,7 +378,7 @@ class DirectCoupledOSQP:
         u0 = 6 * (N + 1)
         U = z[u0:u0 + 2 * N].reshape(N, 2)
         U[:, 0] = np.clip(U[:, 0], -self.j_max, self.j_max)
-        U[:, 1] = np.clip(U[:, 1], -self.jl_nominal, self.jl_nominal)
+        U[:, 1] = np.clip(U[:, 1], self.l[self.r_lat_jerk], self.u[self.r_lat_jerk])
         x = np.asarray(x0_6, float).copy()
         z[0:6] = x
         for k in range(N):
@@ -457,7 +457,12 @@ class DirectCoupledOSQP:
         # from it (e.g. the open lane right after the blocked one) then failed to
         # converge within the async primary's iteration cap and returned a poor
         # iterate (before 2026-11-23). Restore the last converged primal/dual.
-        if res.info.status_val in (1, 2):
+        solver_status = res.info.status_val
+        xr = res.x if solver_status in (1, 2, 7, 8) else None
+        if xr is not None and not np.all(np.isfinite(xr)):
+            xr = None
+        solved = solver_status == 1 and xr is not None
+        if solved and res.y is not None and np.all(np.isfinite(res.y)):
             self._ws = (res.x.copy(), res.y.copy())
         elif self._ws is not None:
             self.prob.warm_start(x=self._ws[0], y=self._ws[1])
@@ -465,9 +470,7 @@ class DirectCoupledOSQP:
         # (status "time_limit_reached", used by the async primary) that already
         # satisfies the hard corridor is a valid plan and must not be discarded
         # as infeasible---otherwise the loop needlessly brakes mid-maneuver.
-        xr = res.x
-        solved = res.info.status_val == 1               # converged to eps
-        if not solved and xr is not None and np.all(np.isfinite(xr)):
+        if not solved and xr is not None:
             # An unconverged (max_iter / solved_inaccurate) iterate is only used
             # through its CONTROLS, rolled out from x0 through the model, so the
             # executed state X[:, 1] follows the dynamics from the true current

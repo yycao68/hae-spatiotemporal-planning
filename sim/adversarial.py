@@ -21,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 np.seterr(all="ignore")
 
-from common import TripleIntegrator, collision, executed_samples
+from common import TripleIntegrator, collision, executed_samples, hold_acceleration
 from scenarios import Scenario, Obstacle, EGO_LANE, ADJ_LANE, _in_lane
 from async_coupled_planner import CoupledAsyncHAE
 from reachability import worst_stop_distance, L_MARG
@@ -78,10 +78,10 @@ def lead_gap(scn, s_ego, l_ego, t):
     return g
 
 
-def run(scn, reveal=None, event_t=0.0):
+def run(scn, reveal=None, event_t=0.0, *, planner_cls=None):
     reveal = reveal or {}
     m = TripleIntegrator(N=40, dt=0.2)
-    pl = CoupledAsyncHAE(m)
+    pl = (CoupledAsyncHAE if planner_cls is None else planner_cls)(m)
     X_lon = np.array([scn.ego_s, scn.ego_v, 0.0])
     X_lat = np.array([EGO_LANE, 0.0, 0.0])
     n = int(scn.sim_T / DT)
@@ -113,7 +113,7 @@ def run(scn, reveal=None, event_t=0.0):
             adopt_step = step
             adopt_level = info.get("escape_level", 0)
         if lon is None:
-            X_lon = X_lon.copy(); X_lon[0] += X_lon[1] * DT
+            X_lon, X_lat = hold_acceleration(X_lon, X_lat, DT)
         else:
             X_lon = lon[0].copy(); X_lat = lat[0].copy()
         t += DT

@@ -93,7 +93,8 @@ class _Proxy:
 
     def __init__(self, prob, mode):
         self.prob, self.mode = prob, mode
-        self.P, self.A, self.kw = prob._cap
+        self.P, self.A, settings = prob._cap
+        self.kw = dict(settings)
         self.qlu = None
         self.prev = None
         self.t_wall = 0.0
@@ -104,6 +105,7 @@ class _Proxy:
 
     def update_settings(self, **kw):
         self.prob.update_settings(**kw)
+        self.kw.update(kw)
 
     def warm_start(self, x=None, y=None):
         # DirectCoupledOSQP restores the last converged (x, y) after a failed
@@ -168,19 +170,27 @@ def main():
     args = ap.parse_args()
     t0 = time.time()
     import pickle
-    cache = os.path.join(os.path.dirname(args.out), f"qp_instances_{args.windows}.pkl")
+    directory = os.path.dirname(os.path.abspath(args.out))
+    cache = os.path.join(directory, f"qp_instances_{args.windows}.pkl")
+    seqs = []
     if os.path.exists(cache):
-        seqs = pickle.load(open(cache, "rb"))
-    else:
+        with open(cache, "rb") as stream:
+            seqs = pickle.load(stream)
+    if not any(seqs):
         seqs = record(args.windows)
-        os.makedirs(os.path.dirname(cache), exist_ok=True)
-        pickle.dump(seqs, open(cache, "wb"))
+        if not any(seqs):
+            raise SystemExit("No QP solves recorded; check replay inputs")
+        os.makedirs(directory, exist_ok=True)
+        with open(cache, "wb") as stream:
+            pickle.dump(seqs, stream)
     print(f"recorded {sum(map(len, seqs))} QP solves from {len(seqs)} windows "
           f"in {time.time() - t0:.0f} s", flush=True)
     modes = ("reuse", "numeric", "fresh_cold", "fresh_warm_x", "fresh_warm_xy")
     res = {m: replay_mode(seqs, m) for m in modes}
     out = {"n_windows": len(seqs)}
     for m, rows in res.items():
+        if not rows:
+            raise SystemExit(f"No solver measurements for {m}; output unchanged")
         d = {}
         for k in ("wall_ms", "setup_ms", "update_ms", "solve_ms", "iters"):
             a = np.array([r[k] for r in rows], float)
@@ -196,7 +206,7 @@ def main():
                  if a["X"] is not None and b["X"] is not None]
         out[m]["same_acceptance_frac"] = float(same_ok)
         out[m]["max_traj_diff_p99"] = float(np.percentile(diffs, 99)) if diffs else None
-    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    os.makedirs(directory, exist_ok=True)
     with open(args.out, "w") as f:
         json.dump(out, f, indent=1)
     print(json.dumps(out, indent=1))

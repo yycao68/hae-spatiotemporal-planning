@@ -115,6 +115,21 @@ class VehicleContracts(unittest.TestCase):
 
 
 class PlanningContracts(unittest.TestCase):
+    def test_solver_failure_or_nonfinite_control_cannot_be_executed(self):
+        solver = coupled.DirectCoupledOSQP(common.TripleIntegrator())
+        initial = np.zeros(6)
+        lower, upper = np.full(40, -10.), np.full(40, 10.)
+        for status_code in (3, 5, 7):
+            with self.subTest(status=status_code):
+                vector = np.zeros_like(solver.q)
+                if status_code == 7:
+                    vector[6 * 41] = np.nan
+                result = SimpleNamespace(info=SimpleNamespace(status_val=status_code), x=vector, y=None)
+                with patch.object(solver.prob, 'solve', return_value=result):
+                    trajectory, status, _ = solver.solve(initial, lower, upper, 0., 0., backstop=False)
+                self.assertIsNone(trajectory)
+                self.assertEqual(status, 'infeasible_fast')
+
     def test_soft_only_baseline_passes_scenario_reference_and_enables_inner_slack(self):
         planner = planners.SoftConstrained(common.TripleIntegrator())
         scene = scenarios.make_scenario_C()
@@ -250,6 +265,53 @@ class PlanningContracts(unittest.TestCase):
 
 
 class ReplayContracts(unittest.TestCase):
+    def test_no_databases_does_not_replace_existing_replay_archive(self):
+        import sys
+        from unittest.mock import MagicMock
+        with TemporaryDirectory() as directory, patch.object(replay, 'DB_DIR', directory):
+            archive = Path(directory)/'prior.json'
+            prior = '{"summary":{"windows":1},"windows":[{"log":"prior"}]}'
+            archive.write_text(prior)
+            with patch.object(sys, 'argv', ['replay', '--out', str(archive), '--workers', '1']), \
+                    patch('multiprocessing.Pool', return_value=MagicMock()), redirect_stdout(StringIO()):
+                try:
+                    replay.main()
+                except (SystemExit, FileNotFoundError):
+                    pass
+            self.assertEqual(archive.read_text(), prior)
+
+    @unittest.skipUnless(importlib.util.find_spec('shapely') and importlib.util.find_spec('pyproj'),
+                         'optional GeoPackage preprocessing dependencies not installed')
+    def test_map_cache_preserves_lane_and_connector_in_utm(self):
+        import nuplan_map_cache as cache
+        from contextlib import closing
+        from shapely.geometry import LineString
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            database = root/'city'/'v1'/'map.gpkg'
+            database.parent.mkdir(parents=True)
+            coords = [(-117., 0.), (-117., .001)]
+            blob = b'GP\x00\x01' + bytes(4) + LineString(coords).wkb
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.executescript('''CREATE TABLE lanes_polygons(lane_fid, speed_limit_mps);
+                    CREATE TABLE lane_connectors(fid, speed_limit_mps);
+                    CREATE TABLE baseline_paths(geom, lane_fid, lane_connector_fid);
+                    INSERT INTO lanes_polygons VALUES (1, 8.); INSERT INTO lane_connectors VALUES (2, 5.);''')
+                connection.executemany('INSERT INTO baseline_paths VALUES (?, ?, ?)', [(blob, 1, None), (blob, None, 2)])
+            with patch.object(cache, 'MAPS', root), patch.object(cache, 'OUT', root), \
+                    patch.object(cache, 'EPSG', {'city':32611}), redirect_stdout(StringIO()):
+                cache.main()
+            with np.load(root/'city.npz') as result:
+                np.testing.assert_array_equal(result['off'], [0, 2, 4])
+                np.testing.assert_array_equal(result['is_conn'], [False, True])
+                np.testing.assert_array_equal(result['vlim'], [8., 5.])
+                np.testing.assert_allclose(result['pts'][:2], [[500000., 0.], [500000., 110.53]], atol=.02, rtol=0.)
+
+    def test_reference_turnaround_preserves_cross_track_distance(self):
+        reference = replay.RefLine(np.array([[0., 0.], [5., 0.], [0., 0.]]), 0., np.pi)
+        _, lateral, _ = reference.project([[5., 2.]])
+        self.assertAlmostEqual(abs(lateral[0]), 2.)
+
     def test_lane_mate_requires_vehicle_and_eighty_percent_occupancy(self):
         agent = SimpleNamespace(cat='vehicle', l=np.array([0., 0., 0., 0., 3.5]))
         self.assertTrue(replay.lane_mate(agent))
@@ -386,6 +448,165 @@ class ReplayContracts(unittest.TestCase):
 
 
 class ReportingContracts(unittest.TestCase):
+    def test_ssc_comparison_restores_planner_and_box_defaults(self):
+        import ssc_compare as study
+        from contextlib import chdir
+        original, box_size = adversarial.CoupledAsyncHAE, ssc.H_SEG
+        event = dict(collided=False, min_gap=30., final_v=3., event=(30., 3.))
+        with TemporaryDirectory() as directory, chdir(directory), redirect_stdout(StringIO()), \
+                patch.object(study, 'SCN', []), patch.object(study, 'SSCPlanner', return_value=None), \
+                patch.object(adversarial, 'run', return_value=event), patch.object(study, 'rollout'), \
+                patch.object(study, '_episode_success', return_value=True), \
+                patch.object(adversarial, 'CoupledAsyncHAE', original), patch.object(ssc, 'H_SEG', box_size):
+            study.main()
+            self.assertEqual((adversarial.CoupledAsyncHAE, ssc.H_SEG), (original, box_size))
+
+    def test_l3_sweep_applies_requested_gap_to_every_comparator(self):
+        import l3_sweep
+        import sys
+        seen = []
+        def measure(planner, scenario):
+            seen.append((type(planner), scenario.obstacles[0].s0))
+            return dict(success=isinstance(planner, coupled.CoupledSingleStageHAE))
+        with patch.object(sys, 'argv', ['sweep', '--gaps', '21', '--n-mc', '2']), \
+                patch.object(l3_sweep, 'rollout', side_effect=measure), redirect_stdout(StringIO()), np.errstate():
+            l3_sweep.main()
+        self.assertEqual(seen, [(cls, 21.) for cls in (coupled.CoupledSingleStage, coupled.CoupledHAELevel3,
+                                                       coupled.CoupledSingleStageHAE) for _ in range(2)])
+
+    def test_raw_jerk_study_distinguishes_commands_from_recorded_acceleration(self):
+        import jerk_unfiltered as study
+        from contextlib import ExitStack
+        def factory(model):
+            states = iter([2., -2.])
+            return SimpleNamespace(plan=lambda *args: (np.array([[0., 0., next(states)]]), None, {}))
+        def measure(planner, scenario):
+            planner.plan(); planner.plan()
+            return dict(max_jerk=8.)
+        with ExitStack() as stack, redirect_stdout(StringIO()) as output:
+            for name in ('DecoupledBaseline', 'CoupledSoftConstrained', 'CoupledSingleFallback', 'CoupledSingleStage',
+                         'SSCPlanner', 'CoupledSingleStageHAE'):
+                stack.enter_context(patch.object(study, name, factory))
+            stack.enter_context(patch.object(study, 'rollout', side_effect=measure))
+            study.main()
+        rows = [line.split() for line in output.getvalue().splitlines()[1:]]
+        self.assertEqual(len(rows), 30)
+        self.assertTrue(all(row[2:4] == ['8.00', '20.00'] for row in rows))
+
+    def test_strict_verification_emits_consistent_artifacts_on_failed_claim(self):
+        import sys
+        import verify_results as checks
+        row = dict(success_rate=0., max_jerk=1., p99=2., escape_rate=0., level_rates={})
+        mixed = dict(full_hae_success_rate=0., exact_selection_rate=0., under_escalation_rate=100.)
+        with TemporaryDirectory() as directory, patch.object(checks, 'HERE', directory), \
+                patch.object(checks, 'FIG_DIR', directory), patch.object(checks, 'aggregate', return_value=row), \
+                patch.object(checks, 'run_mixed_benchmark', return_value=mixed), \
+                patch.object(sys, 'argv', ['verify', '--n-mc', '1', '--strict']), redirect_stdout(StringIO()):
+            self.assertEqual(checks.main(), 1)
+            self.assertFalse(json.loads((Path(directory)/'verification.json').read_text())['claims']['all_pass'])
+            self.assertIn('Overall status: **FAIL**', (Path(directory)/'verification.md').read_text())
+            self.assertGreater((Path(directory)/'verification_dashboard.png').stat().st_size, 1000)
+
+    def test_skeleton_verifier_scores_the_future_hard_states(self):
+        import verify_skeleton as skeleton
+        from unittest.mock import Mock
+        fixture = Mock(N=4, dt=.2, k_hard=2, ref_v=15.)
+        states = np.zeros((6, 5)); states[0] = np.arange(5)*3.; states[1] = 15.
+        fixture.X.value = states
+        fixture.set_corridor.return_value = None
+        fixture.solve.return_value = ('optimal', .2, .1)
+        fixture.P_matrix.return_value = np.eye(1)
+        corridor = (states[0, 1:]-.01, states[0, 1:]+.01, np.full(4, -1.), np.ones(4))
+        with patch.object(skeleton, 'CoupledSpatiotemporalQP', return_value=fixture), \
+                patch.object(skeleton, 'nominal_corridor', return_value=corridor), \
+                redirect_stdout(StringIO()) as output, np.errstate():
+            skeleton.main()
+        self.assertIn('PASS  C3 temporal stratification', output.getvalue())
+
+    def test_empty_box_study_is_strict_json(self):
+        from multiprocessing.dummy import Pool
+        with patch.object(robustness_map, 'Pool', Pool), redirect_stdout(StringIO()):
+            stats = robustness_map.box_check([], [.4], 1)['0.4']
+        self.assertEqual(stats['n'], 0)
+        self.assertIsNone(stats['median_jerk'])
+        json.dumps(stats, allow_nan=False)
+
+    def test_factorization_fresh_solver_receives_updated_settings_and_warm_start(self):
+        from unittest.mock import Mock
+        with patch.object(osqp.OSQP, 'setup', osqp.OSQP.setup):
+            definitions = runpy.run_path(str(Path(replay.__file__).with_name('nuplan_factorization.py')))
+            proxy_cls = definitions['_Proxy']
+            original = Mock(_cap=(np.eye(1), np.eye(1), {'max_iter':1000}))
+            proxy = proxy_cls(original, 'fresh_warm_xy')
+            proxy.update_settings(max_iter=75)
+            vector = np.ones(1)
+            proxy.update(vector, vector, vector)
+            proxy.warm_start(x=vector, y=vector)
+            fresh = Mock(); fresh.solve.return_value.info.status_val = 3
+            setup = Mock()
+            with patch.object(osqp, 'OSQP', return_value=fresh), patch.dict(proxy.solve.__globals__, _orig_setup=setup):
+                proxy.solve()
+            fresh.warm_start.assert_called_once_with(x=vector, y=vector)
+            self.assertEqual(setup.call_args.kwargs['max_iter'], 75)
+
+    def test_l1_probe_sweeps_shipped_planner_parameters(self):
+        import l1_probe
+        seen = []
+        def measure(planner, scene):
+            seen.append((planner.L1_LAMBDA, planner.L1_VREF))
+            return dict(success=True, avg_speed=5., max_jerk=0.)
+        with patch.object(l1_probe, 'rollout', side_effect=measure), redirect_stdout(StringIO()):
+            l1_probe.main()
+        self.assertEqual(seen[:-1], [(weight, speed) for weight in (0., 3., 6., 12., 24., 48.) for speed in (0., 5.)])
+        self.assertEqual(seen[-1], (coupled.CoupledSingleStageHAE.L1_LAMBDA, coupled.CoupledSingleStageHAE.L1_VREF))
+
+    def test_async_studies_pool_cycles_but_take_median_of_episode_peaks(self):
+        import async_latency
+        import async_rerun
+        from contextlib import chdir
+        samples = [dict(success=index % 2 == 0, max_jerk=index, latencies=[1., 3.]) for index in range(50)]
+        with TemporaryDirectory() as directory, chdir(directory), redirect_stdout(StringIO()), np.errstate():
+            with patch.object(async_latency, 'CoupledAsyncHAE', return_value=None), \
+                    patch.object(async_latency, 'rollout', side_effect=samples*5):
+                async_latency.main()
+            with patch.object(async_rerun, 'CoupledAsyncHAE', return_value=None), \
+                    patch.object(async_rerun, '_episode_success', side_effect=lambda scene, result: result['success']), \
+                    patch.object(async_rerun, 'rollout', side_effect=samples*6):
+                async_rerun.main()
+            latency = json.loads(Path('async_latency.json').read_text())
+            results = json.loads(Path('async_tables.json').read_text())
+        self.assertEqual(set(latency), set('ABCDE'))
+        self.assertEqual(set(results['table1']), set(latency))
+        for tag, stats in latency.items():
+            self.assertEqual(stats, dict(n=100, p99=3., max=3.))
+            row = results['table1'][tag]
+            self.assertEqual((row['rate'], row['jerk'], row['episode_peak_jerks']), (50., 24.5, list(range(50))))
+        self.assertEqual(results['mixed']['rate'], 50.)
+
+    def test_empty_factorization_recording_does_not_poison_retry(self):
+        import sys
+        with patch.object(osqp.OSQP, 'setup', osqp.OSQP.setup), TemporaryDirectory() as directory:
+            entry = runpy.run_path(str(Path(replay.__file__).with_name('nuplan_factorization.py')))['main']
+            with patch.dict(entry.__globals__, record=lambda count: []), \
+                    patch.object(sys, 'argv', ['factorization', '--windows', '1', '--out', str(Path(directory)/'out.json')]), \
+                    warnings.catch_warnings(), redirect_stdout(StringIO()):
+                try:
+                    entry()
+                except (IndexError, ValueError, SystemExit):
+                    pass
+            self.assertFalse((Path(directory)/'qp_instances_1.pkl').exists(), 'retry would reuse the empty cache')
+
+    def test_l3_claim_requires_improvement_over_l2(self):
+        import verify_results as checks
+        row = dict(success_rate=100., max_jerk=1., escape_rate=100., level_rates={'L1':100., 'L2':100.})
+        with patch.object(checks, 'aggregate', side_effect=lambda *args, **kwargs: row.copy()):
+            tables = checks.run_benchmarks(1)
+            levels = checks.run_level_ablation(1)
+        levels['B_L3']['SingleStage']['success_rate'] = 0.
+        mixed = dict(full_hae_success_rate=100., exact_selection_rate=100., under_escalation_rate=0.)
+        claims = checks.evaluate_claims({'pass':True}, {'pass':True}, tables, levels, mixed, {'pass':True})
+        self.assertFalse(claims['l3_emergency_qp_recovers_moderate_cutin'])
+
     def test_latency_profile_counts_actual_solves(self):
         import profile_latency
         import ssc_compare
@@ -556,6 +777,45 @@ class ReportingContracts(unittest.TestCase):
 
 
 class ClosedLoopContracts(unittest.TestCase):
+    def test_baselines_never_fabricate_an_escape(self):
+        model = common.TripleIntegrator()
+        split = planners.SingleStage(model)
+        joint = coupled.CoupledSingleStage(model)
+        scene = scenarios.make_scenario_C()
+        state = np.zeros(3)
+        corridor = scenarios.build_homotopy(scene, 0., 0., 0., model)
+        self.assertEqual(split._hae_escape(scene, state, state, 0., [(corridor,)]), (corridor, None, 'infeasible', 0))
+        self.assertEqual(split._hae_perturb(scene, state, 0., corridor), (None, 'infeasible'))
+        self.assertEqual(split._hae_topology(scene, state, state, 0.), (None, None, 'infeasible'))
+        self.assertEqual(joint._escape(scene, state, state, 0., np.zeros(6)), (None, None, 'infeasible', 0))
+        self.assertEqual(joint._topology(scene, state, 0., np.zeros(6), 0.), (None, None, 'infeasible'))
+
+    def test_cached_plan_matching_uses_absolute_station_error(self):
+        model = common.TripleIntegrator()
+        scene = scenarios.make_scenario_A()
+        scene.obstacles = []
+        lon = np.tile([100000., 0., 0.], (model.N, 1))
+        lat = np.zeros_like(lon)
+        for cls in (CoupledAsyncHAE, ssc.SSCPlanner):
+            with self.subTest(planner=cls.__name__):
+                planner = cls(model)
+                if isinstance(planner, ssc.SSCPlanner):
+                    planner.prev = (lon, lat)
+                else:
+                    planner.last_lon, planner.last_lat = lon, lat
+                held = planner._prev_still_safe(scene, 0., lon[0] + [.75, 0., 0.], lat[0])
+                self.assertFalse(held is not None, 'accepted a plan from 0.75 m away')
+
+    def test_no_plan_rollout_integrates_last_acceleration(self):
+        model = common.TripleIntegrator()
+        scene = scenarios.Scenario('A', 0., 5., [], False, .41, 5.)
+        first = model.A @ [0., 5., 0.] + model.B[:, 0]*5.
+        responses = [(first[None, :], np.zeros((1, 3)), {'latency_ms':0.}), (None, None, {'latency_ms':0.})]
+        planner = SimpleNamespace(m=model, plan=lambda *args: responses.pop(0))
+        result = benchmark.rollout(planner, scene)
+        expected = model.A @ first
+        np.testing.assert_allclose([result['s_hist'][-1], result['v_hist'][-1]], expected[:2])
+
     def test_failed_optional_l1_preserves_feasible_nominal_plan(self):
         model = common.TripleIntegrator()
         scene = scenarios.make_scenario_C()

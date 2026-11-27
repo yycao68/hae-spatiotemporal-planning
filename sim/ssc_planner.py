@@ -269,7 +269,7 @@ class SSCPlanner:
         if self.prev is None:
             return None
         lon, lat = self.prev
-        if not (np.allclose(lon[0], X0_lon, atol=1e-6) and np.allclose(lat[0], X0_lat, atol=1e-6)):
+        if not (np.allclose(lon[0], X0_lon, atol=1e-6, rtol=0) and np.allclose(lat[0], X0_lat, atol=1e-6, rtol=0)):
             return None
         lon = np.vstack([lon[1:], lon[-1:] + [lon[-1, 1] * self.m.dt, 0.0, 0.0]])
         lat = np.vstack([lat[1:], lat[-1:]])

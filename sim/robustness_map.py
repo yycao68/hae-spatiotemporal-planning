@@ -125,7 +125,7 @@ def box_check(cells, boxes, workers):
                                   for k, r in res.items()),
             hae_stops_ssc_not=sum(r["ok"] and not r["stop"] and av[k]["hae"]["ok"] and av[k]["hae"]["stop"]
                                   for k, r in res.items()),
-            median_jerk=float(np.median([r["jerk"] for r in res.values()])))
+            median_jerk=float(np.median([r["jerk"] for r in res.values()])) if res else None)
         print(f"  SSC box {box} s: {out[str(box)]}", flush=True)
     return out
 

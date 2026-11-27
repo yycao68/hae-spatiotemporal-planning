@@ -73,12 +73,11 @@ def main():
     print(f"  mixed: {100 * ok / 50:.0f}% [{lo:.0f}-{hi:.0f}], per family (of 10): {dict(per_fam)}", flush=True)
 
     print("=== adversarial events, SSC ===", flush=True)
-    adversarial.CoupledAsyncHAE = SSCPlanner            # run() builds the planner by this name
     adv = {}
     for tag, scn, rev, ev in [("F", adversarial.make_F(), {}, 1.0),
                               ("G1", adversarial.make_G(29.0), {0: 0.4}, 0.4),
                               ("G2", adversarial.make_G(25.0), {0: 0.4}, 0.4)]:
-        r = adversarial.run(scn, reveal=rev, event_t=ev)
+        r = adversarial.run(scn, reveal=rev, event_t=ev, planner_cls=SSCPlanner)
         adv[tag] = dict(collided=r["collided"], min_gap=r["min_gap"], final_v=r["final_v"])
         print(f"  {tag}: {'COLLISION' if r['collided'] else 'no collision'}, min gap {r['min_gap']:.2f} m, "
               f"final v {r['final_v']:.1f} m/s", flush=True)
@@ -86,7 +85,7 @@ def main():
     draws = ([rng.uniform(28.0, 36.0) for _ in range(12)] + [rng.uniform(19.0, 26.0) for _ in range(12)])
     for s0 in draws:
         rev = rng.uniform(0.30, 0.50)
-        r = adversarial.run(adversarial.make_G(s0), reveal={0: rev}, event_t=rev)
+        r = adversarial.run(adversarial.make_G(s0), reveal={0: rev}, event_t=rev, planner_cls=SSCPlanner)
         eg, evv = r["event"]
         rows[eg >= adversarial.g_star(evv)].append(r["collided"])
     adv["mc"] = {"inside": [len(rows[True]), int(sum(rows[True]))], "outside": [len(rows[False]), int(sum(rows[False]))]}
@@ -96,12 +95,16 @@ def main():
 
     print("=== box-length sensitivity, deterministic A-E ===", flush=True)
     sens = {}
-    for h in (0.2, 0.4, 1.0):
-        ssc_planner.H_SEG = h
-        sens[h] = {tag: bool(rollout(SSCPlanner(m), fac())["success"]) for tag, fac in SCN}
-        print(f"  box {h} s: {sens[h]}", flush=True)
+    try:
+        for h in (0.2, 0.4, 1.0):
+            ssc_planner.H_SEG = h
+            sens[h] = {tag: bool(rollout(SSCPlanner(m), fac())["success"]) for tag, fac in SCN}
+            print(f"  box {h} s: {sens[h]}", flush=True)
+    finally:
+        ssc_planner.H_SEG = out["box_s"]
     out["box_sensitivity"] = {str(k): v for k, v in sens.items()}
-    json.dump(out, open("ssc_compare.json", "w"), indent=2, default=float)
+    with open("ssc_compare.json", "w") as output:
+        json.dump(out, output, indent=2, default=float)
     print("DONE", flush=True)
 
 

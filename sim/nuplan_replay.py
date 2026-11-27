@@ -241,7 +241,13 @@ class RefLine:
         self.P = np.stack([np.interp(su, s, P[:, 0]), np.interp(su, s, P[:, 1])], 1)
         self.s = su - back                         # s = 0 at the ego start
         T = np.gradient(self.P, axis=0)
-        self.T = T / np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)   # as LaneMap.tan
+        weak = np.flatnonzero(np.linalg.norm(T, axis=1) < 1e-9)
+        for index in weak:
+            segment = min(index, len(self.P) - 2)
+            T[index] = self.P[segment + 1] - self.P[segment]
+            if np.linalg.norm(T[index]) < 1e-9:
+                T[index] = h0
+        self.T = T / np.linalg.norm(T, axis=1, keepdims=True)
         self.tree = cKDTree(self.P)
 
     def project(self, xy):
@@ -974,8 +980,9 @@ def main():
                planners=args.planners.split(","))
     out = args.out or os.path.join(
         HERE, "nuplan_results", f"{args.pred}_{args.agents}_d0{args.d0:.2f}.json")
-    os.makedirs(os.path.dirname(out), exist_ok=True)
     dbs = sorted(glob.glob(os.path.join(DB_DIR, "*.db")))
+    if not dbs:
+        raise SystemExit(f"No replay databases found in {DB_DIR}; output unchanged")
     if args.logs:
         dbs = dbs[:args.logs]
     import multiprocessing as mp
@@ -989,8 +996,11 @@ def main():
             print(f"[{j + 1}/{len(dbs)}] {name} ({loc}): {len(results)} windows, "
                   f"{time.time() - t_start:.0f} s", flush=True)
     results.sort(key=lambda r: (r["log"], r["t0"]))
+    if not results and os.path.exists(out):
+        raise SystemExit(f"No replay windows; refusing to overwrite {out}")
     summary = summarize(results, cfg["planners"])
     summary.update(skipped=skipped, config=cfg)
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w") as f:
         json.dump(dict(summary=summary, windows=results), f)
     print(json.dumps(summary, indent=1))
