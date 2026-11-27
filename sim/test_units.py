@@ -123,6 +123,19 @@ class CorridorBounds(unittest.TestCase):
         synthetic = Obstacle(s0=4.6, v=10., lane0=-2.2)
         self.assertFalse(S.alongside_at(synthetic, 0., 0., 0.))           # synthetic 4.5 m unchanged
 
+    def test_alongside_rule_is_symmetric_about_the_ego(self):
+        x_lon = np.array([0., 10., 0.])
+        rear = (0., reach_max(x_lon, MODEL))
+        for s0 in (.5, -.5):                                              # just ahead / just behind
+            beside = Obstacle(s0=s0, v=10., lane0=-2.2)                   # in the buffer, no overlap
+            h = build_homotopy(scene([beside], v=10.), 0., 0., EGO_LANE, MODEL, ego_l=0., rear=rear)
+            self.assertTrue(np.all(h.s_ub > 1e3), s0)
+            self.assertTrue(np.all(h.s_lb < -1e3), s0)                    # no full-throttle bound
+        from ssc_planner import SSCPlanner
+        lo, hi, _, _ = SSCPlanner(MODEL)._corridor(scene([Obstacle(s0=-.5, v=10., lane0=-2.2)], v=10.),
+                                                   x_lon, 0., 0., EGO_LANE)
+        self.assertLess(max(lo), 0.)
+
     def test_alongside_obstacle_does_not_bound_but_merging_one_does(self):
         alongside = Obstacle(s0=1., v=16.7, lane0=-2.2)                  # beside, inside the buffer
         h = build_homotopy(scene([alongside]), 0., 0., EGO_LANE, MODEL, ego_l=0.)

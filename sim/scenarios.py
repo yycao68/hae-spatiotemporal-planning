@@ -213,8 +213,11 @@ def alongside_at(ob, ego_s, ego_l, t0, state0=None):
     # test; synthetic obstacles have neither, so LON_HALF (4.5 m) as before.
     # Before 2026-11-26 the synthetic 4.5 m was used on nuPlan too, where the
     # shifted CAR_LEN box and the 5.18 m ego overlap up to 4.84 m.
+    # symmetric: a car beside the ego with its centre just behind it is as
+    # inseparable by braking / accelerating as one just ahead (one-sided before
+    # 2026-11-26: the one behind became a reach_max lower bound -- full throttle)
     gap = s_o0 + getattr(ob, "sh", 0.0) - ego_s
-    return (0.0 <= gap < getattr(ob, "hold_length", LON_HALF)
+    return (abs(gap) < getattr(ob, "hold_length", LON_HALF)
             and abs(l_o0 - ego_l) >= EGO_HALF_W + hw)
 
 
@@ -410,6 +413,10 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                 if id(ob) not in skip_ub or lateral_overlap(ob, l_o, l_ego_k):
                     s_ub[k] = min(s_ub[k], s_o - LON_MARGIN)
             elif getattr(ob, "follows", True):
+                l_ego_k = (ego_l_path[k] if ego_l_path is not None
+                           else ego_l if ego_l is not None else l_target)
+                if id(ob) in skip_ub and not lateral_overlap(ob, l_o, l_ego_k):
+                    continue                      # alongside, behind the ego's centre
                 lb = s_o + LON_MARGIN
                 if rear is not None and (by_footprint or ob_in_lanes(ob, l_o, {own})):
                     lb = min(lb, rear[1][k])

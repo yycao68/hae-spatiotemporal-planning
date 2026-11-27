@@ -260,6 +260,9 @@ class SSCPlanner:
                         if id(ob) not in skip or S.lateral_overlap(ob, l_o, closest):
                             hi = min(hi, s_o - LON_MARGIN)
                     elif getattr(ob, "follows", True):
+                        closest = np.clip(l_o, min(l0, target), max(l0, target))
+                        if id(ob) in skip and not S.lateral_overlap(ob, l_o, closest):
+                            continue              # alongside, behind the ego's centre
                         # behind: only a follower sets a lower bound (same rule
                         # as the coupled corridor, scenarios.build_homotopy),
                         # capped for a follower in the ego's own lane at the
