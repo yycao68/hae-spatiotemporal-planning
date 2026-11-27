@@ -183,6 +183,15 @@ class BrakeComponents(unittest.TestCase):
         stop = int(np.argmax(first[:, 1] == 0.))
         np.testing.assert_allclose(first[:stop + 1], MODEL.propagate(initial, jerks)[:stop + 1], atol=1e-9)
 
+    def test_coast_holds_the_last_acceleration(self):
+        from planners import coast_trajectory
+        traj = coast_trajectory(MODEL, np.array([0., 10., -5.]))
+        self.assertAlmostEqual(traj[0, 1], 9.)                           # still braking
+        self.assertAlmostEqual(traj[0, 2], -5.)
+        self.assertEqual(traj[-1, 1], 0.)                                 # stops, no reversal
+        self.assertTrue(np.all(np.diff(traj[:, 0]) >= -1e-12))
+        np.testing.assert_allclose(coast_trajectory(MODEL, np.array([0., 8., 0.]))[:, 1], 8.)
+
     def test_settle_or_brake_respects_budget_against_coast(self):
         from planners import settle_or_brake, coast_trajectory
         lon0, lat0 = np.array([0., 10., 0.]), np.array([1., 1., 0.])

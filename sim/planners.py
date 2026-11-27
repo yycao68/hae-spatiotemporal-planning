@@ -221,12 +221,16 @@ def brake_primitive(model, X0, a_target=A_EMERGENCY, j_limit=5.0):
 
 
 def coast_trajectory(model, X0):
-    """Hold current velocity (no braking) -- one cycle of reaction latency."""
-    p, v = float(X0[0]), float(X0[1])
+    """No new command: hold the last acceleration (one cycle of reaction latency /
+    the no-HAE failure mode), stopping at zero speed without reversing -- the
+    same model as common.hold_acceleration. Before 2026-11-26 it returned a = 0,
+    i.e. a brake at -5 m/s^2 was released instantly when the QP failed."""
+    from common import hold_acceleration
+    state, lat0 = np.asarray(X0, float)[:3].copy(), np.zeros(3)
     traj = np.zeros((model.N, 3))
     for k in range(model.N):
-        p += v * model.dt
-        traj[k] = [p, v, 0.0]
+        state, _ = hold_acceleration(state, lat0, model.dt)
+        traj[k] = state
     return traj
 
 
