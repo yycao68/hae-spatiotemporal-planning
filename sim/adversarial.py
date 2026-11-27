@@ -21,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 np.seterr(all="ignore")
 
-from common import TripleIntegrator, collision
+from common import TripleIntegrator, collision, executed_samples
 from scenarios import Scenario, Obstacle, EGO_LANE, ADJ_LANE, _in_lane
 from async_coupled_planner import CoupledAsyncHAE
 from reachability import worst_stop_distance, L_MARG
@@ -117,12 +117,7 @@ def run(scn, reveal=None, event_t=0.0):
         else:
             X_lon = lon[0].copy(); X_lat = lat[0].copy()
         t += DT
-        for a in np.linspace(0.05, 1.0, 20):
-            tau = a * DT
-            h00 = 2*a**3 - 3*a**2 + 1; h10 = a**3 - 2*a**2 + a
-            h01 = -2*a**3 + 3*a**2;    h11 = a**3 - a**2
-            s_ex = h00*Xp[0] + h10*DT*Xp[1] + h01*X_lon[0] + h11*DT*X_lon[1]
-            l_ex = (1-a)*Lp[0] + a*X_lat[0]
+        for tau, s_ex, l_ex in executed_samples(Xp, Lp, X_lon, X_lat, DT):
             for ob in scn.obstacles:
                 s_o, l_o, _ = ob.state(tp + tau)
                 if _in_lane(l_o, l_ex) and s_o >= s_ex:
@@ -174,7 +169,7 @@ def monte_carlo(n=24, seed=7):
     # two intended bands (inside / outside Gamma); classified by the actual
     # event-time membership so the report is by Theorem 1, not by intent.
     draws = ([("in", rng.uniform(28.0, 36.0)) for _ in range(n // 2)] +
-             [("out", rng.uniform(19.0, 26.0)) for _ in range(n // 2)])
+             [("out", rng.uniform(19.0, 26.0)) for _ in range(n - n // 2)])
     for _, s0 in draws:
         rev = rng.uniform(0.30, 0.50)
         r = run(make_G(s0), reveal={0: rev}, event_t=rev)

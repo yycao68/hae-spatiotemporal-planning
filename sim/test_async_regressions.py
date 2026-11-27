@@ -46,6 +46,55 @@ class ReplayRegressionTests(unittest.TestCase):
         result = self.drive(*self.window({'bus': bus}))
         self.assertTrue(result['collided'])
 
+    def test_oracle_reactive_obstacle_starts_at_simulated_pose(self):
+        scene, _ = self.window({'lead': self.track(30., 0., 5., 2., 0., 'vehicle')}, 'oracle')
+        agent = scene.agents[0]
+        agent.reactive, agent.sim = True, (12., 1.)
+        obstacle, = scene.view(0., 0., 0.).obstacles
+        station, _, speed = obstacle.state(0.)
+        self.assertAlmostEqual(station + obstacle.sh, 12.)
+        self.assertEqual(speed, 1.)
+
+    def test_virtual_stop_release_and_visibility(self):
+        scene, _ = self.window({})
+        stop = replay.VirtualStop(20., 1.)
+        scene.stops = [stop]
+        self.assertEqual(scene.view(0., -3.5, .8).obstacles, [stop])
+        self.assertTrue(stop.all_lanes)
+        self.assertEqual(stop.state(.8)[0], 20.)
+        self.assertFalse(scene.view(21., 0., .8).obstacles)
+        self.assertFalse(scene.view(0., 0., 1.).obstacles)
+        self.assertGreater(stop.state(1.)[0], 1000.)
+
+    def test_replay_peak_jerk_includes_first_applied_acceleration(self):
+        model = TripleIntegrator(1, replay.DT_EXEC)
+        def command(scene, lon, lat, now):
+            return model.propagate(lon, [(1.-lon[2])/model.dt]), model.propagate(lat, [0.]), {'latency_ms':0.}
+        result = replay.replay(SimpleNamespace(plan=command), *self.window({}))
+        self.assertAlmostEqual(result['max_jerk'], 1./model.dt)
+
+    def test_idm_selects_nearest_same_lane_leader_from_pre_step_state(self):
+        follower = SimpleNamespace(reactive=True, L=4., true_now=lambda now: (0.,0.,5.), idm_step=Mock())
+        near = SimpleNamespace(reactive=False, L=6., true_now=lambda now: (10.,0.,3.))
+        adjacent = SimpleNamespace(reactive=False, L=5., true_now=lambda now: (6.,3.5,1.))
+        replay._idm_update(SimpleNamespace(agents=[adjacent, near, follower]), 1., 20., 0., 8.)
+        follower.idm_step.assert_called_once_with(1., replay.DT_EXEC, 5., 3.)
+
+    def test_hold_only_escape_count_agrees_across_reports(self):
+        result = self.drive(*self.window({}))
+        result.update(levels=[], hold_brake_cycles=1)
+        row = dict(log='test', location='test', allow_lc=False, virtual_stops=0, hae=result)
+        summary = replay.summarize([row], ['hae'])['hae']
+        table = nuplan_analysis.planner_table([row], 'hae')
+        self.assertEqual(table['escape_windows'][0], 1.)
+        self.assertEqual(summary['windows_any_escape'], 1)
+
+    def test_empty_window_summary_keeps_zero_counts(self):
+        summary = replay.summarize([], ['hae'])
+        self.assertEqual(summary['windows'], 0)
+        self.assertEqual(summary['hae']['at_fault'], 0)
+        self.assertIsNone(summary['hae']['latency_p99'])
+
     def test_window_admits_overlapping_track_outside_center_band(self):
         bus = self.track(3., 9., 18., 2.5, np.pi / 2, 'bus')
         scene, meta = self.window({'bus': bus})

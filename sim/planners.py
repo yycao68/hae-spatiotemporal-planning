@@ -430,8 +430,9 @@ class SingleStage:
         predicted_stagnation = lon_traj is not None and lon_traj[min(9, self.m.N - 1), 1] < 0.5
         if (self.use_hae and self.max_escape_level >= 1 and lon_traj is not None
                 and clear_ahead and (self.stagnation >= 3 or predicted_stagnation)):
-            lon_traj, status = self._hae_perturb(scn, X0_lon, t0, homo)
-            if lon_traj is not None:
+            candidate, candidate_status = self._hae_perturb(scn, X0_lon, t0, homo)
+            if candidate is not None:
+                lon_traj, status = candidate, candidate_status
                 self.l1_active = True
                 info["escaped"] = True
                 info["escape_level"] = max(info["escape_level"], 1)

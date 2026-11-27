@@ -396,8 +396,11 @@ class Predicted:
 
 
 class OraclePred:
-    def __init__(self, agent, dpsi=0.0, ahead=True):
+    """Logged path; reactive station advances at current IDM speed, capped by the log."""
+    def __init__(self, agent, dpsi=0.0, ahead=True, t_now=0.0):
         self.a = agent
+        self.t_now = t_now
+        self.reactive_state = agent.sim if agent.reactive else None
         hl, self.half_w = sl_extent(agent.L, agent.W, dpsi)
         self.hold_length = EGO_L / 2 + hl
         self.sh = _shift(2 * hl, ahead)
@@ -406,6 +409,11 @@ class OraclePred:
         r = self.a.log_state(t)
         if r is None:
             return -1e4, 1e3, 0.0
+        if self.reactive_state is not None:
+            station, speed = self.reactive_state
+            projected = station + speed * max(0., t - self.t_now)
+            if t <= self.t_now or projected <= r[0]:
+                return projected - self.sh, r[1], speed
         return r[0] - self.sh, r[1], r[2]
 
 
@@ -483,7 +491,7 @@ class ReplayScenario(Scenario):
                 continue
             if self.pred == "oracle":
                 dpsi = self._rel_heading(a, s, t)
-                p = OraclePred(a, dpsi, s >= ego_s)
+                p = OraclePred(a, dpsi, s >= ego_s, t_now=t)
             # only a moving same-direction vehicle behind is a follower that sets a
             # corridor lower bound (scenarios.build_homotopy); a pedestrian, cyclist,
             # parked car or cross traffic behind the ego does not
@@ -869,7 +877,7 @@ def replay(planner, scn, meta):
                 progress=float(s_hist[-1] / es[-1]) if es[-1] > 5.0 else None,
                 s_end=float(s_hist[-1]), s_err_end=float(s_hist[-1] - es[-1]),
                 v_rmse=float(np.sqrt(np.mean((v_hist - ev) ** 2))),
-                avg_v=float(v_hist.mean()), max_jerk=float(peak_jerk(np.array(a_hist), DT_EXEC)),
+                avg_v=float(v_hist.mean()), max_jerk=float(peak_jerk(np.r_[0.0, a_hist], DT_EXEC)),
                 lane_changed=bool(np.max(np.abs(l_hist)) > 1.75),
                 levels=sorted(levels), lat_ms=lat[1:], backstop=bk_cycles[1:],
                 n_obs=n_obs[1:], iters=iters[1:])
@@ -973,25 +981,25 @@ def summarize(results, names):
            "windows_with_virtual_stop": sum(r["virtual_stops"] > 0 for r in results)}
     for key in names:
         rs = [r[key] for r in results]
-        lat = np.concatenate([r["lat_ms"] for r in rs])
-        bk = np.concatenate([r["backstop"] for r in rs]).astype(bool)
+        lat = np.concatenate([r["lat_ms"] for r in rs]) if rs else np.empty(0)
+        bk = np.concatenate([r["backstop"] for r in rs]).astype(bool) if rs else np.empty(0, bool)
         prog = [r["progress"] for r in rs if r["progress"] is not None]
         out[key] = dict(
             at_fault=sum(r["collided"] for r in rs),
             genuine_at_fault=sum(r["genuine"] for r in rs),
             rear_ended=sum(r["rear_ended"] for r in rs),
-            windows_any_escape=sum(bool(r["levels"]) for r in rs),
+            windows_any_escape=sum(bool(r["levels"]) or r.get("hold_brake_cycles", 0) > 0 for r in rs),
             level_windows={f"L{i}": sum(i in r["levels"] for r in rs) for i in range(1, 5)},
             lane_changes=sum(r["lane_changed"] for r in rs),
             progress_median=float(np.median(prog)) if prog else None,
             progress_p10=float(np.percentile(prog, 10)) if prog else None,
-            v_rmse_median=float(np.median([r["v_rmse"] for r in rs])),
-            max_jerk_median=float(np.median([r["max_jerk"] for r in rs])),
-            latency_p50=float(np.percentile(lat, 50)),
-            latency_p95=float(np.percentile(lat, 95)),
-            latency_p99=float(np.percentile(lat, 99)),
-            latency_max=float(lat.max()),
-            backstop_cycle_frac=float(bk.mean()),
+            v_rmse_median=float(np.median([r["v_rmse"] for r in rs])) if rs else None,
+            max_jerk_median=float(np.median([r["max_jerk"] for r in rs])) if rs else None,
+            latency_p50=float(np.percentile(lat, 50)) if lat.size else None,
+            latency_p95=float(np.percentile(lat, 95)) if lat.size else None,
+            latency_p99=float(np.percentile(lat, 99)) if lat.size else None,
+            latency_max=float(lat.max()) if lat.size else None,
+            backstop_cycle_frac=float(bk.mean()) if bk.size else None,
         )
     return out
 

@@ -127,6 +127,9 @@ class DirectCoupledOSQP:
         x0_6 = np.asarray(x0_6, float)
         s_lb = np.maximum(np.asarray(s_lb, float), x0_6[0] - 80.0)
         s_ub = np.minimum(np.asarray(s_ub, float), x0_6[0] + 240.0)
+        if np.any(s_lb[:kh] > s_ub[:kh]):
+            self.core_ms = 0.0
+            return None, "infeasible", 0.0
         c_hae = np.zeros(N) if c_hae is None else np.asarray(c_hae, float)
         ref_v = max(0.0, float(ref_v)); amin = min(0.0, float(amin))
 

@@ -33,7 +33,7 @@ class SingleStageSoftDist(SingleStage):
 
     def _solve_homotopies(self, scn, X0_lon, t0):
         ego_s = X0_lon[0]
-        p_ref, v_ref = cruise_reference(ego_s, self.v_des, self.m)
+        p_ref, v_ref = cruise_reference(ego_s, scn.desired_speed, self.m)
         res = []
         for homo in enumerate_homotopies(scn, ego_s, t0, self.m):
             traj, status, _ = self.lon.solve(

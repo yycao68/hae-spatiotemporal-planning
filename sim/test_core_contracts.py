@@ -1,6 +1,8 @@
 import unittest
 import sqlite3
 import runpy
+import importlib.util
+import json
 import warnings
 from contextlib import redirect_stdout
 from io import StringIO
@@ -113,6 +115,86 @@ class VehicleContracts(unittest.TestCase):
 
 
 class PlanningContracts(unittest.TestCase):
+    def test_soft_only_baseline_passes_scenario_reference_and_enables_inner_slack(self):
+        planner = planners.SoftConstrained(common.TripleIntegrator())
+        scene = scenarios.make_scenario_C()
+        with patch.object(planner.lon, 'solve', wraps=planner.lon.solve) as solve:
+            results = planner._solve_homotopies(scene, np.zeros(3), 0.)
+        self.assertTrue(results)
+        for call in solve.call_args_list:
+            np.testing.assert_allclose(call.args[2], scene.desired_speed)
+            self.assertTrue(call.kwargs['allow_inner_slack'])
+        self.assertTrue(any(result[1] is not None for result in results))
+
+    def test_recovery_l1_l2_and_single_stop_dispatch(self):
+        model = common.TripleIntegrator()
+        stopped = np.zeros(3)
+        legacy = planners.SingleStageHAE(model)
+        lon, _, info = legacy.plan(scenarios.make_scenario_C(), stopped, stopped, 0.)
+        self.assertEqual(info['escape_level'], 1)
+        self.assertGreater(lon[-1,1], 1.)
+        scene = scenarios.Scenario('test', 0., 8., [], True, 1., 8.)
+        moving = np.array([0.,8.,0.]); state = np.r_[moving, stopped]
+        _, lon, status, level = legacy._hae_escape(scene, moving, stopped, 0., [])
+        self.assertEqual((status, level), ('l2_topology', 2))
+        self.assertTrue(np.all(lon[:,1] > 0.))
+        _, trajectory, _ = coupled.CoupledSingleStageHAE(model)._topology(scene, moving, 0., state, 8.)
+        asynchronous = CoupledAsyncHAE(model)._fast_topology(scene, 0., 0., state, 8.)
+        for solution in [trajectory, asynchronous]:
+            np.testing.assert_allclose(solution[:,0], state, atol=.005)
+            self.assertGreater(solution[1,-1], 7.)
+        _, brake, status, _ = planners.SingleFallback(model)._hae_escape(scene, moving, stopped, 0., [])
+        _, joint, joint_status, _ = coupled.CoupledSingleFallback(model)._escape(scene, moving, stopped, 0., state)
+        self.assertEqual(status, joint_status)
+        self.assertEqual(brake[-1,1], 0.)
+        self.assertAlmostEqual(joint[1,-1], 0.)
+        np.testing.assert_allclose(planners.coast_trajectory(model, moving)[:,1], 8.)
+
+    def test_scenario_factories_and_robustness_grid_use_specified_kinematics(self):
+        for factory in [scenarios.make_scenario_A, scenarios.make_scenario_B]:
+            self.assertEqual(factory(np.random.default_rng(42), .2), factory(np.random.default_rng(42), .2))
+            self.assertNotEqual(factory(np.random.default_rng(42), .2), factory())
+        braking = adversarial.make_F().obstacles[0]
+        self.assertLess(braking.state(1.2)[2], braking.state(1.)[2])
+        cell = robustness_map.make_cell(20., 3., .8, 10.)
+        np.testing.assert_allclose(cell.obstacles[0].state(0.), [20., scenarios.ADJ_LANE, 7.])
+        with patch.object(robustness_map, '_M', common.TripleIntegrator()), warnings.catch_warnings(), np.errstate(all='ignore'):
+            result = robustness_map._run((100., 0., 1., 8.))
+        for key in robustness_map.PLANNERS:
+            self.assertTrue(result[key]['ok'], key)
+        self.assertTrue(result['bound']['stop'])
+
+    def test_reference_qp_corridor_is_indexed_at_next_state(self):
+        import verify_skeleton as skeleton
+        solver = skeleton.CoupledSpatiotemporalQP(horizon_s=3., ref_v=8.)
+        lower, upper, left, right = skeleton.nominal_corridor(solver, v=8.)
+        station = (lower + upper) / 2
+        solver.set_corridor([0.,8.,0.,0.,0.,0.], station-.01, station+.01, left, right)
+        hessian = solver.P_matrix()
+        status, _, _ = solver.solve()
+        self.assertIn(status, ('optimal', 'optimal_inaccurate'))
+        np.testing.assert_allclose(solver.X.value[0,1:], station, atol=.02)
+        np.testing.assert_array_equal(solver.P_matrix(), hessian)
+
+    def test_prototype_rejects_inverted_hard_bound_after_good_solve(self):
+        import direct_osqp_proto as proto
+        model = common.TripleIntegrator()
+        solver = proto.DirectCoupledOSQP(model)
+        state, lower, upper, target, speed = proto.random_inputs(np.random.default_rng(3), model.N, 0.)
+        good, status, _ = solver.solve(state, lower, upper, target, speed)
+        self.assertIsNotNone(good, status)
+        lower[0] = upper[0]+1.
+        invalid, status, _ = solver.solve(state, lower, upper, target, speed)
+        self.assertIsNone(invalid, status)
+
+    def test_paper_checks_validate_dynamics_stopping_and_steering(self):
+        import verify_results as checks
+        self.assertLess(checks.check_batch_dynamics()['max_abs_error'], 1e-10)
+        self.assertAlmostEqual(checks.check_brake_primitive()['stop_position'], reach.nominal_stop_distance(16.7), places=6)
+        comparison = checks.run_bicycle_checks()
+        self.assertTrue(comparison['pass'])
+        self.assertLess(comparison['speed_aware_cap']['peak_friction'], comparison['aggressive']['peak_friction'])
+
     def test_cut_in_obstacle_slews_and_stops(self):
         obstacle = scenarios.Obstacle(10., 4., -3.5, t_cut=1., lane1=0., a_after=-2.)
         np.testing.assert_allclose(obstacle.state(.5), [12., -3.5, 4.])
@@ -168,6 +250,60 @@ class PlanningContracts(unittest.TestCase):
 
 
 class ReplayContracts(unittest.TestCase):
+    def test_lane_mate_requires_vehicle_and_eighty_percent_occupancy(self):
+        agent = SimpleNamespace(cat='vehicle', l=np.array([0., 0., 0., 0., 3.5]))
+        self.assertTrue(replay.lane_mate(agent))
+        agent.cat = 'pedestrian'
+        self.assertFalse(replay.lane_mate(agent))
+        agent.cat, agent.l[0] = 'vehicle', 3.5
+        self.assertFalse(replay.lane_mate(agent))
+
+    @unittest.skipUnless(importlib.util.find_spec('shapely') and importlib.util.find_spec('pyproj'),
+                         'optional GeoPackage preprocessing dependencies not installed')
+    def test_gpkg_geometry_skips_header_and_envelope(self):
+        from shapely.geometry import LineString
+        from nuplan_map_cache import gpkg_geom
+        line = LineString([(1., 2.), (4., 6.)])
+        for code, size in enumerate((0, 32, 48, 48, 64)):
+            blob = b'GP\x00' + bytes([1 | code << 1]) + bytes(4 + size) + line.wkb
+            self.assertTrue(gpkg_geom(blob).equals_exact(line, 0.))
+
+    def test_synthetic_log_worker_and_analysis_preserve_rows_and_skips(self):
+        from contextlib import ExitStack
+        times = np.arange(0., 25., .1)
+        log = dict(name='one', location='city', map='roads', t=times, xy=np.column_stack([5*times,0*times]),
+                   yaw=0*times, v=np.full_like(times,5.), tracks={}, tag_t=np.array([]), tag_type=np.array([]))
+        road = SimpleNamespace(speed_limit=lambda *args: 5., adjacent_coverage=lambda *args: ({-1:0.,1:0.},1.))
+        cfg = dict(d0=2., pred='cv', agents='idm', planners=['hae'])
+        with ExitStack() as stack:
+            for module in (common, scenarios, coupled, ssc):
+                stack.enter_context(patch.object(module, 'LON_MARGIN', module.LON_MARGIN))
+            for name in ('LAT_BUFFER','EGO_HALF_W'):
+                stack.enter_context(patch.object(scenarios, name, getattr(scenarios, name)))
+            stack.enter_context(warnings.catch_warnings())
+            stack.enter_context(patch.dict(replay._CFG, clear=True))
+            stack.enter_context(patch.object(replay, 'load_log', return_value=log))
+            stack.enter_context(patch.object(replay, 'LaneMap', return_value=road))
+            replay._init(cfg)
+            self.assertEqual(replay.lon_margin(), (replay.EGO_L + common.CAR_LEN)/2 + cfg['d0'])
+            rows, skipped, name, location = replay.run_log('synthetic')
+            self.assertEqual((len(rows), skipped, name, location), (1, {'log end':1}, 'one', 'city'))
+            self.assertFalse(rows[0]['hae']['genuine'])
+            summary = replay.summarize(rows, cfg['planners'])
+            summary.update(config=cfg, skipped=skipped)
+            with TemporaryDirectory() as directory:
+                raw = Path(directory)/'window.json'
+                raw.write_text(json.dumps(dict(windows=rows, summary=summary)))
+                report = analysis.analyse(raw)
+            self.assertEqual((report['windows'], report['logs'], report['by_location']), (1, 1, {'city':1}))
+            stack.enter_context(patch.object(osqp.OSQP, 'setup', osqp.OSQP.setup))
+            recording = runpy.run_path(str(Path(replay.__file__).with_name('nuplan_factorization.py')))
+            with patch('glob.glob', return_value=['synthetic']):
+                sequences = recording['record'](2)
+            self.assertEqual(len(sequences), 1)
+            self.assertGreaterEqual(len(sequences[0]), int(replay.SIM_T/replay.DT_EXEC))
+            np.testing.assert_allclose(sequences[0][0][0], [0.,5.,0.,0.,0.,0.])
+
     def test_sqlite_log_ingestion_orders_frames_and_converts_time(self):
         with TemporaryDirectory() as directory:
             database = Path(directory) / 'synthetic.db'
@@ -250,6 +386,56 @@ class ReplayContracts(unittest.TestCase):
 
 
 class ReportingContracts(unittest.TestCase):
+    def test_latency_profile_counts_actual_solves(self):
+        import profile_latency
+        import ssc_compare
+        single = profile_latency.profile_single_qp(2)
+        plan = profile_latency.profile_plan(planners.SingleStage, 2)
+        self.assertGreaterEqual(plan['QP solves / cycle'][0], 2)
+        for value in single.values():
+            if value is not None:
+                self.assertGreaterEqual(value[0], 0.)
+                self.assertGreaterEqual(value[1], value[0])
+        with patch.dict(ssc_compare.STATUS, clear=True):
+            planner = ssc_compare.CountingSSC(common.TripleIntegrator())
+            scene = scenarios.make_scenario_A()
+            for cycle in range(2):
+                _, _, info = planner.plan(scene, [0.,scene.ego_v,0.], np.zeros(3), cycle*.2)
+            self.assertEqual(dict(ssc_compare.STATUS), {info['status']:1})
+
+    def test_paper_table_dispatch_and_claim_gate(self):
+        import verify_results as checks
+        def measured(cls, factory, n_mc):
+            success = 100. if cls in (planners.SingleStageHAE, checks.HAELevel3) else 0.
+            return dict(success_rate=success, max_jerk=1., escape_rate=100., level_rates=dict(L1=100., L2=100.))
+        with patch.object(checks, 'aggregate', side_effect=measured):
+            tables = checks.run_benchmarks(1)
+            ablated = checks.run_ablation(1)
+            levels = checks.run_level_ablation(1)
+        self.assertEqual(len(tables), 5)
+        self.assertTrue(all(set(row) == {'A','B'} for row in ablated.values()))
+        levels['E_L4']['HAELevel3']['success_rate'] = 0.
+        passed = {'pass': True}
+        mixed = dict(full_hae_success_rate=100., exact_selection_rate=90., under_escalation_rate=5.)
+        self.assertTrue(checks.evaluate_claims(passed, passed, tables, levels, mixed, passed)['all_pass'])
+        mixed['exact_selection_rate'] = 89.9
+        self.assertFalse(checks.evaluate_claims(passed, passed, tables, levels, mixed, passed)['all_pass'])
+
+    def test_level_tables_and_mixed_success_denominators(self):
+        with patch.object(coupled_tables, 'scenario_success', return_value=dict(rate=50., median_jerk=1.)), redirect_stdout(StringIO()):
+            primary = coupled_tables.table1(2)
+            levels = coupled_tables.table2(2)
+        for scenario, row in primary.items():
+            self.assertEqual('Max-brake bound (reference)' in row, scenario[0] in 'BE')
+        for row in levels.values():
+            self.assertEqual(set(row), {name for name, cls in coupled_tables.LEVELS})
+        with patch.object(baselines_ci, 'rollout', return_value=dict(collided=False, deadlock=False, avg_speed=0.)):
+            mixed = baselines_ci.mixed_success(lambda model: None, n_per_level=1)
+        self.assertEqual((mixed['k'], mixed['n'], mixed['rate']), (2, 5, 40.))
+        configs = threshold_sensitivity.configs()
+        self.assertEqual(configs[0], ('default', None, None))
+        self.assertEqual(len({label for label, _, _ in configs}), len(configs))
+
     def test_sweep_and_coupled_table_keep_unsolved_cases(self):
         failed = dict(collided=True, avg_speed=0., deadlock=True, escape_level=4)
         with patch.object(coupled_tables, 'rollout', return_value=failed), \
@@ -298,6 +484,34 @@ class ReportingContracts(unittest.TestCase):
             report = mixed_benchmark.run_mixed_benchmark(1)
         self.assertEqual((report['unsolved'], report['exact_selection_rate']), (4, 20.))
         self.assertEqual([row['required_level'] for row in report['records']], [None]*4+[4])
+        with TemporaryDirectory() as directory:
+            destination = Path(directory) / 'mixed.md'
+            mixed_benchmark.write_markdown(report, destination)
+            text = destination.read_text()
+        self.assertIn('Unsolved (no required level): 4', text)
+        self.assertIn('Exact level selection: 20.0%', text)
+
+    def test_box_length_comparison_counts_only_braking_avoidable_cells(self):
+        from multiprocessing.dummy import Pool
+        base = dict(gap=100., dv=0., tc=1., ve=8., hae=dict(ok=True,stop=False))
+        cells = [dict(base, bound=dict(ok=True)), dict(base, gap=0., bound=dict(ok=False))]
+        with patch.object(robustness_map, 'Pool', Pool), patch.object(robustness_map, '_M', None), \
+                patch.object(ssc, 'H_SEG', ssc.H_SEG), warnings.catch_warnings(), redirect_stdout(StringIO()):
+            sweep = robustness_map.box_check(cells, [.4], 1)['0.4']
+        self.assertEqual((sweep['n'], sweep['success'], sweep['stops']), (1, 1, 0))
+        self.assertEqual(sweep['ssc_stops_hae_not'], 0)
+
+    def test_benchmark_markdown_preserves_denominators_and_units(self):
+        stats = dict(success_rate=80., p50=1., p99=2., max_jerk=3., iso_lon=.4, escape_rate=20.,
+                     aeb_rate=0., level_rates={f'L{level}':0. for level in range(1,5)})
+        with patch.object(benchmark, 'aggregate', side_effect=lambda *args, **kwargs: stats.copy()), \
+                TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            rows = benchmark.run_table(5)
+            destination = Path(directory)/'table.md'
+            benchmark.write_markdown(rows, destination)
+            text = destination.read_text()
+        self.assertEqual(text.count('| Success rate | 80.0% | 80.0% | 80.0% |'), 5)
+        self.assertEqual(text.count('| Median peak jerk (m/s^3) | 3.00 | 3.00 | 3.00 |'), 5)
 
     def test_confidence_intervals_and_cluster_weighting(self):
         low, high = baselines_ci.wilson(5, 10)
@@ -342,6 +556,43 @@ class ReportingContracts(unittest.TestCase):
 
 
 class ClosedLoopContracts(unittest.TestCase):
+    def test_failed_optional_l1_preserves_feasible_nominal_plan(self):
+        model = common.TripleIntegrator()
+        scene = scenarios.make_scenario_C()
+        planner = planners.SingleStageHAE(model)
+        with patch.object(planner, '_hae_perturb', return_value=(None, 'infeasible')) as attempted:
+            lon, _, info = planner.plan(scene, np.zeros(3), np.zeros(3), 0.)
+        attempted.assert_called_once()
+        self.assertIsNotNone(lon)
+        self.assertFalse(info['escaped'])
+
+    def test_soft_distance_ablation_preserves_stale_intent(self):
+        import ablation
+        scene = scenarios.make_scenario_C()
+        for cls in [ablation.SingleStageSoftDist, ablation.SingleStageSoftEmerg]:
+            with self.subTest(planner=cls.__name__):
+                with patch.object(ablation, 'cruise_reference', wraps=planners.cruise_reference) as reference:
+                    cls(common.TripleIntegrator()).plan(scene, np.zeros(3), np.zeros(3), 0.)
+                self.assertEqual(reference.call_args.args[1], scene.desired_speed)
+
+    def test_adversarial_driver_detects_contact_between_lateral_endpoints(self):
+        model = common.TripleIntegrator(1, adversarial.DT)
+        scene = scenarios.Scenario('F', 0., 0., [scenarios.Obstacle(0., 0., 2.061)], False, .8, 0.)
+        def command(view, lon, lat, time):
+            return np.array([lon]), model.propagate(lat, [4. if time == 0. else -4.]), {'latency_ms': 0.}
+        fourth_start = common.TripleIntegrator(3, model.dt).propagate(np.zeros(3), [4.,-4.,-4.])[-1]
+        fourth_end = model.propagate(fourth_start, [-4.])[0]
+        self.assertLess(max(fourth_start[0], fourth_end[0]), .061)
+        self.assertGreater(common.TripleIntegrator(1,.08).propagate(fourth_start, [-4.])[0,0], .061)
+        with patch.object(adversarial, 'CoupledAsyncHAE', return_value=SimpleNamespace(plan=command)):
+            self.assertTrue(adversarial.run(scene)['collided'])
+
+    def test_odd_monte_carlo_size_runs_requested_episode_count(self):
+        result = dict(event=(15., 3.), collided=False, trig=None)
+        with patch.object(adversarial, 'run', return_value=result) as run, redirect_stdout(StringIO()):
+            adversarial.monte_carlo(3, seed=8)
+        self.assertEqual(run.call_count, 3)
+
     def test_initial_acceleration_counts_toward_episode_peak_jerk(self):
         model = common.TripleIntegrator(1, .2)
         scene = scenarios.Scenario('B', 0., 5., [], False, .4, 5.)

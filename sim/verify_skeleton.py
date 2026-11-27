@@ -85,15 +85,15 @@ class CoupledSpatiotemporalQP:
             # COUPLED single-stage constraint: shared acceleration budget.
             cons += [cp.abs(self.X[2, k]) + cp.abs(self.X[5, k]) <= A_budget]
             if k < self.k_hard:                              # 0-2 s: HARD
-                cons += [self.X[0, k] >= self.s_min[k], self.X[0, k] <= self.s_max[k]]
-                cons += [self.X[3, k] >= self.l_min[k], self.X[3, k] <= self.l_max[k]]
+                cons += [self.X[0, k + 1] >= self.s_min[k], self.X[0, k + 1] <= self.s_max[k]]
+                cons += [self.X[3, k + 1] >= self.l_min[k], self.X[3, k + 1] <= self.l_max[k]]
             else:                                            # 2-8 s: SOFT
                 j = k - self.k_hard
                 cost += w_slack * cp.sum(self.sig[:, j])
-                cons += [self.X[0, k] >= self.s_min[k] - self.sig[0, j],
-                         self.X[0, k] <= self.s_max[k] + self.sig[0, j],
-                         self.X[3, k] >= self.l_min[k] - self.sig[1, j],
-                         self.X[3, k] <= self.l_max[k] + self.sig[1, j]]
+                cons += [self.X[0, k + 1] >= self.s_min[k] - self.sig[0, j],
+                         self.X[0, k + 1] <= self.s_max[k] + self.sig[0, j],
+                         self.X[3, k + 1] >= self.l_min[k] - self.sig[1, j],
+                         self.X[3, k + 1] <= self.l_max[k] + self.sig[1, j]]
         # HAE: pure first-order linear cost on longitudinal station (changes q only)
         cost += self.c_hae @ self.X[0, :N]
 
