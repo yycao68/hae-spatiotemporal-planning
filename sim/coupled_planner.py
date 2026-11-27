@@ -20,6 +20,7 @@ lat_traj (N,3), info), so benchmark.rollout / aggregate work unchanged.
 
 from __future__ import annotations
 
+import os
 import time
 import numpy as np
 import cvxpy as cp
@@ -54,6 +55,13 @@ QP_BACKEND = "direct"
 # but stateless between solves, so they are built once and shared across planner
 # instances rather than rebuilt per rollout.
 _BACKSTOP_CACHE = {}
+
+# Exact solver for the fallback: "clarabel" (default; ~2.9x faster than SCS, no
+# residual_violation) or "scs" (earlier results; verdicts differ on ~1.3% of calls).
+# Read from the environment so spawned pool workers inherit it.
+BACKSTOP_SOLVER = os.environ.get("HAE_BACKSTOP_SOLVER", "clarabel").lower()
+if BACKSTOP_SOLVER not in ("scs", "clarabel"):
+    raise ValueError(f"HAE_BACKSTOP_SOLVER must be 'scs' or 'clarabel', got {BACKSTOP_SOLVER!r}")
 
 
 def steering_caps(x0_6, ref_v, jl_nominal):
@@ -336,7 +344,10 @@ class CoupledQP:
         # QP as infeasible at states an exact solver handles. Only after SCS also
         # fails do we treat the cycle as genuinely infeasible.
         try:
-            self.prob.solve(solver=cp.SCS, eps=1e-4, max_iters=20000)
+            if BACKSTOP_SOLVER == "clarabel":
+                self.prob.solve(solver=cp.CLARABEL)
+            else:
+                self.prob.solve(solver=cp.SCS, eps=1e-4, max_iters=20000)
         except cp.error.SolverError:
             self.obj_val = np.inf
             return None, "solver_error", time.perf_counter() - t0
