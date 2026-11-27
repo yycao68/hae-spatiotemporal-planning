@@ -852,6 +852,35 @@ class LaneChangeFollower(unittest.TestCase):
                                             current_lane=corridor_lane(0., ADJ_LANE)).s_lb_hard)
 
 
+class CoupledBrakeContinuity(unittest.TestCase):
+    def test_slow_lateral_stop_brakes_less_instead_of_resetting_a_l(self):
+        # nuPlan 2026-11-27 (decoupled, SSC): the lateral stop from a_l = -2.2
+        # outlasted maximum braking, so every ramp broke the heading bound and the
+        # heading branch reset a_l -2.2 -> +0.48 in one step
+        from coupled_planner import coupled_brake
+        lon0, lat0 = np.array([12.1, 10.52, -4.2]), np.array([-.38, -.88, -2.21])
+        lon, lat = coupled_brake(MODEL, lon0, lat0)
+        jerk_l = np.abs(np.diff(np.r_[lat0[2], lat[:, 2]])) / MODEL.dt
+        self.assertLessEqual(jerk_l.max(), 5.36 + 1e-6)
+        self.assertTrue(np.all(np.abs(lat[:, 1]) <= .3 * lon[:, 1] + 1e-9))        # heading kept
+        self.assertTrue(np.all(np.abs(lon[:, 2]) + np.abs(lat[:, 2]) <= 8. + 1e-9))
+        self.assertEqual((lon[-1, 1], lat[-1, 1]), (0., 0.))                         # both at rest
+
+    def test_unkeepable_heading_keeps_the_lateral_state_continuous(self):
+        # SSC on nuPlan: even the fastest lateral stop exceeds 0.3 v_s
+        from coupled_planner import coupled_brake
+        lon0, lat0 = np.array([77.8, 7.82, -.85]), np.array([-3.05, 1.54, 2.87])
+        lon, lat = coupled_brake(MODEL, lon0, lat0)
+        jerk_l = np.abs(np.diff(np.r_[lat0[2], lat[:, 2]])) / MODEL.dt
+        self.assertLessEqual(jerk_l.max(), 5.36 + 1e-6)
+        self.assertTrue(np.all(np.abs(lon[:, 2]) + np.abs(lat[:, 2]) <= 8. + 1e-9))
+
+    def test_feasible_case_still_brakes_at_the_maximum(self):
+        from coupled_planner import coupled_brake
+        lon, lat = coupled_brake(MODEL, np.array([0., 16.7, 0.]), np.array([0., .1, 0.]))
+        self.assertLess(lon[-1, 0], 26.)                                             # ~25.45 m
+
+
 class DecoupledBudget(unittest.TestCase):
     def test_aeb_keeps_the_shared_budget(self):
         # golden set 2026-11-27: AEB at -8 with the lateral plan still at up to 4

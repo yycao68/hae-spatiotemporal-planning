@@ -928,11 +928,13 @@ class CoupledSingleStageHAE(CoupledSingleStage):
 A_LAT_STOP = 3.0        # lateral deceleration authority of the L4 lateral stop [m/s^2]
 
 
-def _budget_brake(model, lon_state, a_lat):
+def _budget_brake(model, lon_state, a_lat, decel=A_BUDGET):
     """Longitudinal maximum braking that yields |a_l| of the shared budget.
     a_lat: (N,) lateral acceleration at the grid points k = 1..N. Constant jerk per
-    step (|j| <= 8), target -(A_BUDGET - |a_l|), exact stop at zero speed without
-    reversing. Returns (N, 3) or None if the entry state violates the budget."""
+    step (|j| <= 8), target -min(decel, A_BUDGET - |a_l|), exact stop at zero speed
+    without reversing. Returns (N, 3) or None if the entry state violates the
+    budget. decel < A_BUDGET: the reduced braking of coupled_brake's heading-
+    preserving branch."""
     p, v, a = (float(x) for x in lon_state[:3])
     dt = model.dt
     out = np.zeros((model.N, 3))
@@ -941,7 +943,7 @@ def _budget_brake(model, lon_state, a_lat):
         if stopped:
             out[k] = [p, 0.0, 0.0]
             continue
-        target = -(A_BUDGET - abs(float(a_lat[k])))
+        target = -min(float(decel), A_BUDGET - abs(float(a_lat[k])))
         a_next = float(np.clip(target, a - 8.0 * dt, a + 8.0 * dt))
         if abs(a_next) + abs(float(a_lat[k])) > A_BUDGET + 1e-9:
             return None
@@ -995,24 +997,46 @@ def coupled_brake(model, lon_state, lat_state):
     # which was not realizable once the ego had slowed (revised 2026-11-26).
     alat_cap, jlat_cap = steering_caps(np.r_[lon_state, lat_state], 0.0, 8.0)
     a_lat_max = min(A_LAT_STOP, alat_cap)
-    for lat in lateral_stop_ramps(model, lat_state, a_lat_max, jlat_cap):
-        lon = _budget_brake(model, lon_state, lat[:, 2])
-        if lon is None:
-            continue
+    def heading_kept(lon, lat):
         if np.any(np.abs(lat[:, 1]) > HEADING_TAN * lon[:, 1] + 1e-10):
-            continue
+            return False
         prior_lat = np.vstack((lat_state, lat[:-1]))
         moving = lon[:, 1] > 0.
         if np.any(abs(prior_lat[~moving, 1:]) > 1e-10):
-            continue
+            return False
         prior_lon = np.vstack((lon_state, lon[:-1]))
         # The middle Bernstein control of quadratic velocity is v0 + dt*a0/2.
         control_lat = prior_lat[moving, 1] + model.dt / 2 * prior_lat[moving, 2]
         control_lon = prior_lon[moving, 1] + model.dt / 2 * prior_lon[moving, 2]
-        if abs(velocity[1]) > HEADING_TAN * velocity[0] + 1e-10 or np.any(
-                abs(control_lat) > HEADING_TAN * control_lon + 1e-10):
-            continue
-        return lon, lat
+        return not (abs(velocity[1]) > HEADING_TAN * velocity[0] + 1e-10 or np.any(
+            abs(control_lat) > HEADING_TAN * control_lon + 1e-10))
+
+    ramps = list(lateral_stop_ramps(model, lat_state, a_lat_max, jlat_cap))
+    for lat in ramps:
+        lon = _budget_brake(model, lon_state, lat[:, 2])
+        if lon is not None and heading_kept(lon, lat):
+            return lon, lat
+    # No ramp keeps the heading under maximum braking: the lateral stop (jerk
+    # <= 5.36 from the entry a_l) outlasts the longitudinal one, so the ego would
+    # stop with lateral motion left. Brake less, the strongest deceleration for
+    # which some ramp keeps |v_l| <= HEADING_TAN * v_s, so that both axes stay
+    # continuous. Before 2026-11-27 this case fell to the heading branch below,
+    # which reset a_l (decoupled / SSC on nuPlan: a_l -2.2 -> +0.48 in one step).
+    # Only where that branch is NOT continuous: with an entry acceleration already
+    # along the heading (a_l = slope * a_s, |a_s| within its authority) braking
+    # along the heading is the continuous answer and is kept.
+    slope = np.clip(velocity[1] / velocity[0], -HEADING_TAN, HEADING_TAN) if velocity[0] > 0 else 0.0
+    authority = A_BUDGET / (1.0 + abs(slope))
+    if slope:
+        authority = min(authority, alat_cap / abs(slope))
+    along_heading = (abs(accel[0]) <= authority + 1e-12
+                     and abs(accel[1] - slope * accel[0]) <= 1e-9)
+    if abs(velocity[1]) <= HEADING_TAN * velocity[0] + 1e-10 and not along_heading:
+        for decel in np.arange(A_BUDGET - 0.5, 0.0, -0.5):
+            for lat in ramps:
+                lon = _budget_brake(model, lon_state, lat[:, 2], decel)
+                if lon is not None and heading_kept(lon, lat):
+                    return lon, lat
 
     # An entry heading already beyond the bound (|v_l| > HEADING_TAN * v_s, or v_s
     # = 0 with lateral motion; SSC and the decoupled baseline have no heading
@@ -1020,15 +1044,26 @@ def coupled_brake(model, lon_state, lat_state):
     # before 2026-11-26 v_l jumped 1.0 -> 0.55 in one step (v_s = 2) or to 0 (v_s =
     # 0). Keep the lateral state continuous instead: its ramp to rest under the
     # shared budget, the heading bound left unenforced for this entry.
+    # The same when no braking level keeps the heading and braking along it would
+    # reset the entry acceleration (2026-11-27, SSC on nuPlan: a_l 2.87, v_l 1.54
+    # at v_s 7.8 -- even the fastest lateral stop peaks above 0.3 v_s): a jump in
+    # a_l is not realizable at all, a transient heading excess is -- provided the
+    # lateral motion has ended by the time the ego stops (no sideways sliding at
+    # rest; otherwise braking along the heading below is kept).
+    if not along_heading and abs(velocity[1]) <= HEADING_TAN * max(velocity[0], 0.0) + 1e-10:
+        for decel in np.arange(A_BUDGET, 0.0, -0.5):     # strongest braking first
+            for lat in ramps:
+                lon = _budget_brake(model, lon_state, lat[:, 2], decel)
+                if lon is None:
+                    continue
+                prior_lat = np.vstack((lat_state, lat[:-1]))
+                if np.all(abs(prior_lat[lon[:, 1] <= 0., 1:]) <= 1e-10):
+                    return lon, lat
     if abs(velocity[1]) > HEADING_TAN * max(velocity[0], 0.0) + 1e-10:
         for lat in lateral_stop_ramps(model, lat_state, a_lat_max, jlat_cap):
             lon = _budget_brake(model, lon_state, lat[:, 2])
             if lon is not None:
                 return lon, lat
-    slope = np.clip(velocity[1] / velocity[0], -HEADING_TAN, HEADING_TAN) if velocity[0] > 0 else 0.0
-    authority = A_BUDGET / (1.0 + abs(slope))
-    if slope:
-        authority = min(authority, alat_cap / abs(slope))
     entry = [lon_state[0], lon_state[1], np.clip(accel[0], -authority, authority)]
     lon = brake_primitive(model, entry, -authority, min(8.0, jlat_cap / abs(slope)) if slope else 8.0)
     lat = slope * lon
