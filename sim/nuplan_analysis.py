@@ -69,9 +69,10 @@ def planner_table(W, key):
         stop_violation=cluster_ci(W, lambda w: w[key].get("stop_violation", False)),
         fault_kinds={k: int(sum(r["genuine"] and (r["coll_info"] or {}).get("kind") == k
                                 for r in rs)) for k in ("ahead", "mid_lc", "cut_in")},
-        hold_brake_cycle_frac=float(np.mean(np.concatenate(
-            [[1] * r.get("hold_brake_cycles", 0) + [0] * (len(r["lat_ms"]) - r.get("hold_brake_cycles", 0))
-             for r in rs]))),
+        # hold_brake_cycles counts every cycle; lat_ms drops the first (warm-up)
+        # cycle, so the cycle count is len(lat_ms) + 1 (it was len(lat_ms))
+        hold_brake_cycle_frac=float(sum(r.get("hold_brake_cycles", 0) for r in rs)
+                                    / max(1, sum(len(r["lat_ms"]) + 1 for r in rs))),
         level_windows={f"L{i}": int(sum(i in r["levels"] for r in rs)) for i in range(1, 5)},
         lane_changes=int(sum(r["lane_changed"] for r in rs)),
         progress_median=float(np.median(prog)) if prog else None,

@@ -371,6 +371,15 @@ class ReplayHelpers(unittest.TestCase):
         self.assertTrue(np.all(np.diff(s) >= -1e-12))
         self.assertAlmostEqual(s[-1] - s[0], 4.0, places=6)      # v^2 / (2|a|)
 
+    def test_hold_brake_fraction_counts_every_cycle(self):
+        import nuplan_analysis as A
+        row = dict(collided=False, genuine=False, coll_info=None, rear_ended=False, min_gap=9., min_ttc=9.,
+                   levels=[], lane_changed=False, progress=1., max_jerk=1., statuses=["optimal"] * 4,
+                   lat_ms=[1.] * 4, backstop=[False] * 4, backstop_ms=[], hold_brake_cycles=2,
+                   stop_violation=False, n_obs=[1] * 4, iters=[10] * 4)
+        W = [dict(log="a", **{"hae": row})]
+        self.assertAlmostEqual(A.planner_table(W, "hae")["hold_brake_cycle_frac"], 2 / 5)   # 5 cycles
+
     def test_margin_violation_thresholds(self):
         from nuplan_analysis import margin_violation, GAP_MIN, TTC_MIN
         self.assertFalse(margin_violation(dict(min_gap=GAP_MIN, min_ttc=TTC_MIN)))
