@@ -426,7 +426,7 @@ class SingleStage:
                 info["escape_level"] = level
 
         # L2 can also replace a feasible but structurally poor topology.
-        if (self.use_hae and self.max_escape_level >= 2 and lon_traj is not None
+        if (self.use_hae and self.max_escape_level >= 2 and feasible
                 and scn.allow_lane_change
                 and getattr(scn, "min_avg_speed", 3.0) > 3.0
                 and lon_traj[min(14, self.m.N - 1), 1]
@@ -449,7 +449,7 @@ class SingleStage:
                           ob.state(t0)[0] - ego_s > 30.0
                           for ob in scn.obstacles)
         predicted_stagnation = lon_traj is not None and lon_traj[min(9, self.m.N - 1), 1] < 0.5
-        if (self.use_hae and self.max_escape_level >= 1 and lon_traj is not None
+        if (self.use_hae and self.max_escape_level >= 1 and feasible and not info["escaped"]
                 and clear_ahead and (self.stagnation >= 3 or predicted_stagnation)):
             candidate, candidate_status = self._hae_perturb(scn, X0_lon, t0, homo)
             if candidate is not None:

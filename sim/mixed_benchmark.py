@@ -246,7 +246,7 @@ def main() -> int:
     report = run_mixed_benchmark(args.n_per_level, args.seed)
     json_path = os.path.join(HERE, "mixed_results.json")
     md_path = os.path.join(HERE, "mixed_results.md")
-    fig_path = os.path.join(FIG_DIR, "mixed_level_confusion.png")
+    fig_path = os.path.join(FIG_DIR, "legacy_mixed_level_confusion.png")
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
     write_markdown(report, md_path)

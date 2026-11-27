@@ -89,7 +89,8 @@ def rollout(planner, scn):
         # Continuous collision approximation over the executed interval. Cubic
         # Hermite interpolation uses endpoint position and velocity, avoiding the
         # endpoint-only tunneling error of the earlier implementation.
-        for tau, s_exec, l_exec in executed_samples(X_lon_prev, X_lat_prev, X_lon, X_lat, DT_EXEC):
+        for tau, s_exec, l_exec in executed_samples(X_lon_prev, X_lat_prev, X_lon, X_lat, DT_EXEC,
+                               no_plan=lon_traj is None):
             for ob in scn.obstacles:
                 s_o, l_o, _ = ob.state(t_prev + tau)
                 if getattr(ob, 'all_lanes', False):
@@ -153,8 +154,6 @@ def aggregate(planner_cls, scn_factory, n_mc=60, noise=0.20, seed0=0):
         scn = scn_factory(rng=rng, noise=noise)
         # fresh planner state per episode
         planner = planner_cls(model)
-        planner.plan(scn_factory(), np.array([0., 16.7, 0.]),
-                     np.array([0., 0., 0.]), 0.0)  # warm (cached compile is reused)
         r = rollout(planner, scn)
         succ += int(r["success"])
         all_lat.extend(r["latencies"])
@@ -244,13 +243,7 @@ def plot_representative():
                    "Single-stage spatiotemporal QP (no HAE)": "Spatiotemporal QP (no HAE)",
                    "Proposed: Single-stage QP + HAE": "Proposed (+HAE)"}
         for cls in PLANNERS:
-            scn = scn_factory()
             planner = cls(model)
-            planner.plan(scn_factory(), np.array([0., 16.7, 0.]),
-                         np.array([0., 0., 0.]), 0.0)
-            planner = cls(model)
-            planner.plan(scn_factory(), np.array([0., 16.7, 0.]),
-                         np.array([0., 0., 0.]), 0.0)
             r = rollout(planner, scn_factory())
             ts = (np.arange(len(r["s_hist"])) + 1) * DT_EXEC
             ax1.plot(ts, r["s_hist"], color=colors[cls.name], lw=2, label=display[cls.name])
@@ -272,7 +265,7 @@ def plot_representative():
         ax3.axhline(-3.5, color="0.6", ls=":", lw=1)
         ax3.grid(alpha=0.3)
         fig.tight_layout()
-        out = os.path.join(FIG, f"scenario_{tag}.png")
+        out = os.path.join(FIG, f"legacy_scenario_{tag}.png")
         fig.savefig(out, dpi=130); plt.close(fig)
         print(f"wrote {out}")
 

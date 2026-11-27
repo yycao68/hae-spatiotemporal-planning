@@ -186,6 +186,7 @@ def main():
     #         soft region may be degenerate, so also compare objective values) ---
     print("=== equivalence (CVXPY vs direct-OSQP) ===")
     worst_all = worst_hard = worst_obj = 0.0
+    compared = 0
     kh = 10
     for t in range(20):
         x0, s_lb, s_ub, lt, rv = random_inputs(rng, 40, s0=rng.uniform(0, 40))
@@ -193,13 +194,18 @@ def main():
         Xd, sd, _ = direct.solve(x0, s_lb, s_ub, lt, rv)
         if Xc is None or Xd is None:
             print(f"  trial {t}: cvx={sc} direct={sd} (skip)"); continue
+        compared += 1
         worst_all = max(worst_all, float(np.max(np.abs(Xc - Xd))))
         worst_hard = max(worst_hard, float(np.max(np.abs(Xc[:, :kh + 1] - Xd[:, :kh + 1]))))
         oc, od = objval(Xc, lt, rv), objval(Xd, lt, rv)
         worst_obj = max(worst_obj, abs(oc - od) / (abs(oc) + 1e-6))
-    print(f"  worst max|dX| all states   = {worst_all:.2e}")
-    print(f"  worst max|dX| near-horizon = {worst_hard:.2e}  (hard-constrained, must match)")
-    print(f"  worst relative objective gap = {worst_obj:.2e}  (same QP if ~0)")
+    print(f"  comparable trials: {compared}/20")
+    if compared:
+        print(f"  worst max|dX| all states   = {worst_all:.2e}")
+        print(f"  worst max|dX| near-horizon = {worst_hard:.2e}  (hard-constrained, must match)")
+        print(f"  worst relative objective gap = {worst_obj:.2e}  (same QP if ~0)")
+    else:
+        print("  equivalence inconclusive: no jointly solved trials")
 
     # --- 2. timing ---
     def bench(solver, label, n=300, core=False):

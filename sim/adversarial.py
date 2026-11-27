@@ -113,7 +113,7 @@ def run(scn, reveal=None, event_t=0.0, *, planner_cls=None):
         else:
             X_lon = lon[0].copy(); X_lat = lat[0].copy()
         t += DT
-        for tau, s_ex, l_ex in executed_samples(Xp, Lp, X_lon, X_lat, DT):
+        for tau, s_ex, l_ex in executed_samples(Xp, Lp, X_lon, X_lat, DT, no_plan=lon is None):
             for ob in scn.obstacles:
                 s_o, l_o, _ = ob.state(tp + tau)
                 if _in_lane(l_o, l_ex) and s_o >= s_ex:

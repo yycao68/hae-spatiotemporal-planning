@@ -67,11 +67,6 @@ def scenario_success(planner_cls, scn_factory, n_mc=50, noise=0.20, seed0=0):
         rng = np.random.default_rng(seed0 + i)
         scn = scn_factory(rng=rng, noise=noise)
         planner = planner_cls(model)
-        # Per-episode warm-up call, identical to benchmark.aggregate(), so that
-        # the OSQP warm-start state going into the rollout matches the
-        # established harness and reproduces the paper's per-scenario numbers.
-        planner.plan(scn_factory(), np.array([0., 16.7, 0.]),
-                     np.array([0., 0., 0.]), 0.0)
         r = rollout(planner, scn)
         succ += int(r["success"])
         jerks.append(r["max_jerk"])
@@ -105,7 +100,7 @@ def main() -> int:
     args = ap.parse_args()
     np.seterr(all="ignore")
 
-    report = {"n_mc": args.n_mc, "n_per_level": args.n_per_level,
+    report = {"n_mc": args.n_mc, "n_per_level": args.n_per_level, "seed": args.seed,
               "planners": [c.name for c in PLANNERS], "scenarios": {}, "mixed": {}}
 
     print(f"===== Per-scenario success (n_mc={args.n_mc}, Wilson 95% CI) =====")

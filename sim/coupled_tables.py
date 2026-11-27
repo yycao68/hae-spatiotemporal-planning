@@ -152,25 +152,37 @@ def main():
     np.seterr(all="ignore")
     out = os.path.join(HERE, "coupled_tables.json")
     # Load any existing results so a partial re-run (e.g. --tables 3) updates in place.
-    rep = json.load(open(out)) if os.path.exists(out) else {}
-    rep["n_mc"], rep["n_per_level"] = args.n_mc, args.n_per_level
+    rep = {}
+    if os.path.exists(out):
+        with open(out) as stream:
+            rep = json.load(stream)
+    counts = rep.setdefault("table_n_mc", {key: rep.get("n_mc") for key in ("table1", "table2") if key in rep})
 
     def save():  # incremental save so a long run is never lost mid-way
+        if counts:
+            values = set(counts.values())
+            rep["n_mc"] = next(iter(values)) if len(values) == 1 else None
         with open(out, "w") as f:
             json.dump(rep, f, indent=2)
 
     if 1 in args.tables:
         print("=== Table I (main benchmark) ===")
-        rep["table1"] = table1(args.n_mc); save()
+        rep["table1"] = table1(args.n_mc)
+        counts["table1"] = args.n_mc
+        save()
     if 2 in args.tables:
         print("=== Table II (level ablation) ===")
-        rep["table2"] = table2(args.n_mc); save()
+        rep["table2"] = table2(args.n_mc)
+        counts["table2"] = args.n_mc
+        save()
     if 3 in args.tables:
         # Table III draws the L3 family from the validated intermediate-cut-in
         # band (mixed_benchmark.sample_mixed_case), so L3 is populated in the
         # oracle. This reproduces the paper's mixed table and confusion figure.
         print("=== Table III (mixed + oracle) ===")
-        rep["table3"] = table3(args.n_per_level); save()
+        rep["table3"] = table3(args.n_per_level)
+        rep["n_per_level"] = args.n_per_level
+        save()
     print(f"\nwrote {out}")
 
 

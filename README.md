@@ -41,7 +41,16 @@ host, its load and the solver versions; run one timing script at a time.
 | Unfiltered peak jerk (Metrics paragraph) | `python3 jerk_unfiltered.py` | stdout | ~15 min |
 | L1 parts and lambda (Section III, L1) | `python3 l1_probe.py` | stdout | ~2 min |
 
-Seeds are fixed in every script (Table II: episode seeds 0-49, noise 0.20; mixed benchmark: seed 2026).
+Table II uses episode seeds 0-49 and noise 0.20; the default mixed-event seed is 2026.
+`baselines_ci.json` records the mixed-event `--seed` separately from the per-scenario episode sequence.
+
+### Partial runs and provenance
+
+- `coupled_tables.py --tables 3` updates only the mixed table and its `n_per_level`. `table_n_mc` records the episode counts for `table1` and `table2`; the legacy `n_mc` field is `null` when their counts differ. Old archives are migrated from their recorded count, not independently revalidated.
+- `bicycle_closed_loop.py --only A D` writes `bicycle_closed_loop_AD.json`. Omit `--only` to regenerate the full `bicycle_closed_loop.json`.
+- Legacy renderers write `figs/legacy_scenario_*.png` and `figs/legacy_mixed_level_confusion.png`. Use the coupled commands above for the paper figures.
+- Measured planners in the per-scenario benchmark and baseline CI start without an unrelated solver warm start. Their timing series includes the first measured solve. In the synthetic benchmark and adversarial runner, a no-plan step is scored along the same brake-and-hold path used for execution.
+- Run `python3 -m unittest discover -s sim -q` from the repository root. Passing tests validate the contracts above; they do not regenerate paper results or establish new collision rates.
 
 ## Code map (`sim/`)
 

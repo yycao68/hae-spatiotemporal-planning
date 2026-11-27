@@ -170,7 +170,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n-mc", type=int, default=1)
     ap.add_argument("--noise", type=float, default=0.0)
-    ap.add_argument("--only", nargs="*", default=None,
+    ap.add_argument("--only", nargs="+", choices=[label[0] for label, _ in SCENARIOS],
                     help="optional scenario letters to run, e.g. --only A D")
     args = ap.parse_args()
 
@@ -185,7 +185,8 @@ def main():
               f"steer_max={r['max_steer_deg']:.1f}deg "
               f"lat_err_max={r['max_abs_lat_err']:.2f}m")
 
-    out = os.path.join(HERE, "bicycle_closed_loop.json")
+    suffix = "_" + "".join(sorted(set(args.only))) if args.only else ""
+    out = os.path.join(HERE, f"bicycle_closed_loop{suffix}.json")
     with open(out, "w") as f:
         json.dump(report, f, indent=2)
     print(f"\nwrote {out}")

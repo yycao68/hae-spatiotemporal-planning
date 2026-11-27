@@ -104,11 +104,17 @@ def hold_acceleration(lon_start, lat_start, dt):
     return lon, lat
 
 
-def executed_samples(lon_start, lat_start, lon_end, lat_end, dt, alphas=None):
+def executed_samples(lon_start, lat_start, lon_end, lat_end, dt, alphas=None, *, no_plan=False):
     """(elapsed, station, lateral) on the executed step: cubic Hermite in both axes
     from the end-point positions and velocities. alphas: sample fractions of the
-    step (default 21 points 0..1; the nuPlan replay uses its own 10)."""
+    step (default 21 points 0..1; the nuPlan replay uses its own 10). A no-plan
+    step follows hold_acceleration, including any stationary remainder."""
     for alpha in (np.linspace(0.0, 1.0, 21) if alphas is None else alphas):
+        if no_plan:
+            elapsed = alpha * dt
+            lon, lat = hold_acceleration(lon_start, lat_start, elapsed)
+            yield elapsed, lon[0], lat[0]
+            continue
         blend = alpha ** 2 * (3 - 2 * alpha)
         tangent = dt * alpha * (1 - alpha)
         def position(start, end):

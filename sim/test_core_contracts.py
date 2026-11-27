@@ -115,6 +115,26 @@ class VehicleContracts(unittest.TestCase):
 
 
 class PlanningContracts(unittest.TestCase):
+    def test_recovery_does_not_accelerate_while_reporting_emergency_stop(self):
+        model = common.TripleIntegrator()
+        planner = planners.SingleStageHAE(model)
+        scenario = scenarios.Scenario('open road', 0., 1., [], False, 1., 16.7)
+        corridor = scenarios.build_homotopy(scenario, 0., 0., scenarios.EGO_LANE, model)
+        with patch.object(planner, '_solve_homotopies', return_value=[(corridor, None, 'infeasible', np.inf)]):
+            lon, _, info = planner.plan(scenario, np.array([0., 1., 0.]), np.zeros(3), 0.)
+        self.assertEqual(info['escape_level'], 3)
+        self.assertLessEqual(lon[0, 1], 1., info['status'])
+
+    def test_benchmark_episodes_start_without_warmup_watchdog_state(self):
+        entered = []
+        def observe(planner, scenario):
+            entered.append(planner.last_s)
+            return dict(success=True, latencies=[1.], max_jerk=0., iso_lon=0., iso_lat=0.,
+                        escaped=False, aeb=False, escape_levels_used=[])
+        with patch.object(benchmark, 'rollout', side_effect=observe):
+            benchmark.aggregate(planners.SingleStageHAE, scenarios.make_scenario_C, n_mc=2)
+        self.assertEqual(entered, [None, None])
+
     def test_solver_failure_or_nonfinite_control_cannot_be_executed(self):
         solver = coupled.DirectCoupledOSQP(common.TripleIntegrator())
         initial = np.zeros(6)
@@ -461,6 +481,171 @@ class ReplayContracts(unittest.TestCase):
 
 
 class ReportingContracts(unittest.TestCase):
+    def test_summary_and_architecture_figures_render(self):
+        from contextlib import chdir
+        import matplotlib.pyplot as plt
+        source = Path(benchmark.__file__).with_name('make_architecture_fig.py')
+        rows = {'A': {cls.name: dict(success_rate=80., p99=2., max_jerk=1.) for cls in benchmark.PLANNERS}}
+        with TemporaryDirectory() as directory, chdir(directory), patch.object(benchmark, 'FIG', directory), redirect_stdout(StringIO()):
+            Path('figs').mkdir()
+            figure = runpy.run_path(str(source))
+            self.addCleanup(plt.close, figure['fig'])
+            benchmark.plot_summary(rows)
+            for name in ('summary.png', 'figs/architecture.png'):
+                image = plt.imread(name)
+                self.assertGreater(image[:, :, :3].std(), .01)
+
+    def test_reachability_figure_and_numeric_crosscheck(self):
+        import matplotlib.pyplot as plt
+        initial = set(plt.get_fignums())
+        with TemporaryDirectory() as directory, patch.object(reach, 'FIGS', directory), redirect_stdout(StringIO()) as output:
+            try:
+                reach.main()
+                self.assertTrue((Path(directory) / 'reach_combined.png').is_file())
+                discrepancy = next(line for line in output.getvalue().splitlines() if 'max |difference|' in line)
+                self.assertLess(float(discrepancy.split('=')[-1].split()[0]), .001)
+            finally:
+                for number in set(plt.get_fignums()) - initial:
+                    plt.close(number)
+
+    def test_robustness_plot_only_preserves_input_grid(self):
+        import robustness_map as study
+        import sys
+        cells = [dict(gap=gap, dv=dv, tc=study.NOM['tc'], ve=study.NOM['ve'],
+                      **{name: dict(ok=gap > 8., stop=name == 'ssc', level=3) for name in study.PLANNERS})
+                 for gap in [8., 10.] for dv in [0., 2.]]
+        with TemporaryDirectory() as directory, patch.object(study, 'HERE', directory), \
+                patch.object(study, 'GAPS', [8., 10.]), patch.object(study, 'DVS', [0., 2.]), \
+                patch.object(sys, 'argv', ['robustness', '--plot-only']), redirect_stdout(StringIO()):
+            archive = Path(directory) / 'robustness_map.json'
+            archive.write_text(json.dumps(dict(cells=cells)))
+            before = archive.read_bytes()
+            study.main()
+            self.assertEqual(archive.read_bytes(), before)
+            self.assertTrue((Path(directory) / 'figs' / 'robustness_map.png').is_file())
+
+    def test_ablation_evaluates_every_variant_on_its_scenarios(self):
+        import ablation
+        row = dict(success_rate=80., p50=1., p99=2., max_jerk=3., iso_lon=.2, level_rates={})
+        with patch.object(ablation, 'aggregate', return_value=row) as aggregate, redirect_stdout(StringIO()):
+            ablation.main(n_mc=3)
+        self.assertEqual(aggregate.call_count, 5 * len(ablation.VARIANTS) + 4 * len(ablation.LEVEL_VARIANTS))
+        self.assertTrue(all(call.kwargs == {'n_mc': 3} for call in aggregate.call_args_list))
+
+    def test_baseline_cli_records_mixed_seed(self):
+        import sys
+        row = dict(rate=80., ci=[60., 95.], median_jerk=1., k=4, n=5)
+        with TemporaryDirectory() as directory, patch.object(baselines_ci, 'HERE', directory), \
+                patch.object(baselines_ci, 'scenario_success', return_value=row), \
+                patch.object(baselines_ci, 'mixed_success', return_value=row) as mixed, \
+                patch.object(sys, 'argv', ['baselines_ci', '--seed', '13']), redirect_stdout(StringIO()):
+            self.assertEqual(baselines_ci.main(), 0)
+            report = json.loads((Path(directory) / 'baselines_ci.json').read_text())
+            self.assertTrue(all(call.kwargs['seed'] == 13 for call in mixed.call_args_list))
+            self.assertEqual(report.get('seed'), 13)
+
+    def test_threshold_driver_restores_configuration_order(self):
+        import sys
+        import threshold_sensitivity as study
+        from unittest.mock import MagicMock
+        configs = [('first', {}), ('second', {})]
+        results = [dict(label=label, table2={}, mixed=dict(rate=100., exact=100., under=0.)) for label, _ in configs]
+        pool = MagicMock()
+        pool.return_value.__enter__.return_value.imap_unordered.return_value = reversed(results)
+        with TemporaryDirectory() as directory, patch.object(study, 'HERE', directory), patch.object(study, 'Pool', pool), \
+                patch.object(study, 'configs', return_value=configs), patch.object(sys, 'argv', ['sweep', '--workers', '2']), redirect_stdout(StringIO()):
+            study.main()
+            self.assertEqual(json.loads((Path(directory) / 'threshold_sensitivity.json').read_text()), results)
+            pool.assert_called_once_with(2, maxtasksperchild=1)
+
+    def test_legacy_mixed_run_preserves_coupled_confusion_figure(self):
+        import coupled_tables
+        import sys
+        counts = {f'L{level}': None for level in range(5)}
+        report = dict(total_episodes=5, n_per_level=1, seed=13, unsolved=5, nominal_success_rate=0.,
+                      full_hae_success_rate=0., exact_selection_rate=0., under_escalation_rate=0.,
+                      over_escalation_rate=0., per_level_nominal_success=counts, per_level_full_success=counts,
+                      confusion=np.zeros((5, 5), dtype=int).tolist())
+        with TemporaryDirectory() as directory, patch.object(mixed_benchmark, 'HERE', directory), \
+                patch.object(mixed_benchmark, 'FIG_DIR', directory), patch.object(mixed_benchmark, 'run_mixed_benchmark', return_value=report) as run, \
+                patch.object(sys, 'argv', ['mixed', '--seed', '13', '--n-per-level', '1']), redirect_stdout(StringIO()):
+            target = Path(directory) / 'mixed_level_confusion.png'
+            coupled_tables.plot_confusion(np.eye(5, dtype=int), target)
+            coupled_png = target.read_bytes()
+            self.assertEqual(mixed_benchmark.main(), 0)
+            run.assert_called_once_with(1, 13)
+            self.assertEqual(json.loads((Path(directory) / 'mixed_results.json').read_text()), report)
+            self.assertTrue(target.read_bytes() == coupled_png, 'legacy plot replaced the coupled confusion matrix')
+            self.assertTrue((Path(directory) / 'legacy_mixed_level_confusion.png').is_file())
+
+    def test_solver_equivalence_is_not_zero_when_all_pairs_are_skipped(self):
+        import direct_osqp_proto as study
+        trajectory = np.zeros((6, 41))
+        solver = SimpleNamespace(core_ms=1., solve=lambda *args: (trajectory, 'solved', .001))
+        from unittest.mock import Mock
+        comparison = Mock(side_effect=[(None, 'infeasible', .001)] * 20 + [(trajectory, 'solved', .001)] * 300)
+        with patch.object(study, 'CoupledQP', return_value=SimpleNamespace(solve=comparison)), \
+                patch.object(study, 'DirectCoupledOSQP', return_value=solver), redirect_stdout(StringIO()) as output:
+            study.main()
+        self.assertEqual(output.getvalue().count('(skip)'), 20)
+        self.assertIn('equivalence inconclusive', output.getvalue())
+        self.assertNotIn('worst relative objective gap = 0.00e+00', output.getvalue())
+
+    def test_scored_hold_does_not_pass_the_stop_position(self):
+        start = np.array([0., .2, -8.])
+        lateral = np.zeros(3)
+        end, lat_end = common.hold_acceleration(start, lateral, .2)
+        samples = list(common.executed_samples(start, lateral, end, lat_end, .2, no_plan=True))
+        for elapsed, station, _ in samples:
+            moving = min(elapsed, .025)
+            self.assertAlmostEqual(station, .2 * moving - 4. * moving**2, places=9)
+
+    def test_partial_coupled_tables_preserve_sample_counts(self):
+        import coupled_tables as study
+        import sys
+        with TemporaryDirectory() as directory:
+            archive = Path(directory) / 'coupled_tables.json'
+            archive.write_text(json.dumps(dict(n_mc=50, table1={'A': 1}, table2={'B': 2})))
+            with patch.object(study, 'HERE', directory), patch.object(study, 'table3', return_value={}), \
+                    patch.object(sys, 'argv', ['tables', '--tables', '3']), redirect_stdout(StringIO()):
+                study.main()
+            self.assertEqual(json.loads(archive.read_text())['n_mc'], 50)
+            with patch.object(study, 'HERE', directory), patch.object(study, 'table1', return_value={}), \
+                    patch.object(sys, 'argv', ['tables', '--tables', '1', '--n-mc', '7']), redirect_stdout(StringIO()):
+                study.main()
+            report = json.loads(archive.read_text())
+            self.assertEqual(report['table_n_mc'], {'table1': 7, 'table2': 50})
+            self.assertIsNone(report['n_mc'])
+
+    def test_legacy_figures_do_not_replace_coupled_paper_figures(self):
+        import make_scenario_figs as paper
+        history = dict(s_hist=[1., 2.], v_hist=[5., 5.], l_hist=[0., 0.], success=True,
+                       collided=False, avg_speed=5.)
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()), \
+                patch.object(paper, 'FIG', directory), patch.object(benchmark, 'FIG', directory), \
+                patch.object(paper, 'rollout', return_value=history), patch.object(benchmark, 'rollout', return_value=history):
+            paper.main()
+            before = {path: path.read_bytes() for path in Path(directory).glob('scenario_*.png')}
+            self.assertEqual({path.stem for path in before}, {'scenario_D', 'scenario_E'})
+            benchmark.plot_representative()
+            self.assertEqual([path.name for path, data in before.items() if path.read_bytes() != data], [])
+            self.assertEqual(len(list(Path(directory).glob('legacy_scenario_*.png'))), 5)
+
+    def test_filtered_bicycle_run_preserves_full_report(self):
+        import bicycle_closed_loop as study
+        import sys
+        partial = dict(success_rate=100., collisions=0, max_peak_friction=.5,
+                       max_steer_deg=1., max_abs_lat_err=.01)
+        with TemporaryDirectory() as directory:
+            archive = Path(directory) / 'bicycle_closed_loop.json'
+            archive.write_text('{"scenarios":{"complete":true}}')
+            with patch.object(study, 'HERE', directory), patch.object(study, 'aggregate', return_value=partial), \
+                    patch.object(sys, 'argv', ['bicycle_closed_loop', '--only', 'A']), redirect_stdout(StringIO()):
+                study.main()
+            self.assertIn('complete', json.loads(archive.read_text())['scenarios'])
+            filtered = json.loads((Path(directory) / 'bicycle_closed_loop_A.json').read_text())
+            self.assertEqual(list(filtered['scenarios'].values()), [partial])
+
     def test_ssc_comparison_restores_planner_and_box_defaults(self):
         import ssc_compare as study
         from contextlib import chdir
