@@ -99,8 +99,14 @@ def hold_acceleration(lon_start, lat_start, dt):
     moving = min(dt, max(0., speed) / -accel) if accel < 0. else dt
     lon = np.array([station + moving * (speed + .5 * moving * accel),
                     max(0., speed + moving * accel), 0. if moving < dt else accel])
-    lat = np.array([offset + dt * (lateral_speed + .5 * dt * lateral_accel),
-                    lateral_speed + dt * lateral_accel, lateral_accel])
+    if moving < dt:
+        # the vehicle stops inside the step: no lateral motion at rest (it slid
+        # sideways at standstill before 2026-11-27; full code review finding 13).
+        # Lateral integrates while moving, then holds.
+        lat = np.array([offset + moving * (lateral_speed + .5 * moving * lateral_accel), 0., 0.])
+    else:
+        lat = np.array([offset + dt * (lateral_speed + .5 * dt * lateral_accel),
+                        lateral_speed + dt * lateral_accel, lateral_accel])
     return lon, lat
 
 

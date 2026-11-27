@@ -1,5 +1,6 @@
 """Re-run the headline (+HAE) success/comfort under the ASYNCHRONOUS planner so
 every reported number is the async method's. Baselines are unchanged comparators."""
+import os
 import numpy as np, copy, inspect, json; np.seterr(all="ignore")
 from common import TripleIntegrator
 from benchmark import rollout, aggregate
@@ -8,6 +9,7 @@ from async_coupled_planner import CoupledAsyncHAE
 from mixed_benchmark import sample_mixed_case, _episode_success
 from scenarios import (make_scenario_A, make_scenario_B, make_scenario_C,
                        make_scenario_D, make_scenario_E)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "async_tables.json")   # next to this script, whatever the cwd
 
 
 def main():
@@ -35,7 +37,7 @@ def main():
             ok += int(_episode_success(scn, rollout(CoupledAsyncHAE(m), copy.deepcopy(scn))))
     lo, hi = wilson(ok, 50)
     print(f"  mixed +async HAE: {100*ok/50:.0f}% [{lo:.0f}-{hi:.0f}]", flush=True)
-    with open("async_tables.json", "w") as f:
+    with open(OUT, "w") as f:
         json.dump({"table1": t1, "mixed": dict(rate=100.0*ok/50, ci=(lo,hi))}, f, indent=2)
     print("DONE", flush=True)
 

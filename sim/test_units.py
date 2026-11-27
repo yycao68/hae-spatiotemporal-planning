@@ -5,6 +5,7 @@ corridor, the QP backends' agreement, reachability and the replay helpers.
 
 Run:  python3 -m unittest test_units
 """
+import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -854,6 +855,33 @@ class LaneChangeFollower(unittest.TestCase):
         self.assertIsNone(build_homotopy(scn, 0., 0., EGO_LANE, MODEL, ego_l=0.).s_lb_hard)
         self.assertIsNotNone(build_homotopy(scn, 0., 0., ADJ_LANE, MODEL, ego_l=0.,
                                             current_lane=corridor_lane(0., ADJ_LANE)).s_lb_hard)
+
+
+class ReviewSmallFixes(unittest.TestCase):
+    def test_hold_model_does_not_slide_sideways_at_rest(self):
+        from common import hold_acceleration
+        lon, lat = hold_acceleration(np.array([0., .1, -5.]), np.array([0., .5, 1.]), .2)
+        self.assertEqual(lon[1], 0.)
+        self.assertEqual((lat[1], lat[2]), (0., 0.))
+        self.assertLess(abs(lat[0]), .5 * .2)                          # moved only while moving
+
+    def test_decoupled_shared_budget_plan_counts_as_feasible(self):
+        import nuplan_analysis
+        self.assertIn("optimal_shared_budget", nuplan_analysis.FEASIBLE)
+
+    def test_single_fallback_stop_is_labelled_with_the_lane_the_ego_is_in(self):
+        from coupled_planner import CoupledSingleFallback
+        p = CoupledSingleFallback(MODEL)
+        homo, _, _, _ = p._escape(Scenario("x", 0., 10., [], True), np.array([0., 10., 0.]),
+                                  np.array([ADJ_LANE, 0., 0.]), 0., np.array([0., 10., 0., ADJ_LANE, 0., 0.]))
+        self.assertEqual(homo.l_target, ADJ_LANE)
+
+    def test_study_outputs_do_not_depend_on_the_cwd(self):
+        import async_latency, async_rerun, ssc_compare
+        here = os.path.dirname(os.path.abspath(async_latency.__file__))
+        for module, name in ((async_latency, "async_latency.json"), (async_rerun, "async_tables.json"),
+                             (ssc_compare, "ssc_compare.json")):
+            self.assertEqual(module.OUT, os.path.join(here, name))
 
 
 class ExecutedJerkMetric(unittest.TestCase):

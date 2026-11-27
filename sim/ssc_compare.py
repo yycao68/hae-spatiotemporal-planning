@@ -11,6 +11,7 @@ Also records how often SSC needs its native fallback (keep previous plan, or the
 emergency stop). Writes ssc_compare.json.
 """
 from __future__ import annotations
+import os
 
 import collections
 import copy
@@ -27,6 +28,7 @@ from mixed_benchmark import sample_mixed_case, _episode_success
 from scenarios import (make_scenario_A, make_scenario_B, make_scenario_C,
                        make_scenario_D, make_scenario_E)
 from ssc_planner import SSCPlanner
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ssc_compare.json")   # next to this script, whatever the cwd
 
 np.seterr(all="ignore")
 m = TripleIntegrator(N=40, dt=0.2)
@@ -112,7 +114,7 @@ def main():
     finally:
         ssc_planner.H_SEG = out["box_s"]
     out["box_sensitivity"] = {str(k): v for k, v in sens.items()}
-    with open("ssc_compare.json", "w") as output:
+    with open(OUT, "w") as output:
         json.dump(out, output, indent=2, default=float)
     print("DONE", flush=True)
 

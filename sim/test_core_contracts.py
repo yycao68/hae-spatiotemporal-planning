@@ -4,6 +4,7 @@ import sqlite3
 import runpy
 import importlib.util
 import json
+import os
 import warnings
 from contextlib import redirect_stdout
 from io import StringIO
@@ -851,7 +852,8 @@ class ReportingContracts(unittest.TestCase):
                 patch.object(study, 'SCN', []), patch.object(study, 'SSCPlanner', return_value=None), \
                 patch.object(adversarial, 'run', return_value=event), patch.object(study, 'rollout'), \
                 patch.object(study, '_episode_success', return_value=True), \
-                patch.object(adversarial, 'CoupledAsyncHAE', original), patch.object(ssc, 'H_SEG', box_size):
+                patch.object(adversarial, 'CoupledAsyncHAE', original), patch.object(ssc, 'H_SEG', box_size), \
+                patch.object(study, 'OUT', os.path.join(directory, 'ssc_compare.json')):
             study.main()
             self.assertEqual((adversarial.CoupledAsyncHAE, ssc.H_SEG), (original, box_size))
 
@@ -959,7 +961,9 @@ class ReportingContracts(unittest.TestCase):
         import async_rerun
         from contextlib import chdir
         samples = [dict(success=index % 2 == 0, max_jerk=index, latencies=[1., 3.]) for index in range(50)]
-        with TemporaryDirectory() as directory, chdir(directory), redirect_stdout(StringIO()), np.errstate():
+        with TemporaryDirectory() as directory, chdir(directory), redirect_stdout(StringIO()), np.errstate(), \
+                patch.object(async_latency, 'OUT', os.path.join(directory, 'async_latency.json')), \
+                patch.object(async_rerun, 'OUT', os.path.join(directory, 'async_tables.json')):
             with patch.object(async_latency, 'CoupledAsyncHAE', return_value=None), \
                     patch.object(async_latency, 'rollout', side_effect=samples*5):
                 async_latency.main()

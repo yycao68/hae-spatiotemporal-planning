@@ -2,6 +2,7 @@
 scenario over the same 50 seeded episodes (NMC) as async_rerun.py. Writes
 async_latency.json. Host wall-clock times: they vary a little between runs."""
 import inspect
+import os
 import json
 
 import numpy as np
@@ -11,6 +12,7 @@ from benchmark import rollout
 from common import TripleIntegrator
 from scenarios import (make_scenario_A, make_scenario_B, make_scenario_C,
                        make_scenario_D, make_scenario_E)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "async_latency.json")   # next to this script, whatever the cwd
 
 
 def main():
@@ -28,7 +30,7 @@ def main():
         lat = np.array(lat)
         out[tag] = dict(p99=float(np.percentile(lat, 99)), max=float(lat.max()), n=int(lat.size))
         print(f"  {tag}: p99 {out[tag]['p99']:.1f} ms, max {out[tag]['max']:.1f} ms ({lat.size} cycles)", flush=True)
-    with open("async_latency.json", "w") as f:
+    with open(OUT, "w") as f:
         json.dump(out, f, indent=2)
     print("DONE", flush=True)
 

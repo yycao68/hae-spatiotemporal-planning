@@ -44,10 +44,10 @@ import numpy as np
 import clarabel
 import scipy.sparse as sp
 
-from common import LON_MARGIN, LON_HALF, LANE_WIDTH, collision, held_step_collides, hold_width
+from common import LON_MARGIN, LANE_WIDTH
 from coupled_planner import coupled_brake
 import scenarios as S          # module access: the nuPlan harness rescales EGO_HALF_W
-from scenarios import EGO_LANE, ADJ_LANE, _in_lane, ob_in_lanes, nearest_lane
+from scenarios import EGO_LANE, ADJ_LANE, ob_in_lanes, nearest_lane
 
 DEG = 5                 # Bezier degree per segment
 H_SEG = 0.4             # segment (cube) duration [s]; see ssc_compare.py for 0.2 / 1.0
@@ -138,8 +138,6 @@ class _AxisBezierQP:
                 for j in range(DEG):
                     add(DEG / h * (e[c(j + 1)] - e[c(j)]), *v_box)
             for j in range(DEG - 1):
-                if i == 0 and j == 0:
-                    self.r_a0 = len(rows)        # equals the initial acceleration
                 self.r_acc.append(len(rows)); self.t_acc.append(i * h + j * h / (DEG - 2))
                 add(DEG * (DEG - 1) / h ** 2 * (e[c(j + 2)] - 2 * e[c(j + 1)] + e[c(j)]), *a_box)
             for j in range(DEG - 2):
