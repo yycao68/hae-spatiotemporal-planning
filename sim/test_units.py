@@ -806,6 +806,52 @@ class BicycleStopHold(unittest.TestCase):
         self.assertLess(xs[-1] - xs[len(xs) // 2], 1e-6)                 # no creep in the second half
 
 
+class LaneChangeFollower(unittest.TestCase):
+    """A lane change in front of a faster follower must keep the follower's bound
+    over the whole horizon, not only the QP's hard window (nuPlan 2026-11-27)."""
+
+    def check(self, qp):
+        from coupled_planner import merge_topology
+        follower = Obstacle(-20., 10., ADJ_LANE)
+        scn = Scenario("lc_follower", 0., 5., [Obstacle(25., 0., EGO_LANE), follower], True, sim_T=8.)
+        homo, X = merge_topology(qp, scn, 0., 0., np.array([0., 5., 0., 0., 0., 0.]), ADJ_LANE, MODEL, 5.)
+        if X is None:
+            return                                                       # rejected: fine
+        bound = np.array([follower.state((k + 1) * MODEL.dt)[0] + LON_MARGIN for k in range(MODEL.N)])
+        entered = X[3, 1:] < ADJ_LANE / 2
+        self.assertTrue(np.all(X[0, 1:][entered] >= bound[entered] - 1e-2))
+
+    def test_direct_backend(self):
+        from coupled_planner import DirectCoupledOSQP
+        self.check(DirectCoupledOSQP(MODEL))
+
+    def test_cvxpy_backend(self):
+        from coupled_planner import CoupledQP
+        self.check(CoupledQP(MODEL))
+
+    def test_no_lane_change_in_front_of_a_follower_before_a_stop_line(self):
+        # nuPlan 2026-11-27: a stop line across all lanes 23-26 m ahead, a faster
+        # follower in the target lane; the old soft tail accepted the merge and the
+        # ego stopped for the line in front of the follower
+        from coupled_planner import merge_topology, DirectCoupledOSQP
+        stop = SimpleNamespace(all_lanes=True, follows=False, state=lambda t: (25., 0., 0.))
+        follower = Obstacle(-20., 10., ADJ_LANE)
+        scn = Scenario("squeeze", 0., 5., [stop, follower], True, sim_T=8.)
+        _, X = merge_topology(DirectCoupledOSQP(MODEL), scn, 0., 0.,
+                              np.array([0., 5., 0., 0., 0., 0.]), ADJ_LANE, MODEL, 5.)
+        if X is not None:
+            bound = np.array([follower.state((k + 1) * MODEL.dt)[0] + LON_MARGIN for k in range(MODEL.N)])
+            entered = X[3, 1:] < ADJ_LANE / 2
+            self.assertTrue(np.all(X[0, 1:][entered] >= bound[entered] - 1e-2), "merged and was overrun")
+            self.assertTrue(np.all(X[0, 1:] <= 25. - LON_MARGIN + 1e-2), "drove through the stop line")
+
+    def test_staying_candidate_has_no_whole_horizon_bound(self):
+        scn = Scenario("stay", 0., 5., [Obstacle(-20., 10., ADJ_LANE), Obstacle(-20., 10., EGO_LANE)], True)
+        self.assertIsNone(build_homotopy(scn, 0., 0., EGO_LANE, MODEL, ego_l=0.).s_lb_hard)
+        self.assertIsNotNone(build_homotopy(scn, 0., 0., ADJ_LANE, MODEL, ego_l=0.,
+                                            current_lane=corridor_lane(0., ADJ_LANE)).s_lb_hard)
+
+
 class Invariants(unittest.TestCase):
     def test_valid_steps_pass(self):
         from invariants import step_violations

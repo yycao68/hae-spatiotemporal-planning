@@ -71,11 +71,12 @@ def record(n_windows, seed=0):
         orig = p.qp.solve
 
         def rec(x0_6, s_lb, s_ub, l_target, ref_v, amin=-5.0, c_hae=None, backstop=True,
-                _seq=seq, _orig=orig):
+                s_lb_hard=None, _seq=seq, _orig=orig):
             _seq.append((np.array(x0_6, float), np.array(s_lb, float), np.array(s_ub, float),
                          float(l_target), float(ref_v), float(amin),
-                         None if c_hae is None else np.array(c_hae, float)))
-            return _orig(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, backstop)
+                         None if c_hae is None else np.array(c_hae, float),
+                         None if s_lb_hard is None else np.array(s_lb_hard, float)))
+            return _orig(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, backstop, s_lb_hard)
         p.qp.solve = rec
         R.replay(p, scn, meta)
         seqs.append(seq)
@@ -147,7 +148,8 @@ def replay_mode(seqs, mode):
         px = _Proxy(qp.prob, mode)
         qp.prob = px
         for args in seq:
-            X, st, _ = qp.solve(*args, backstop=False)
+            X, st, _ = qp.solve(*args[:7], backstop=False,
+                                s_lb_hard=args[7] if len(args) > 7 else None)
             inf = px.info
             if inf is None:          # inverted corridor: rejected before OSQP
                 continue

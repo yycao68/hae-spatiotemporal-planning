@@ -182,6 +182,10 @@ class Homotopy:
     s_lb: np.ndarray            # (N,) longitudinal lower bound per horizon step
     s_ub: np.ndarray            # (N,) longitudinal upper bound per horizon step
     forward_gap0: float         # snapshot forward gap in the target lane (time-blind metric)
+    # (N,) lower bound that holds over the WHOLE horizon (the QP keeps s_lb hard
+    # only on its first k_hard steps): the followers in the lane a lane-change
+    # candidate enters. None: no such bound.
+    s_lb_hard: np.ndarray | None = None
 
 
 # Lane membership of an obstacle: the obstacle overlaps a lane if its centre is
@@ -390,6 +394,18 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
     skip_ub = {id(ob) for ob in scn.obstacles if alongside(ob)}
     s_ub = np.full(N, ego_s + big)
     s_lb = np.full(N, ego_s - big)
+    # A candidate that enters another lane must stay ahead of that lane's
+    # followers over the whole horizon, not only the QP's hard window: with the
+    # soft tail, lane changes in front of a faster follower were accepted whose
+    # own plan drove through the follower 2-8 s later (overlap 5-41 m); the
+    # follower then reached the hard window, every candidate became infeasible
+    # and the ego braked in the target lane in front of it (nuPlan 2026-11-27:
+    # 8 of the 12 windows with an at-fault contact for HAE but not for SSC or
+    # no-HAE, also under oracle prediction). SSC's boxes are hard over the
+    # horizon; this applies the same rule to the entered lane's followers.
+    entering = (ego_l is not None and nearest_lane(ego_l) != l_target) or \
+        (ego_l is None and current_lane != l_target)
+    s_lb_hard = np.full(N, ego_s - big) if entering else None
     forward_gap0 = big
     # station at t0, once per obstacle (it was re-evaluated at every step k)
     station0 = {id(ob): ob_state(scn, ob, t0)[0] for ob in scn.obstacles}
@@ -425,9 +441,13 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                 if id(ob) in skip_ub and not lateral_overlap(ob, l_o, l_ego_k):
                     continue                      # alongside, behind the ego's centre
                 lb = s_o + LON_MARGIN
-                if rear is not None and (by_footprint or ob_in_lanes(ob, l_o, {own})):
+                capped = rear is not None and (by_footprint or ob_in_lanes(ob, l_o, {own}))
+                if capped:
                     lb = min(lb, rear[1][k])
                 s_lb[k] = max(s_lb[k], lb)
+                if (s_lb_hard is not None and not capped and not getattr(ob, "all_lanes", False)
+                        and ob_in_lanes(ob, l_o, {l_target})):
+                    s_lb_hard[k] = max(s_lb_hard[k], lb)
 
     if swept:                       # collapse to a static wall (SL projection)
         # every obstacle frozen at its current position: the earliest (tightest)
@@ -445,8 +465,10 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
         s_o0, l_o0, _ = ob_state(scn, ob, t0)
         if ob_in_lanes(ob, l_o0, initial_lanes) and s_o0 >= ego_s:
             forward_gap0 = min(forward_gap0, s_o0 - ego_s)
+    if s_lb_hard is not None and (swept or not np.any(s_lb_hard > ego_s - big)):
+        s_lb_hard = None
     return Homotopy(name=f"lane@{l_target:.1f}", l_target=l_target,
-                    s_lb=s_lb, s_ub=s_ub, forward_gap0=forward_gap0)
+                    s_lb=s_lb, s_ub=s_ub, forward_gap0=forward_gap0, s_lb_hard=s_lb_hard)
 
 
 def reach_max(x_lon, model, a_max: float = 3.0, j_max: float = 5.0,

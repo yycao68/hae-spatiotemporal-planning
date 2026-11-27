@@ -189,6 +189,7 @@ class CoupledQP:
         self.budget = cp.Parameter(N + 1, nonneg=True)
         self.c_hae = cp.Parameter(N)                    # HAE linear cost on station
         self.alat_abs_max = cp.Parameter(N + 1, nonneg=True)    # steering-angle feasibility cap per state
+        self.s_min_tail = cp.Parameter(max(N - k_hard, 1))      # whole-horizon lower bound on the soft tail
         self.jl_abs_max = cp.Parameter(nonneg=True)      # steering-rate feasibility cap
 
         cons = [self.X[:, 0] == self.x0, self.X[1] >= 0., self.X[1] <= v_max,
@@ -214,7 +215,8 @@ class CoupledQP:
                 j = kk - k_hard
                 cost += w_slack * self.sig[j]
                 cons += [self.X[0, k + 1] >= self.s_min[kk] - self.sig[j],
-                         self.X[0, k + 1] <= self.s_max[kk] + self.sig[j]]
+                         self.X[0, k + 1] <= self.s_max[kk] + self.sig[j],
+                         self.X[0, k + 1] >= self.s_min_tail[j]]     # Homotopy.s_lb_hard
             # keep lateral on the road (wide hard bound)
             cons += [self.X[3, k + 1] >= ADJ_LANE - 1.0,
                      self.X[3, k + 1] <= EGO_LANE + 1.0]
@@ -290,7 +292,7 @@ class CoupledQP:
         return np.isfinite(viol) and viol <= 5e-3
 
     def solve(self, x0_6, s_lb, s_ub, l_target, ref_v,
-              amin=-5.0, c_hae=None):
+              amin=-5.0, c_hae=None, s_lb_hard=None):
         N = self.N
         x0_6 = np.asarray(x0_6, float)
         # Finite corridor bounds: the BIG=1e4 sentinels wreck OSQP's scaling and
@@ -298,6 +300,8 @@ class CoupledQP:
         # genuine (finite) obstacle bounds are untouched.
         s_lb = np.maximum(np.asarray(s_lb, float), x0_6[0] - 80.0)
         s_ub = np.minimum(np.asarray(s_ub, float), x0_6[0] + 240.0)
+        tail = hard_tail(s_lb_hard, x0_6[0], self.k_hard, N)
+        self.s_min_tail.value = tail if tail.size else np.full(1, x0_6[0] - 80.0)
         self.x0.value = x0_6
         self.s_min.value = s_lb
         self.s_max.value = s_ub
@@ -438,6 +442,10 @@ class DirectCoupledOSQP:
                 self.r_hi.append(r); add([(xi(k + 1) + 0, 1.0), (si(j), -1.0)], -np.inf, 0.0)
         for j in range(M):
             add([(si(j), 1.0)], 0.0, np.inf)
+        # whole-horizon lower bound on the soft tail (Homotopy.s_lb_hard)
+        self.r_tail = []
+        for k in range(k_hard, N):
+            self.r_tail.append(r); add([(xi(k + 1) + 0, 1.0)], -np.inf, np.inf)
 
         self.A = sp.csc_matrix((vals, (rows, cols)), shape=(r, nz))
         self.l, self.u = np.array(lo), np.array(up)
@@ -450,6 +458,7 @@ class DirectCoupledOSQP:
         self.r_lat_jerk = np.array(self.r_lat_jerk, int)
         self.r_hard = np.array(self.r_hard, int)
         self.r_lo = np.array(self.r_lo, int); self.r_hi = np.array(self.r_hi, int)
+        self.r_tail = np.array(self.r_tail, int)
         self._ws = None                       # last converged (x, y) for warm starts
         self.prob = osqp.OSQP() if solver is None else solver
         self.prob.setup(P, self.q, self.A, self.l, self.u, verbose=False,
@@ -512,7 +521,7 @@ class DirectCoupledOSQP:
         return np.isfinite(viol) and viol <= 5e-3
 
     def solve(self, x0_6, s_lb, s_ub, l_target, ref_v, amin=-5.0, c_hae=None,
-              backstop=True):
+              backstop=True, s_lb_hard=None):
         """Fast OSQP solve. With backstop=True (default, Adaptive HAE) an
         uncertifiable cycle falls to the exact CVXPY/SCS solve; with
         backstop=False (the asynchronous primary loop) it returns None instead,
@@ -540,6 +549,8 @@ class DirectCoupledOSQP:
         if kh:
             l[self.r_hard] = s_lb[:kh]; u[self.r_hard] = s_ub[:kh]
         l[self.r_lo] = s_lb[kh:N]; u[self.r_hi] = s_ub[kh:N]
+        if self.r_tail.size:
+            l[self.r_tail] = hard_tail(s_lb_hard, x0_6[0], kh, N)
         # An inverted hard corridor (s_lb > s_ub) is infeasible for every solver:
         # the exact backstop has the same hard rows. Before 2026-11-26 it was still
         # handed to the backstop (CVXPY OSQP + SCS, up to 20000 iterations), which
@@ -581,9 +592,9 @@ class DirectCoupledOSQP:
         if not backstop:
             self.obj_val = np.inf
             return None, "infeasible_fast", time.perf_counter() - t0
-        return self._backstop(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0)
+        return self._backstop(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0, s_lb_hard)
 
-    def _backstop(self, x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0):
+    def _backstop(self, x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0, s_lb_hard=None):
         """Exact CVXPY/OSQP+SCS solve, identical to CoupledQP, for the rare states
         the first-order fast path cannot certify. The exact problem is constructed
         once and cached at module level (keyed by horizon and weights): in a
@@ -604,7 +615,7 @@ class DirectCoupledOSQP:
             # 2026-11-26 when a matrix contact did not reproduce in isolation).
             bk.prob._solver_cache = {}
             self._bk = bk
-        Xb, st, _ = self._bk.solve(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae)
+        Xb, st, _ = self._bk.solve(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, s_lb_hard)
         self.obj_val = self._bk.obj_val
         return Xb, st, time.perf_counter() - t0
 
@@ -612,12 +623,36 @@ class DirectCoupledOSQP:
 FOOTPRINT_ITERS = 3           # re-solves allowed for footprint consistency
 
 
+def squeezed(homo) -> bool:
+    """A lane-change corridor whose entered-lane followers' whole-horizon bound
+    passes its upper bound at some step: the ego cannot both stay ahead of the
+    follower and stop for what is ahead (in every nuPlan case, a stop line across
+    all lanes). The candidate is infeasible -- with s_lb_hard hard and s_ub soft
+    on the tail the plan would instead drive through the stop line in the tail."""
+    hard = getattr(homo, "s_lb_hard", None)
+    return hard is not None and bool(np.any(np.asarray(hard) > np.asarray(homo.s_ub)))
+
+
+def hard_tail(s_lb_hard, s0, k_hard, N):
+    """(N - k_hard,) row bound for the whole-horizon lower bound on the soft tail,
+    clipped like s_lb (a finite floor 80 m behind the ego when there is none)."""
+    floor = np.full(N - k_hard, s0 - 80.0)
+    if s_lb_hard is None:
+        return floor
+    return np.maximum(np.asarray(s_lb_hard, float)[k_hard:N], floor)
+
+
 def corridor_satisfied(qp, X, homo, tol=5e-3):
     """X satisfies homo's corridor over the certified hard window."""
     kh = getattr(qp, "k_hard", qp.m.N if hasattr(qp, "m") else len(homo.s_lb))
     s = X[0, 1:kh + 1]
-    return bool(np.all(s <= np.asarray(homo.s_ub)[:kh] + tol)
-                and np.all(s >= np.asarray(homo.s_lb)[:kh] - tol))
+    ok = bool(np.all(s <= np.asarray(homo.s_ub)[:kh] + tol)
+              and np.all(s >= np.asarray(homo.s_lb)[:kh] - tol))
+    hard = getattr(homo, "s_lb_hard", None)
+    if ok and hard is not None:
+        n = min(len(hard), X.shape[1] - 1)
+        ok = bool(np.all(X[0, 1:n + 1] >= np.asarray(hard)[:n] - tol))
+    return ok
 
 
 def solve_footprint_consistent(qp, build, x6, l_target, ref_v, amin=-5.0, c_hae=None,
@@ -629,7 +664,10 @@ def solve_footprint_consistent(qp, build, x6, l_target, ref_v, amin=-5.0, c_hae=
     after one solve (no extra cost). Returns (homo, X or None, status)."""
     homo = build(None)
     for _ in range(max_iter):
-        X, st, _ = qp.solve(x6, homo.s_lb, homo.s_ub, l_target, ref_v, amin, c_hae, **kw)
+        if squeezed(homo):
+            return homo, None, "squeezed"
+        X, st, _ = qp.solve(x6, homo.s_lb, homo.s_ub, l_target, ref_v, amin, c_hae,
+                            s_lb_hard=getattr(homo, "s_lb_hard", None), **kw)
         if X is None:
             return homo, None, st
         h2 = build(X[3, 1:])
@@ -672,7 +710,10 @@ def merge_topology(qp, scn, ego_s, t0, x6, target, model, ref_v, backstop=True,
         homo = build_homotopy(scn, ego_s, t0, target, model,
                               current_lane=cur, merge_step=m, rear=rear,
                               ego_l_path=path)
-        X, _, _ = qp.solve(x6, homo.s_lb, homo.s_ub, target, max(5.0, ref_v), **kw)
+        if squeezed(homo):
+            return None, None
+        X, _, _ = qp.solve(x6, homo.s_lb, homo.s_ub, target, max(5.0, ref_v),
+                           s_lb_hard=getattr(homo, "s_lb_hard", None), **kw)
         if X is None:
             return None, None
         # the plan must also satisfy the corridor of its own lateral path
