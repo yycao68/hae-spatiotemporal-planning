@@ -218,6 +218,21 @@ class QPBackends(unittest.TestCase):
         self.assertAlmostEqual(direct.obj_val, exact, delta=1e-5 * abs(exact))
         np.testing.assert_allclose(Xd, np.array(ref.X.value), atol=2e-3)
 
+    def test_rolled_out_plan_that_reverses_is_rejected(self):
+        from coupled_planner import DirectCoupledOSQP
+        qp = DirectCoupledOSQP(MODEL)
+        x0 = np.array([0., .05, 0., 0., 0., 0.])
+        wide_lb, wide_ub = np.full(40, -1e4), np.full(40, 1e4)
+        qp.solve(x0, wide_lb, wide_ub, EGO_LANE, 0., backstop=False)      # sets this cycle's bounds
+        iterate = np.zeros(qp.A.shape[1])
+        iterate[6 * 41], iterate[6 * 41 + 2] = -5., 5.                   # brake, then hold a = 0
+        plan = qp._rollout(iterate, x0, wide_lb, wide_ub)
+        speeds = plan[1:6 * 41:6]
+        self.assertAlmostEqual(speeds[-1], -0.15)                        # reversing at 0.15 m/s,
+        self.assertLess(speeds.min(), -0.1)                              # inside the old 0.2 tolerance
+        X = plan[:6 * 41].reshape(41, 6).T
+        self.assertFalse(qp._residual_ok(X, wide_lb, wide_ub, plan))
+
     def test_footprint_consistent_plan_satisfies_its_own_corridor(self):
         from coupled_planner import make_qp, solve_footprint_consistent, corridor_satisfied
         qp = make_qp(MODEL)

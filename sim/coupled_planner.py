@@ -32,7 +32,7 @@ from scenarios import (enumerate_homotopies, build_homotopy, homotopy_builders,
 from planners import brake_primitive, coast_trajectory, lateral_stop_ramps, settle_or_brake
 
 BIG = 1e4
-RESID_TOL = 0.2               # max hard-row violation of an unconverged OSQP iterate (m, m/s, m/s^2)
+ROLLOUT_TOL = 5e-3            # hard-row tolerance of a rolled-out (unconverged) plan
 A_BUDGET = 8.0                 # shared |a_s|+|a_l| friction-circle budget (m/s^2)
 A_EMERGENCY = -8.0             # emergency longitudinal deceleration authority
 WHEELBASE = 2.8                # bicycle replay wheelbase (m)
@@ -395,15 +395,20 @@ class DirectCoupledOSQP:
         """Accept an iterate if it satisfies the hard corridor; an iterate OSQP
         did not report as solved (time limit, max_iter, infeasible) is passed as
         `xr` and must in addition satisfy every hard constraint row (dynamics,
-        speed/accel/jerk/heading bounds) to RESID_TOL. Before 2026-11-23 only the
+        speed/accel/jerk/heading bounds) to ROLLOUT_TOL. Before 2026-11-23 only the
         corridor was checked, so a primal-infeasible iterate inside the corridor
         was executed -- e.g. after an L4 brake (a0 = -8 < a_min) it drove the ego
         backwards at -1.3 m/s."""
         if X is None:
             return False
         if xr is not None:
+            # xr is the rolled-out plan (exact x0 and dynamics), so a remaining
+            # violation of a speed / accel / budget / heading / jerk row is real:
+            # the same 5e-3 as the corridor test. Before 2026-11-26 RESID_TOL = 0.2
+            # (+1e-3|r|) let rolled-out plans reverse at -0.2 m/s or exceed the
+            # budget by 0.2 (18 of 280 rolled-out iterates in 16 async episodes)
             r = self.A @ xr
-            tol = RESID_TOL + 1e-3 * np.abs(r)
+            tol = ROLLOUT_TOL
             bad = (r < self.l - tol) | (r > self.u + tol)
             bad[self.r_lo] = False; bad[self.r_hi] = False   # soft (slacked) corridor
             if bad.any():
@@ -476,7 +481,7 @@ class DirectCoupledOSQP:
             # executed state X[:, 1] follows the dynamics from the true current
             # state; the rolled-out plan is then checked against every hard row.
             # Before 2026-11-26 the raw iterate was executed when each row
-            # (including the x0 and dynamics equalities) was within RESID_TOL, so
+            # (including the x0 and dynamics equalities) was within RESID_TOL = 0.2, so
             # the state could jump by up to ~0.2-0.4 per cycle, and a
             # solved_inaccurate iterate skipped the row check altogether.
             xr = self._rollout(xr, x0_6, s_lb, s_ub)
