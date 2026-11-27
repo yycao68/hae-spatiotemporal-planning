@@ -129,7 +129,10 @@ class _Proxy:
                 pr.warm_start(x=self.prev[0])
             res = pr.solve()
         self.t_wall = time.perf_counter() - t0
-        if res.info.status_val in (1, 2):     # converged only (as DirectCoupledOSQP)
+        # converged to eps only, as DirectCoupledOSQP (status 1 with finite y);
+        # before 2026-11-26 a solved_inaccurate (2) iterate was kept here, so the
+        # fresh_warm modes followed a different warm-start sequence than "reuse"
+        if (res.info.status_val == 1 and res.y is not None and np.all(np.isfinite(res.y))):
             self.prev = (res.x.copy(), res.y.copy())
         self.info = res.info
         return res

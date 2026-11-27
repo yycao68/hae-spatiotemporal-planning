@@ -1,5 +1,5 @@
 """Primary-loop latency of the asynchronous planner (Table async): p99 / max per
-scenario over the same 20 seeded episodes as async_rerun.py. Writes
+scenario over the same 50 seeded episodes (NMC) as async_rerun.py. Writes
 async_latency.json. Host wall-clock times: they vary a little between runs."""
 import json
 

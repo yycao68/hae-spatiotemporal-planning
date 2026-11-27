@@ -503,6 +503,23 @@ class SSCCompareCounting(unittest.TestCase):
         self.assertEqual(counted, cycles)
 
 
+class FactorizationProxy(unittest.TestCase):
+    def test_fresh_warm_start_keeps_only_converged_iterates(self):
+        import nuplan_factorization as F
+        from coupled_planner import DirectCoupledOSQP
+        qp = DirectCoupledOSQP(MODEL, solver=F._RecordingOSQP())
+        proxy = F._Proxy(qp.prob, "fresh_warm_xy")
+        proxy.update(q=np.zeros(1), l=np.zeros(1), u=np.zeros(1))
+        for status, kept in ((2, False), (1, True)):
+            result = SimpleNamespace(info=SimpleNamespace(status_val=status), x=np.ones(3), y=np.ones(2))
+            fresh = SimpleNamespace(setup=lambda *a, **k: None, warm_start=lambda **k: None,
+                                    solve=lambda: result)
+            proxy.prev = None
+            with patch('nuplan_factorization.osqp.OSQP', return_value=fresh):
+                proxy.solve()
+            self.assertEqual(proxy.prev is not None, kept, status)
+
+
 class Reachability(unittest.TestCase):
     def test_closed_form_stop_distance_matches_numeric(self):
         import reachability as R
