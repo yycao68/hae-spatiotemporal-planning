@@ -573,6 +573,18 @@ class ReplayHelpers(unittest.TestCase):
                 replay.main()
         self.assertIn("No replay databases", str(stop.exception))     # got past the argument guard
 
+    def test_long_vehicle_beside_the_ego_is_not_seen_behind_it(self):
+        from test_async_regressions import ReplayRegressionTests
+        helper = ReplayRegressionTests()
+        import nuplan_replay as replay
+        replay._init(dict(d0=replay.DEFAULT_D0))
+        bus = helper.track(2. + 2., -3.5, 12., 2.5, 0., 'bus')          # adjacent lane, centre 2 m ahead
+        scene, _ = helper.window({'bus': bus})
+        view = scene.view(0., 0., 0.)
+        self.assertGreaterEqual(view.obstacles[0].state(0.)[0], 0.)      # was -1.75 (a "follower")
+        merge = build_homotopy(view, 0., 0., ADJ_LANE, MODEL, ego_l=0.)
+        self.assertLess(merge.s_ub.min(), 0.)                             # no merge into its side
+
     def test_margin_violation_thresholds(self):
         from nuplan_analysis import margin_violation, GAP_MIN, TTC_MIN
         self.assertFalse(margin_violation(dict(min_gap=GAP_MIN, min_ttc=TTC_MIN)))

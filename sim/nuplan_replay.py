@@ -510,6 +510,16 @@ class ReplayScenario(Scenario):
             if self.pred == "oracle":
                 dpsi = self._rel_heading(a, s, t)
                 p = OraclePred(a, dpsi, s >= ego_s, t_now=t)
+            # the facing-end shift (_shift) must not move an agent across the ego:
+            # the planners re-decide ahead / behind from the SHIFTED station. Before
+            # 2026-11-26 a 12 m bus with its centre 2 m ahead became a "follower"
+            # at -1.75 m, and as a parked one (follows=False) set no bound at all, so
+            # a merge into its side was planned. Ahead stays at or ahead of the ego,
+            # behind stays behind it.
+            if s >= ego_s and s - p.sh < ego_s:
+                p.sh = s - ego_s
+            elif s < ego_s and s - p.sh >= ego_s:
+                p.sh = s - ego_s + 1e-3
             # only a moving same-direction vehicle behind is a follower that sets a
             # corridor lower bound (scenarios.build_homotopy); a pedestrian, cyclist,
             # parked car or cross traffic behind the ego does not
