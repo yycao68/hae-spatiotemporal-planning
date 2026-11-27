@@ -856,6 +856,25 @@ class LaneChangeFollower(unittest.TestCase):
                                             current_lane=corridor_lane(0., ADJ_LANE)).s_lb_hard)
 
 
+class ExecutedJerkMetric(unittest.TestCase):
+    def test_peak_jerk_is_not_capped_by_a_rate_limit(self):
+        # full code review 2026-11-27, finding 3: the recorded acceleration was
+        # rate-limited to 8, so an executed -5 step read as jerk 8
+        from benchmark import rollout
+        def plan(scn, lon, lat, t):
+            a = -5. if t > .5 else 0.
+            v = max(0., lon[1] + a * .2)
+            row = np.array([lon[0] + .2 * (lon[1] + v) / 2, v, a if v > 0 else 0.])
+            return np.tile(row, (MODEL.N, 1)), np.tile([lat[0], 0., 0.], (MODEL.N, 1)), {"latency_ms": 0.}
+        scn = Scenario("jerk", 0., 10., [], False, sim_T=2.)
+        r = rollout(SimpleNamespace(plan=plan, m=MODEL), scn)
+        self.assertAlmostEqual(r["max_jerk"], 25., places=6)
+
+    def test_the_at_rest_reset_is_not_counted(self):
+        from benchmark import executed_peak_jerk
+        self.assertEqual(executed_peak_jerk(0., [-1., -2., 0.], [False, False, True], .2), 5.)
+
+
 class NuplanEscapeTiming(unittest.TestCase):
     def test_safety_matrix_uses_a_fixed_escape_delay(self):
         import nuplan_replay as R
