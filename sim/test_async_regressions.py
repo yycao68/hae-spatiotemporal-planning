@@ -264,6 +264,14 @@ class ReplayRegressionTests(unittest.TestCase):
         obstacle, = scene.view(0., 0., 1.).obstacles
         self.assertGreater(obstacle.state(1.)[2], .2)            # seen moving, as observed
 
+    def test_one_frame_heading_jump_does_not_rotate_the_planner_box(self):
+        # full code review 2026-11-27, finding 8: the planner used the raw per-frame
+        # yaw, so a parked van labelled at 45 deg for one frame reached into the lane
+        yaw = np.where(np.isclose(self.times, 2.), np.pi / 4, 0.)        # window t0 = 1: relative t = 1
+        van = self.track(15., -3.5, 5., 2., yaw, 'vehicle')
+        scene, _ = self.window({'van': van})
+        self.assertAlmostEqual(scene._rel_heading(scene.agents[0], 15., 1.), 0., places=6)
+
     def test_sliding_cone_label_is_predicted_at_rest(self):
         cone = self.track(15., -3.5, .6, .6, 0., 'traffic_cone')
         cone['xy'][:, 0] += 4. * self.times                      # label slides at 4 m/s

@@ -499,7 +499,17 @@ class ReplayScenario(Scenario):
             return 0.0
         i = int(np.clip(np.searchsorted(self.ref.s, s), 0, len(self.ref.s) - 1))
         T = self.ref.T[i]
-        return float(np.angle(np.exp(1j * (a.observed_yaw[sample] - np.arctan2(T[1], T[0])))))
+        # axial (mod pi) median of the yaw OBSERVED over the last HEADING_WIN s, so a
+        # single-frame label jump (a parked van labelled at 45 deg for one frame)
+        # does not rotate the planner's box into the ego lane; past frames only.
+        # Before 2026-11-27 the raw per-frame yaw was used (full code review 8).
+        first = int(np.searchsorted(a.t, a.t[sample] - HEADING_WIN - 1e-9))
+        yaw = np.asarray(a.observed_yaw[first:sample + 1], float)
+        axial = np.angle(np.median(np.cos(2 * yaw)) + 1j * np.median(np.sin(2 * yaw))) / 2
+        # resolve the mod-pi ambiguity towards the latest frame's direction
+        if np.cos(axial - yaw[-1]) < 0:
+            axial += np.pi
+        return float(np.angle(np.exp(1j * (axial - np.arctan2(T[1], T[0])))))
 
     def view(self, ego_s, ego_l, t):
         """Followers are hidden only in the lane the ego last SETTLED in (centre
@@ -1014,6 +1024,7 @@ def make_planners(names):
 
 _CFG = {}
 ESCAPE_MS_DEFAULT = 100.0
+HEADING_WIN = 0.5        # s: window of the observed-heading median (_rel_heading)
 
 
 def _init(cfg):
