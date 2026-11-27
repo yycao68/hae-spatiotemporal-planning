@@ -40,6 +40,37 @@ class ReplayRegressionTests(unittest.TestCase):
         result = self.drive(*self.window({'bus': bus}))
         self.assertTrue(result['collided'])
 
+    def test_oncoming_track_extrapolation_agrees_in_both_frames(self):
+        track = self.track(20., 1., 4.5, 2., np.pi, 'vehicle')
+        track = {key: value[:21] if isinstance(value, np.ndarray) else value for key, value in track.items()}
+        track['vxy'][:] = [-5., .25]
+        track['xy'] += track['t'][:, None] * track['vxy']
+        scene, _ = self.window({'car': track})
+        agent = scene.agents[0]
+        time = agent.t[-1] + 1.
+        position, _ = agent.log_pose(time)
+        np.testing.assert_allclose(position, agent.xy[-1] + [-5., .25])
+        station, lateral, _ = scene.ref.project(position)
+        np.testing.assert_allclose(agent.log_state(time), [station[0], scene.sgn * lateral[0], -5.])
+
+    def test_rotated_bus_has_one_metre_lead_gap(self):
+        bus = self.track(2. + replay.EGO_L / 2 + 1.25 + 1., 4., 12.8, 2.5, np.pi / 2, 'bus')
+        scene, meta = self.window({'bus': bus})
+        scene.ego_v = 0.
+        self.assertAlmostEqual(replay.initial_gap(scene), 1.)
+        self.assertAlmostEqual(self.drive(scene, meta, 0.)['min_gap'], 1.)
+
+    def test_corner_contact_detected_during_turning_step(self):
+        marker = self.track(2. + .16 + 2.15, .016 + 1.42, .2, .2, 0., 'marker')
+        scene, meta = self.window({'marker': marker})
+        scene.ego_v = .8
+        def plan(view, lon, lat, now):
+            return (np.array([[lon[0] + .16, .8, 0.]]),
+                    np.array([[lat[0] + .016, .16, 0.]]), {'latency_ms': 0.})
+        result = replay.replay(SimpleNamespace(plan=plan), scene, meta)
+        self.assertTrue(result['collided'])
+        self.assertLessEqual(result['coll_info']['t'], replay.DT_EXEC)
+
     def test_excluded_first_fault_does_not_mask_second(self):
         tracks = {label: self.track(station, 0., 4., 2., 0., label)
                   for label, station in [('first', 10.), ('second', 20.)]}

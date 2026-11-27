@@ -277,10 +277,11 @@ def _shift(L, ahead=True):
 class Agent:
     """Logged S-L track; optionally IDM-reactive (see module docstring)."""
 
-    def __init__(self, t, s, l, v, L, W, cat, xy=None, yaw=None):
+    def __init__(self, t, s, l, v, L, W, cat, *, xy, yaw, final_vxy, ref, sgn):
         self.t, self.s, self.l, self.v = t, s, l, v
         self.L, self.W, self.cat = L, W, cat
         self.xy, self.yaw = xy, yaw
+        self.final_vxy, self.ref, self.sgn = final_vxy, ref, sgn
         self.observed_yaw = yaw
         self.reactive = False
         self.virtual = False
@@ -297,8 +298,7 @@ class Agent:
             return (np.array([np.interp(t, self.t, self.xy[:, 0]),
                               np.interp(t, self.t, self.xy[:, 1])]),
                     float(np.interp(t, self.t, self.yaw)))
-        h = self.yaw[-1]
-        return self.xy[-1] + self.v[-1] * (t - self.t[-1]) * np.array([np.cos(h), np.sin(h)]), float(h)
+        return self.xy[-1] + self.final_vxy * (t - self.t[-1]), float(self.yaw[-1])
 
     # ---- logged motion ----
     def log_state(self, t):
@@ -307,7 +307,9 @@ class Agent:
         if t <= self.t[-1]:
             return (float(np.interp(t, self.t, self.s)), float(np.interp(t, self.t, self.l)),
                     float(np.interp(t, self.t, self.v)))
-        return self.s[-1] + self.v[-1] * (t - self.t[-1]), float(self.l[-1]), float(self.v[-1])
+        position, _ = self.log_pose(t)
+        station, lateral, tangent = self.ref.project(position)
+        return float(station[0]), float(self.sgn * lateral[0]), float(self.final_vxy @ tangent[0])
 
     # ---- true (simulated) state at the current simulation time ----
     def true_now(self, t):
@@ -550,7 +552,7 @@ def build_window(log, t0, lmap, agents_mode, pred):
             ax = np.angle(np.median(np.cos(2 * yaw_a)) + 1j * np.median(np.sin(2 * yaw_a))) / 2
             yaw_a = np.full_like(yaw_a, ax)
         a = Agent(tr["t"][m] - t0, s, sgn * l, v, tr["L"], tr["W"], tr["cat"],
-                  xy=tr["xy"][m], yaw=yaw_a)
+                  xy=tr["xy"][m], yaw=yaw_a, final_vxy=tr["vxy"][m][-1], ref=ref, sgn=sgn)
         a.observed_yaw = tr["yaw"][m]
         if agents_mode == "idm" and lane_mate(a):
             a.reactive = True
@@ -643,13 +645,26 @@ def expert_hits(a, meta):
     return False
 
 
+def lead_clearance(ego_center, road_heading, ego_heading, pose, agent):
+    """Bumper gap in the ego road tangent frame, or infinity for a non-lead."""
+    tangent = np.array([np.cos(road_heading), np.sin(road_heading)])
+    offset = pose[0] - ego_center
+    along = offset @ tangent
+    across = tangent[0] * offset[1] - tangent[1] * offset[0]
+    ego_long, ego_lat = sl_extent(EGO_L, EGO_W, ego_heading - road_heading)
+    obs_long, obs_lat = sl_extent(agent.L, agent.W, pose[1] - road_heading)
+    if along < 0 or abs(across) >= ego_lat + obs_lat:
+        return np.inf
+    return along - ego_long - obs_long
+
+
 def initial_gap(scn):
     gap = np.inf
+    center, heading = ref_pose(scn.ref, 0., 0.)
     for a in scn.agents:
-        r = a.true_now(0.0)
-        if r is None or r[0] < 0 or not _in_lane(r[1], 0.0):
-            continue
-        gap = min(gap, r[0] - 0.5 * (EGO_L + a.L))
+        pose = agent_pose(scn, a, 0.)
+        if pose is not None:
+            gap = min(gap, lead_clearance(center, heading, heading, pose, a))
     return float(gap)
 
 
@@ -690,6 +705,7 @@ def replay(planner, scn, meta):
             a.idm_init(0.0)
     X_lon = np.array([0.0, scn.ego_v, 0.0])
     X_lat = np.zeros(3)
+    _, ego_h = ref_pose(scn.ref, X_lon[0], 0.)
     n = int(SIM_T / DT_EXEC)
     t = 0.0
     s_hist, v_hist, a_hist, l_hist, lat, n_obs, iters = [], [], [], [], [], [], []
@@ -753,7 +769,10 @@ def replay(planner, scn, meta):
             s_e = Xp[0] + alpha * (X_lon[0] - Xp[0])
             l_e = Lp[0] + alpha * (X_lat[0] - Lp[0])
             v_e = Xp[1] + alpha * (X_lon[1] - Xp[1])
-            ego_c = None
+            lateral_speed = Lp[1] + alpha * (X_lat[1] - Lp[1])
+            ego_c, road_heading = ref_pose(scn.ref, s_e, scn.sgn * l_e)
+            if np.hypot(v_e, lateral_speed) > 1e-8:
+                ego_h = road_heading + np.arctan2(scn.sgn * lateral_speed, v_e)
             c_e = nearest_lane(l_e)
             if c_e != lane_now:
                 lane_now, t_enter = c_e, tau
@@ -771,8 +790,11 @@ def replay(planner, scn, meta):
                     (s0p, v0p), (s1p, v1p) = sim_prev[id(a)], a.sim
                     s_o = s_sim = s0p + alpha * (s1p - s0p)
                     v_o = v0p + alpha * (v1p - v0p)
-                if abs(l_o - l_e) < 0.5 * (EGO_W + a.W) and s_o >= s_e:
-                    g = s_o - s_e - 0.5 * (EGO_L + a.L)
+                pose = agent_pose(scn, a, tau, s_sim)
+                if pose is None:
+                    continue
+                g = lead_clearance(ego_c, road_heading, ego_h, pose, a)
+                if np.isfinite(g):
                     # the margin metric is about a LEAD: a box that already overlaps
                     # the ego longitudinally (g < 0) is a contact, judged by the
                     # footprint test below. Before 2026-11-26 such overlaps --
@@ -784,11 +806,7 @@ def replay(planner, scn, meta):
                     if g > 0 and v_e - v_o > 0.1:
                         min_ttc = min(min_ttc, g / (v_e - v_o))
                 # footprint test in the world frame (oriented boxes)
-                if ego_c is None:
-                    ego_c, ego_h = ref_pose(scn.ref, s_e, scn.sgn * l_e)
-                    ego_h += scn.sgn * np.arctan2(Lp[1], max(float(v_e), 1.0))
-                pose = agent_pose(scn, a, tau, s_sim)
-                if pose is None or not obb_overlap(ego_c, ego_h, EGO_L, EGO_W,
+                if not obb_overlap(ego_c, ego_h, EGO_L, EGO_W,
                                                    pose[0], pose[1], a.L, a.W):
                     continue
                 # A contact is classified once, at its FIRST overlapping sample.
