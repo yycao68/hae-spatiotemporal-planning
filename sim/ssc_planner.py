@@ -216,16 +216,8 @@ class SSCPlanner:
         # alongside rule, identical to scenarios.build_homotopy: when the candidate
         # stays in the ego's lane, an obstacle that at t0 overlaps the ego
         # longitudinally but not laterally sets no upper bound this cycle
-        skip = set()
-        if target == cur:
-            for ob in scn.obstacles:
-                if getattr(ob, "all_lanes", False):
-                    continue
-                s_o0, l_o0, _ = ob.state(t0)
-                hw = getattr(ob, "half_w", None)
-                hw = S.OBS_HALF_W if hw is None else hw
-                if 0.0 <= s_o0 - ego_s < LON_HALF and abs(l_o0 - l0) >= S.EGO_HALF_W + hw:
-                    skip.add(id(ob))
+        skip = ({id(ob) for ob in scn.obstacles if S.alongside_at(ob, ego_s, l0, t0)}
+                if target == cur else set())
         # while moving, the lane the ego still overlaps also constrains it
         # (scenarios.corridor_lane, the rule of the coupled and decoupled
         # planners); before 2026-11-26 an ego returning to its nearest lane from
@@ -286,34 +278,12 @@ class SSCPlanner:
         """The previous plan, shifted one cycle, if it continues from the CURRENT state and is still
         collision-free and keeps the planning margin to obstacles ahead in its lane. A plan from another state (e.g. the harness's warm-up call on this instance) is
         never continued: the simulator executes lon[0] as the next state."""
+        # certified rows: the whole shifted horizon except the extrapolated last
+        # row (the boxes bound every segment)
         if self.prev is None:
             return None
-        lon, lat = self.prev
-        if not (np.allclose(lon[0], X0_lon, atol=1e-6, rtol=0) and np.allclose(lat[0], X0_lat, atol=1e-6, rtol=0)):
-            return None
-        lon = np.vstack([lon[1:], lon[-1:] + [lon[-1, 1] * self.m.dt, 0.0, 0.0]])
-        lat = np.vstack([lat[1:], lat[-1:]])
-        if held_step_collides(scn.obstacles, t0, X0_lon, X0_lat, lon[0], lat[0], self.m.dt):
-            return None
-        beside = {id(ob) for ob in scn.obstacles if S.alongside_at(ob, X0_lon[0], X0_lat[0], t0)}
-        for k in range(self.m.N):
-            t = t0 + (k + 1) * self.m.dt
-            for ob in scn.obstacles:
-                s_o, l_o, _ = ob.state(t)
-                if getattr(ob, "all_lanes", False):
-                    l_o = lat[k, 0]                  # a stop line spans every lane
-                if collision(lon[k, 0], lat[k, 0], s_o + getattr(ob, 'sh', 0.), l_o,
-                             lon=getattr(ob, 'hold_length', LON_HALF), lat=hold_width(ob)):
-                    return None
-                # same rule as AsyncCoupledHAE._prev_still_safe (2026-11-23): an
-                # obstacle ahead in the ego's lane must keep the planning margin
-                # (not on the extrapolated last row, which no corridor certified)
-                ds = s_o - lon[k, 0]
-                if (k < self.m.N - 1 and 0.0 <= ds < LON_MARGIN - 1e-2
-                        and ob_in_lanes(ob, l_o, (nearest_lane(lat[k, 0]), lat[k, 0]))
-                        and not (id(ob) in beside and not S.lateral_overlap(ob, l_o, lat[k, 0]))):
-                    return None
-        return lon, lat
+        return S.shifted_plan_if_safe(scn, t0, X0_lon, X0_lat, self.prev[0], self.prev[1],
+                                      self.m.dt, self.m.N - 1)
 
     def plan(self, scn, X0_lon, X0_lat, t0):
         t_start = time.perf_counter()

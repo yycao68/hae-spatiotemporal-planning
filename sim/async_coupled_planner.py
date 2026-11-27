@@ -36,7 +36,7 @@ from common import collision
 
 from coupled_planner import (make_qp, CoupledSingleStageHAE, _split, A_EMERGENCY, coupled_brake,
                              merge_topology, road_clear, solve_footprint_consistent)
-from scenarios import (ob_in_lanes, alongside_at, lateral_overlap, homotopy_builders, build_homotopy, nearest_lane, corridor_lane, reach_max,
+from scenarios import (ob_in_lanes, alongside_at, lateral_overlap, shifted_plan_if_safe, homotopy_builders, build_homotopy, nearest_lane, corridor_lane, reach_max,
                        EGO_LANE, ADJ_LANE)
 
 class CoupledAsyncHAE:
@@ -142,43 +142,10 @@ class CoupledAsyncHAE:
         2021.06.08.16.31.33 t0=401 -- an adjacent car merging alongside made the
         nominal QP infeasible, the footprint-only hold continued the stale plan
         for 0.6 s and the late brake could no longer avoid the contact."""
-        if self.last_lon is None:
-            return None
-        lon, lat = self.last_lon, self.last_lat
-        if not (np.allclose(lon[0], X0_lon, atol=1e-6, rtol=0) and np.allclose(lat[0], X0_lat, atol=1e-6, rtol=0)):
-            return None
-        dt = self.m.dt
-        lon = np.vstack([lon[1:], lon[-1:] + [lon[-1, 1] * dt, 0.0, 0.0]])
-        lat = np.vstack([lat[1:], lat[-1:]])
-        if common.held_step_collides(scn.obstacles, t0, X0_lon, X0_lat, lon[0], lat[0], dt):
-            return None
-        k_cert = getattr(self.qp, "k_hard", self.m.N) - 1   # shifted rows of the hard window
-        beside = {id(ob) for ob in scn.obstacles if alongside_at(ob, X0_lon[0], X0_lat[0], t0)}
-        for k in range(self.m.N):
-            t = t0 + (k + 1) * dt
-            for ob in scn.obstacles:
-                s_o, l_o, _ = ob.state(t)
-                if getattr(ob, "all_lanes", False):
-                    l_o = lat[k, 0]                  # a stop line spans every lane
-                if collision(lon[k, 0], lat[k, 0], s_o + getattr(ob, 'sh', 0.), l_o,
-                             lon=getattr(ob, 'hold_length', common.LON_HALF), lat=common.hold_width(ob)):
-                    return None
-                # an obstacle AHEAD that the planner counts in the ego's lane must
-                # keep the planning margin (the QP's own constraint); obstacles
-                # behind only need the footprint test (braking would not help)
-                # (only over the HARD part of the corridor that the plan was
-                # certified against -- QP steps >= k_hard are slacked -- with the
-                # solver's corridor tolerance)
-                ds = s_o - lon[k, 0]
-                # (an obstacle alongside at t0 sets no margin while it does not
-                # overlap the plan laterally -- the corridor's alongside rule,
-                # which certified this plan; before 2026-11-26 it was rejected
-                # here, forcing a hold-brake next to a car in a narrow lane)
-                if (k < k_cert and 0.0 <= ds < common.LON_MARGIN - 1e-2
-                        and ob_in_lanes(ob, l_o, (nearest_lane(lat[k, 0]), lat[k, 0]))
-                        and not (id(ob) in beside and not lateral_overlap(ob, l_o, lat[k, 0]))):
-                    return None
-        return lon, lat
+        # certified rows: the shifted hard window (QP steps >= k_hard are slacked)
+        n_cert = getattr(self.qp, "k_hard", self.m.N) - 1
+        return shifted_plan_if_safe(scn, t0, X0_lon, X0_lat, self.last_lon, self.last_lat,
+                                    self.m.dt, n_cert)
 
     def _stalled(self, scn, X0_lon, X0_lat, t0, X):
         """Velocity-stagnation trigger (sigma_2): the planned trajectory stalls on

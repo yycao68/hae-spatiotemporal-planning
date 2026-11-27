@@ -211,6 +211,43 @@ def alongside_at(ob, ego_s, ego_l, t0):
     return 0.0 <= s_o0 - ego_s < LON_HALF and abs(l_o0 - ego_l) >= EGO_HALF_W + hw
 
 
+def shifted_plan_if_safe(scn, t0, X0_lon, X0_lat, prev_lon, prev_lat, dt, n_cert):
+    """The previous plan shifted one cycle, if it continues from the current state,
+    is collision-free (true footprints, including between samples) and keeps the
+    PLANNING longitudinal margin (LON_MARGIN, read at call time: the nuPlan harness
+    rescales it) to every obstacle ahead that the lane test puts in the lane of
+    the plan or under its footprint, over the n_cert shifted rows the plan was
+    certified for. An obstacle alongside at t0 sets no margin while it does not
+    overlap the plan laterally (the corridor's alongside rule). Shared by the
+    async HAE hold and the SSC fallback (two near-copies before 2026-11-26)."""
+    from common import collision, held_step_collides, hold_width
+    if prev_lon is None:
+        return None
+    lon, lat = prev_lon, prev_lat
+    if not (np.allclose(lon[0], X0_lon, atol=1e-6, rtol=0) and np.allclose(lat[0], X0_lat, atol=1e-6, rtol=0)):
+        return None
+    lon = np.vstack([lon[1:], lon[-1:] + [lon[-1, 1] * dt, 0.0, 0.0]])
+    lat = np.vstack([lat[1:], lat[-1:]])
+    if held_step_collides(scn.obstacles, t0, X0_lon, X0_lat, lon[0], lat[0], dt):
+        return None
+    beside = {id(ob) for ob in scn.obstacles if alongside_at(ob, X0_lon[0], X0_lat[0], t0)}
+    for k in range(len(lon)):
+        t = t0 + (k + 1) * dt
+        for ob in scn.obstacles:
+            s_o, l_o, _ = ob.state(t)
+            if getattr(ob, "all_lanes", False):
+                l_o = lat[k, 0]                  # a stop line spans every lane
+            if collision(lon[k, 0], lat[k, 0], s_o + getattr(ob, 'sh', 0.), l_o,
+                         lon=getattr(ob, 'hold_length', LON_HALF), lat=hold_width(ob)):
+                return None
+            ds = s_o - lon[k, 0]
+            if (k < n_cert and 0.0 <= ds < LON_MARGIN - 1e-2
+                    and ob_in_lanes(ob, l_o, (nearest_lane(lat[k, 0]), lat[k, 0]))
+                    and not (id(ob) in beside and not lateral_overlap(ob, l_o, lat[k, 0]))):
+                return None
+    return lon, lat
+
+
 def lateral_overlap(obstacle, lateral, ego_lateral):
     width = getattr(obstacle, "half_w", None)
     return abs(lateral - ego_lateral) < EGO_HALF_W + (OBS_HALF_W if width is None else width)
