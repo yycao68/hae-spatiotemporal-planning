@@ -56,6 +56,22 @@ def _road_acceleration(plant: BicyclePlant, a_lon: float):
 _success = episode_success          # the synthetic harness's rule (benchmark.episode_success)
 
 
+def _stopping_ramp(start, end, dt):
+    """Fit the moving portion before the planned reset to rest.
+
+    Eliminating constant jerk at zero terminal speed gives
+    6 * distance = 4 * entry_speed * duration + entry_accel * duration**2.
+    """
+    distance = end[0] - start[0]
+    speed, accel = start[1:]
+    if speed <= 0 or distance <= 0 or end[1] != 0 or end[2] != 0:
+        return None
+    root = np.sqrt(max(0., 4 * speed**2 + 6 * accel * distance))
+    duration = min(dt, 6 * distance / (2 * speed + root))
+    jerk = -2 * (speed + accel * duration) / duration**2
+    return duration, jerk
+
+
 def rollout_bicycle(planner, scn, dt=DT_EXEC):
     """Execute one scenario on the nonlinear bicycle plant."""
     plant = BicyclePlant(x=scn.ego_s, y=EGO_LANE, theta=0.0, v=scn.ego_v)
@@ -94,12 +110,23 @@ def rollout_bicycle(planner, scn, dt=DT_EXEC):
         # Contacts are checked on fine substeps of the nonlinear plant.
         substeps = 20
         h = dt / substeps
+        stop = _stopping_ramp(X_lon, lon_traj[0], dt)
         for j in range(substeps):
             frac = (j + 0.5) / substeps
             a_s = X_lon[2] + frac * (lon_traj[0, 2] - X_lon[2])
             a_l = X_lat[2] + frac * (ldd_ref - X_lat[2])
+            moving = h
+            if stop is not None:
+                duration, jerk = stop
+                moving = float(np.clip(duration - j * h, 0., h))
+                a_s = X_lon[2] + jerk * (j * h + moving / 2)
             a_cmd = a_s * np.cos(plant.theta) + a_l * np.sin(plant.theta)
-            _, _, util = plant.step(a_cmd, delta_cmd, h, substeps=1)
+            util = 0.
+            if moving > 0.:
+                _, _, util = plant.step(a_cmd, delta_cmd, moving, substeps=1)
+            if moving < h:
+                _, _, hold_util = plant.step(0., delta_cmd, h - moving, substeps=1)
+                util = max(util, hold_util)
             tj = t + (j + 1) * h
             for ob in scn.obstacles:
                 s_o, l_o, _ = ob.state(tj)

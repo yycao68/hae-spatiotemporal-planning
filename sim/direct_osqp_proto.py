@@ -7,6 +7,7 @@ Run:  python3 direct_osqp_proto.py
 from __future__ import annotations
 
 import numpy as np
+from functools import partial
 
 from common import TripleIntegrator
 from coupled_planner import CoupledQP
@@ -34,6 +35,7 @@ def main():
     m = TripleIntegrator(N=40, dt=0.2)
     cvx = CoupledQP(m)
     direct = DirectCoupledOSQP(m)
+    fast_solve = partial(direct.solve, backstop=False)
     rng = np.random.default_rng(0)
 
     def objval(X, lt, rv, w_v=5.0, w_l=4.0):
@@ -51,7 +53,7 @@ def main():
     for t in range(20):
         x0, s_lb, s_ub, lt, rv = random_inputs(rng, 40, s0=rng.uniform(0, 40))
         Xc, sc, _ = cvx.solve(x0, s_lb, s_ub, lt, rv)
-        Xd, sd, _ = direct.solve(x0, s_lb, s_ub, lt, rv)
+        Xd, sd, _ = fast_solve(x0, s_lb, s_ub, lt, rv)
         if Xc is None or Xd is None:
             print(f"  trial {t}: cvx={sc} direct={sd} (skip)"); continue
         compared += 1
@@ -68,26 +70,26 @@ def main():
         print("  equivalence inconclusive: no jointly solved trials")
 
     # --- 2. timing ---
-    def bench(solver, label, n=300, core=False):
-        ts, cores = [], []
+    def bench(solve, label, n=300):
+        ts = []
         rng2 = np.random.default_rng(1)
         for _ in range(n):
             x0, s_lb, s_ub, lt, rv = random_inputs(rng2, 40, s0=rng2.uniform(0, 40))
-            X, st, dt = solver.solve(x0, s_lb, s_ub, lt, rv)
+            X, st, dt = solve(x0, s_lb, s_ub, lt, rv)
             if X is not None:
                 ts.append(dt * 1e3)
-                if core:
-                    cores.append(solver.core_ms)
-        ts = np.array(ts)
-        extra = (f"   [OSQP core median={np.median(cores):.2f} ms]" if core else "")
-        print(f"  {label:24s} n={len(ts):3d}  median={np.median(ts):6.2f} ms  "
-              f"p99={np.percentile(ts,99):6.2f} ms{extra}")
+        print(f"  {label:24s} accepted={len(ts)}/{n} rejected={n - len(ts)}", end="  ")
+        if not ts:
+            print("no accepted timing samples")
+            return None
+        print(f"median={np.median(ts):6.2f} ms  p99={np.percentile(ts,99):6.2f} ms")
         return np.median(ts)
 
     print("\n=== per-solve wall time ===")
-    mc = bench(cvx, "CVXPY -> OSQP")
-    md = bench(direct, "direct OSQP.update")
-    print(f"\nspeedup (median): {mc/md:.1f}x  ({mc:.2f} ms -> {md:.2f} ms per solve)")
+    mc = bench(cvx.solve, "CVXPY reference")
+    md = bench(fast_solve, "direct OSQP.update")
+    if mc is not None and md is not None:
+        print(f"\nspeedup (median): {mc/md:.1f}x  ({mc:.2f} ms -> {md:.2f} ms per solve)")
 
 
 if __name__ == "__main__":

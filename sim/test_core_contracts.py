@@ -684,13 +684,18 @@ class ReportingContracts(unittest.TestCase):
     def test_solver_equivalence_is_not_zero_when_all_pairs_are_skipped(self):
         import direct_osqp_proto as study
         trajectory = np.zeros((6, 41))
-        solver = SimpleNamespace(core_ms=1., solve=lambda *args: (trajectory, 'solved', .001))
         from unittest.mock import Mock
+        fast = Mock(return_value=(None, 'infeasible_fast', .001))
+        solver = SimpleNamespace(solve=fast)
         comparison = Mock(side_effect=[(None, 'infeasible', .001)] * 20 + [(trajectory, 'solved', .001)] * 300)
         with patch.object(study, 'CoupledQP', return_value=SimpleNamespace(solve=comparison)), \
                 patch.object(study, 'DirectCoupledOSQP', return_value=solver), redirect_stdout(StringIO()) as output:
             study.main()
         self.assertEqual(output.getvalue().count('(skip)'), 20)
+        self.assertEqual(fast.call_count, 320)
+        self.assertTrue(all(call.kwargs == {'backstop': False} for call in fast.call_args_list))
+        self.assertIn('accepted=0/300 rejected=300', output.getvalue())
+        self.assertNotIn('speedup (median)', output.getvalue())
         self.assertIn('equivalence inconclusive', output.getvalue())
         self.assertNotIn('worst relative objective gap = 0.00e+00', output.getvalue())
 

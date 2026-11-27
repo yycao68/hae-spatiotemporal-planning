@@ -588,6 +588,21 @@ class FactorizationProxy(unittest.TestCase):
 
 
 class BicycleReplay(unittest.TestCase):
+    def test_in_step_emergency_stop_executes_braking_before_hold(self):
+        from bicycle_closed_loop import rollout_bicycle
+        from coupled_planner import coupled_brake
+        states, targets = [], []
+        def brake(scene, lon, lat, now):
+            states.append(lon.copy())
+            path, lateral = coupled_brake(MODEL, lon, lat)
+            targets.append(path[0].copy())
+            return path, lateral, {}
+        scene = Scenario('stop', 0., .1, [], False, sim_T=.61)
+        result = rollout_bicycle(SimpleNamespace(plan=brake), scene)
+        self.assertGreater(result['peak_friction'], 0.)
+        for state in states[1:]:
+            np.testing.assert_allclose(state, targets[0], atol=2e-5, rtol=0.)
+
     def test_command_follows_the_planned_acceleration_ramp(self):
         import bicycle_closed_loop as B
         commands = []
