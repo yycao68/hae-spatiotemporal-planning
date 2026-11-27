@@ -48,15 +48,27 @@ class Watched:
         if hasattr(self.inner, "reset"):
             self.inner.reset()
 
+    OFF_PLAN_TOL = 1e-6
+
     def plan(self, scn, X0_lon, X0_lat, t0):
         x_lon, x_lat = np.asarray(X0_lon, float), np.asarray(X0_lat, float)
         if self.prev is not None and t0 <= self.prev[4]:
             self.prev = None                 # a new episode / window on a reused planner
         if self.prev is not None:
-            lon0, lat0, _, _, t_prev = self.prev
+            lon0, lat0, plan_lon, plan_lat, t_prev = self.prev
             self.monitor.check(lon0, lat0, x_lon, x_lat, t0 - t_prev, t0)
+            # the executed state must be the previous plan's first row (it was
+            # never compared before 2026-11-27; full code review finding 11)
+            if plan_lon is not None and (
+                    np.max(np.abs(x_lon[:3] - plan_lon[:3])) > self.OFF_PLAN_TOL
+                    or np.max(np.abs(x_lat[:3] - plan_lat[:3])) > self.OFF_PLAN_TOL):
+                self.monitor.counts["off_plan"] += 1
+                self.monitor.first.setdefault("off_plan", round(float(t0), 3))
         lon, lat, info = self.inner.plan(scn, X0_lon, X0_lat, t0)
-        self.prev = (x_lon.copy(), x_lat.copy(), None, None, t0)
+        rows = (None, None)
+        if lon is not None and lat is not None and len(lon) and len(lat):
+            rows = (np.asarray(lon[0], float).copy(), np.asarray(lat[0], float).copy())
+        self.prev = (x_lon.copy(), x_lat.copy(), rows[0], rows[1], t0)
         return lon, lat, info
 
 

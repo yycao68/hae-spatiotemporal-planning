@@ -1056,6 +1056,17 @@ class Invariants(unittest.TestCase):
         self.assertIsInstance(built[0], golden.Watched)
         self.assertIn("no_hae", result["_invariants"])
 
+    def test_golden_wrapper_flags_a_state_off_the_previous_plan(self):
+        import golden
+        row = np.array([[2., 10., 0.]] * 40)
+        inner = SimpleNamespace(plan=lambda *a: (row, np.zeros((40, 3)), {}))
+        w = golden.Watched(inner, "probe")
+        w.plan(None, [0., 10., 0.], np.zeros(3), 0.)
+        w.plan(None, [2., 10., 0.], np.zeros(3), .2)                       # = planned row: fine
+        self.assertNotIn("off_plan", w.monitor.counts)
+        w.plan(None, [2.3, 10., 0.], np.zeros(3), .4)                      # substituted state
+        self.assertEqual(w.monitor.counts["off_plan"], 1)
+
     def test_golden_wrapper_resets_between_windows(self):
         import golden
         inner = SimpleNamespace(plan=lambda *a: (np.zeros((40, 3)), np.zeros((40, 3)), {}))
