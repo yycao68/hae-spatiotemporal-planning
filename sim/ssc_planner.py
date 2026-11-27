@@ -153,6 +153,7 @@ class _AxisBezierQP:
         self.Pu = sp.triu(sp.csc_matrix(P)).tocsc()
         self.settings = clarabel.DefaultSettings(); self.settings.verbose = False
         self.P = P
+        self._stack_cache = {}            # equality mask -> (stacked A, cones)
 
     def solve(self, x0, box_lo, box_hi, ref, a_lo=None):
         """x0 = (pos, vel, acc); box_lo/hi per segment; ref = tracked value.
@@ -182,11 +183,20 @@ class _AxisBezierQP:
         # one-sided rows.
         lp, up_ = l / self.rs, u / self.rs
         eq = np.isclose(lp, up_)
-        A = self.A
-        Aeq, beq = A[eq], up_[eq]
-        Ain = sp.vstack([A[~eq], -A[~eq]]).tocsc(); bin_ = np.r_[up_[~eq], -lp[~eq]]
-        Aall = sp.vstack([Aeq, Ain]).tocsc(); ball = np.r_[beq, bin_]
-        cones = [clarabel.ZeroConeT(int(eq.sum())), clarabel.NonnegativeConeT(Ain.shape[0])]
+        # The stacked matrix depends only on the equality mask (fixed except in
+        # degenerate boxes): built once per mask, not on every call (full code
+        # review 2026-11-27, finding 15; it inflated SSC's latency). Same data,
+        # so the Clarabel result is unchanged.
+        key = eq.tobytes()
+        stacked = self._stack_cache.get(key)
+        if stacked is None:
+            A = self.A
+            Ain = sp.vstack([A[~eq], -A[~eq]]).tocsc()
+            stacked = (sp.vstack([A[eq], Ain]).tocsc(),
+                       [clarabel.ZeroConeT(int(eq.sum())), clarabel.NonnegativeConeT(Ain.shape[0])])
+            self._stack_cache[key] = stacked
+        Aall, cones = stacked
+        ball = np.r_[up_[eq], up_[~eq], -lp[~eq]]
         res = clarabel.DefaultSolver(self.Pu, q, Aall, ball, cones, self.settings).solve()
         if str(res.status) not in ("Solved", "AlmostSolved"):
             return None

@@ -348,16 +348,19 @@ class DecoupledBaseline:
         # swept SL occupancy per lane lattice
         T = self.m.N * self.m.dt
         ts = np.linspace(0.0, T, 12)
+        # occupancy counts by broadcasting over (samples, stations, laterals); was
+        # nested Python loops (~80k iterations per nuPlan cycle), which inflated
+        # this baseline's latency by interpreter overhead (full code review
+        # 2026-11-27, finding 16). Sums of 50.0 are exact: results unchanged.
         cost = np.full((len(s_grid), len(lat_grid)), 0.0)
         for ob in scn.obstacles:
-            sweep = [ob.state(t0 + t) for t in ts]
-            every_lane = getattr(ob, "all_lanes", False)      # stop line
-            for (so, lo, _) in sweep:
-                for i, s in enumerate(s_grid):
-                    if abs(s - so) < 6.0:
-                        for j, l in enumerate(lat_grid):
-                            if every_lane or abs(l - lo) < 2.5:
-                                cost[i, j] += 50.0
+            sweep = np.array([ob.state(t0 + t)[:2] for t in ts], float)      # (12, 2)
+            near_s = np.abs(s_grid[None, :] - sweep[:, :1]) < 6.0            # (12, 24)
+            if getattr(ob, "all_lanes", False):                             # stop line
+                near_l = np.ones((len(ts), len(lat_grid)), bool)
+            else:
+                near_l = np.abs(lat_grid[None, :] - sweep[:, 1:]) < 2.5      # (12, 7)
+            cost += 50.0 * (near_s.T.astype(float) @ near_l.astype(float))
         # lane-keeping + smoothness prior
         for j, l in enumerate(lat_grid):
             cost[:, j] += 2.0 * abs(l - EGO_LANE)
