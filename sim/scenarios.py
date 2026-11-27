@@ -312,6 +312,8 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
     s_ub = np.full(N, big)
     s_lb = np.full(N, ego_s - big)
     forward_gap0 = big
+    # station at t0, once per obstacle (it was re-evaluated at every step k)
+    station0 = {id(ob): ob.state(t0)[0] for ob in scn.obstacles}
     for k in range(N):
         t = t0 + (k + 1) * dt
         # Nominal construction is deliberately conservative and treats both lanes
@@ -330,7 +332,7 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                             < lane_clear_dist(getattr(ob, "half_w", None)))
             if not (by_lane or by_footprint):
                 continue
-            s_o0, _, _ = ob.state(t0)
+            s_o0 = station0[id(ob)]
             if s_o0 >= ego_s:
                 # without a planned lateral path use the ego's current offset (as
                 # SSC does), not the lane centre (2026-11-26)
