@@ -58,9 +58,8 @@ def scenario_success(planner_cls, scn_factory, n_mc=50, noise=0.20, seed0=0):
     """Count successes over n_mc deterministic-seeded episodes (matches the
     benchmark's seeding) and return rate, count, Wilson CI, and median jerk."""
     model = TripleIntegrator(N=40, dt=0.2)
-    # warm-up compile (excluded from stats)
-    planner_cls(model).plan(scn_factory(), np.array([0., 16.7, 0.]),
-                            np.array([0., 0., 0.]), 0.0)
+    # (no warm-up: success and jerk do not depend on compile time, and a
+    # throw-away instance compiled nothing the per-episode planners use)
     succ = 0
     jerks = []
     for i in range(n_mc):

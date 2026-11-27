@@ -884,6 +884,29 @@ class ReviewSmallFixes(unittest.TestCase):
             self.assertEqual(module.OUT, os.path.join(here, name))
 
 
+class LatencyWarmup(unittest.TestCase):
+    def test_first_cycle_of_each_episode_is_left_out_of_latency(self):
+        import benchmark
+        def fake(planner, scn):
+            return dict(success=True, latencies=[100., 1., 1., 1.], max_jerk=0., iso_lon=0., iso_lat=0.,
+                        escaped=False, aeb=False, escape_levels_used=[])
+        with patch.object(benchmark, "rollout", side_effect=fake):
+            r = benchmark.aggregate(lambda m: SimpleNamespace(plan=lambda *a: None), S.make_scenario_A, n_mc=3)
+        self.assertEqual(r["p99"], 1.)                                      # setup cycle excluded
+
+    def test_rollout_clears_the_prediction_memo_each_cycle(self):
+        from benchmark import rollout
+        sizes = []
+        def plan(scn, lon, lat, t):
+            sizes.append(len(scn.__dict__.get("_state_cache", {})))
+            S.ob_state(scn, scn.obstacles[0], t + .2)
+            return (np.tile([lon[0] + 2., 10., 0.], (MODEL.N, 1)), np.tile([lat[0], 0., 0.], (MODEL.N, 1)),
+                    {"latency_ms": 0.})
+        scn = Scenario("memo", 0., 10., [Obstacle(200., 10., EGO_LANE)], False, sim_T=1.)
+        rollout(SimpleNamespace(plan=plan, m=MODEL), scn)
+        self.assertEqual(set(sizes), {0})
+
+
 class ExecutedJerkMetric(unittest.TestCase):
     def test_peak_jerk_is_not_capped_by_a_rate_limit(self):
         # full code review 2026-11-27, finding 3: the recorded acceleration was

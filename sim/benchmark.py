@@ -104,6 +104,7 @@ def rollout(planner, scn):
         X_lon_prev = X_lon.copy()
         X_lat_prev = X_lat.copy()
         t_prev = t
+        scn.__dict__.pop("_state_cache", None)      # within-cycle memo only (scenarios.ob_state)
         lon_traj, lat_traj, info = planner.plan(scn, X_lon, X_lat, t)
         latencies.append(info["latency_ms"])
         escaped_any |= info.get("escaped", False)
@@ -168,10 +169,10 @@ def rollout(planner, scn):
 
 def aggregate(planner_cls, scn_factory, n_mc=60, noise=0.20, seed0=0):
     model = TripleIntegrator(N=40, dt=0.2)
-    planner = planner_cls(model)
-    # warm-up (compile cvxpy problem, exclude from latency stats)
-    planner.plan(scn_factory(), np.array([0., 16.7, 0.]),
-                 np.array([0., 0., 0.]), 0.0)
+    # No warm-up on a throw-away instance (it compiled nothing the per-episode
+    # planners use); instead each episode's first cycle, which pays the
+    # per-instance compile / setup, is left out of the latency statistics (full
+    # code review 2026-11-27, findings 1 / 17).
 
     succ = 0
     all_lat, jerks, iso_l, iso_t = [], [], [], []
@@ -184,7 +185,8 @@ def aggregate(planner_cls, scn_factory, n_mc=60, noise=0.20, seed0=0):
         planner = planner_cls(model)
         r = rollout(planner, scn)
         succ += int(r["success"])
-        all_lat.extend(r["latencies"])
+        lat = list(r["latencies"])
+        all_lat.extend(lat[1:] or lat)              # first cycle: per-instance setup
         jerks.append(r["max_jerk"]); iso_l.append(r["iso_lon"]); iso_t.append(r["iso_lat"])
         n_escape += int(r["escaped"]); n_aeb += int(r["aeb"])
         for level in r["escape_levels_used"]:
