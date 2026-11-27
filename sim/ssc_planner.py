@@ -94,6 +94,8 @@ class _AxisBezierQP:
         P = 2.0 * (self.w_track * self.Strack.T @ self.Strack + w_jerk * Sjerk.T @ Sjerk)
         P += 1e-6 * np.eye(self.nv)
         rows, lo, up, self.r_box = [], [], [], []
+        self.r_acc, self.t_acc = [], []      # acceleration control rows and their times
+        self.j_hi = float(j_box[1])
         def add(row, l, u):
             rows.append(row); lo.append(l); up.append(u)
         e = np.eye(self.nv)
@@ -125,6 +127,7 @@ class _AxisBezierQP:
             for j in range(DEG - 1):
                 if i == 0 and j == 0:
                     self.r_a0 = len(rows)        # equals the initial acceleration
+                self.r_acc.append(len(rows)); self.t_acc.append(i * h + j * h / (DEG - 2))
                 add(DEG * (DEG - 1) / h ** 2 * (e[c(j + 2)] - 2 * e[c(j + 1)] + e[c(j)]), *a_box)
             for j in range(DEG - 2):
                 add(DEG * (DEG - 1) * (DEG - 2) / h ** 3
@@ -147,10 +150,15 @@ class _AxisBezierQP:
         l, u = self.l0.copy(), self.u0.copy()
         for order, r in enumerate(self.r_init):
             l[r] = u[r] = x0[order]
-        # the first acceleration control point IS the current acceleration (e.g. -8
-        # after an emergency stop): widen its box to contain it, or every later
-        # solve would be infeasible
-        l[self.r_a0] = min(l[self.r_a0], x0[2]); u[self.r_a0] = max(u[self.r_a0], x0[2])
+        # an entry acceleration outside the comfort box (e.g. -8 after the fallback
+        # stop) is relaxed along the jerk-limited recovery envelope a0 +- j_max * t
+        # at every acceleration control point, as the coupled QP's accel_floor.
+        # Before 2026-11-26 only the first control point was widened, so every
+        # candidate was infeasible for a0 <= -6 (the next points can move only
+        # h * j_max / 3 = 0.67 m/s^2 each) and SSC replayed its stop to standstill.
+        ramp = self.j_hi * np.asarray(self.t_acc)
+        r = np.asarray(self.r_acc)
+        l[r] = np.minimum(l[r], x0[2] + ramp); u[r] = np.maximum(u[r], x0[2] - ramp)
         for i in range(self.n_seg):
             for j in range(nc):
                 r = self.r_box[i * nc + j]

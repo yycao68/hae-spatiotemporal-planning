@@ -109,7 +109,7 @@ def run(scn, reveal=None, event_t=0.0):
         if st.startswith("hold"):
             hold_cycles += 1
             hold_lat.append(info["latency_ms"])
-        if st == "escape_applied" and adopt_step is None:
+        if st in ("escape_applied", "escape_brake") and adopt_step is None:
             adopt_step = step
             adopt_level = info.get("escape_level", 0)
         if lon is None:

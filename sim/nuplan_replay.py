@@ -50,8 +50,9 @@ Agents behind the ego in its current lane are not shown to the planner.
 
 Followers are hidden only in the lane the ego last settled in; during a lane
 change the target-lane followers are visible. Stop lines block every lane, and
-running one (ego > 0.5 m past the expert's stopping point while it holds) is
-reported as stop_violation.
+running one is reported as stop_violation: the ego more than 0.5 m past the point
+where the stop line ends the planner's corridor, which lies 0.5 m past the expert's
+stopping point (so 1.0 m past it); "over" is measured from the corridor end.
 
 Fault: a contact is at fault if the ego is closing on an agent ahead ("ahead"),
 if the ego is between lanes (more than 0.5 m from the nearest lane centre,

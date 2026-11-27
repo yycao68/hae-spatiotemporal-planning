@@ -42,7 +42,7 @@ def rollout(planner, scn):
     m = planner.m
     if hasattr(planner, "reset"):          # per-episode planner state (async HAE)
         planner.reset()
-    planner.stagnation = getattr(planner, "stagnation", 0)
+    planner.stagnation = 0
     planner.last_s = None
     if hasattr(planner, "l1_active"):
         planner.l1_active = False

@@ -340,6 +340,50 @@ class AsyncRegressionTests(unittest.TestCase):
         k = int(np.argmax([drifting.state((i + 1) * .2)[1] < 2.5 for i in range(self.model.N)]))
         self.assertLess(homo.s_ub[k], 1e3)
 
+    def test_ssc_recovers_from_fallback_deceleration(self):
+        empty = Scenario("empty", 0., 10., [], False)
+        for accel in (-6., -8.):
+            _, _, info = SSCPlanner(self.model).plan(empty, np.array([0., 10., accel]), np.zeros(3), 0.)
+            self.assertEqual(info["status"], "optimal")
+
+    def test_decoupled_drops_the_lane_it_left(self):
+        import planners
+        from scenarios import ADJ_LANE
+        planner = DecoupledBaseline(self.model)
+        scene = Scenario("left", 0., 10., [], True, desired_speed=10.)
+        with patch.object(planner, '_dp_path', return_value=ADJ_LANE), \
+                patch('planners.build_homotopy', wraps=planners.build_homotopy) as build:
+            planner.plan(scene, np.array([0., 10., 0.]), np.array([ADJ_LANE, 0., 0.]), 0.)
+        self.assertEqual(build.call_args.kwargs.get('current_lane'), ADJ_LANE)
+
+    def test_capped_iterate_is_rolled_out_from_current_state(self):
+        from coupled_planner import make_qp
+        qp = make_qp(self.model)
+        qp.prob.update_settings(max_iter=100)
+        statuses, solve = [], qp.prob.solve
+        def record():
+            result = solve(); statuses.append(result.info.status_val); return result
+        qp.prob.solve = record
+        x0 = np.array([0., 12., -1., .3, .2, 0.])
+        X, _, _ = qp.solve(x0, np.full(40, -1e4), np.full(40, 1e4), 0., 12., backstop=False)
+        if X is None or statuses[-1] == 1:
+            self.skipTest("no accepted unconverged iterate")
+        np.testing.assert_array_equal(X[:, 0], x0)
+        for axis in (slice(0, 3), slice(3, 6)):
+            states = X[axis]
+            jerks = np.diff(np.r_[states[2, 0], states[2, 1:]]) / self.model.dt
+            np.testing.assert_allclose(states[:, 1:].T, self.model.propagate(states[:, 0], jerks), atol=1e-9)
+
+    def test_adopted_level_without_fast_plan_holds_previous_plan(self):
+        planner = CoupledAsyncHAE(self.model)
+        planner.pending_mode, planner.escape_left = 0, 1
+        kept = (np.zeros((self.model.N, 3)), np.zeros((self.model.N, 3)))
+        with patch.object(planner, '_fast_solve', return_value=(None, False)), \
+                patch.object(planner, '_prev_still_safe', return_value=kept):
+            _, _, info = planner.plan(SimpleNamespace(obstacles=[]), self.lon, self.lat, 0.)
+        self.assertEqual(info['status'], 'hold_prev')
+        self.assertEqual(planner.mode, 0)
+
     def test_replay_velocity_matches_bicycle_dynamics(self):
         plant = BicyclePlant(theta=np.radians(15.), v=10.)
         derivative = plant._deriv([plant.x, plant.y, plant.theta, plant.v], 0., 0.)

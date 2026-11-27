@@ -26,7 +26,7 @@ import numpy as np
 import cvxpy as cp
 
 from common import TripleIntegrator
-from scenarios import enumerate_homotopies, build_homotopy, EGO_LANE, ADJ_LANE
+from scenarios import enumerate_homotopies, build_homotopy, corridor_lane, EGO_LANE, ADJ_LANE
 
 BIG = 1e4
 
@@ -329,7 +329,12 @@ class DecoupledBaseline:
             X0_lat, l_ref, np.zeros(self.m.N),
             np.full(self.m.N, -BIG), np.full(self.m.N, BIG), soft=False)
         # ---- stage 2: speed (time-blind swept SL corridor in committed lane) ----
+        # the lane it leaves constrains the wall only while the ego still overlaps
+        # it (corridor_lane, as the coupled planners and SSC); before 2026-11-26
+        # current_lane defaulted to EGO_LANE, so after a completed change into
+        # ADJ_LANE the slow leader it had left stayed a wall for the whole horizon
         homo = build_homotopy(scn, ego_s, t0, l_commit, self.m, swept=True,
+                              current_lane=corridor_lane(float(X0_lat[0]), l_commit),
                               ego_l=float(X0_lat[0]))     # same alongside rule as the others
         v_des = getattr(scn, "desired_speed", self.v_des)
         p_ref, v_ref = cruise_reference(ego_s, v_des, self.m)

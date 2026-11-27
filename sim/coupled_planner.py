@@ -289,6 +289,7 @@ class DirectCoupledOSQP:
         self.obj_val = np.inf
         Ad = sp.block_diag([model.A, model.A]).toarray()
         Bd = sp.block_diag([model.B, model.B]).toarray()
+        self.Ad, self.Bd = Ad, Bd
         M = N - k_hard
         nz = 6 * (N + 1) + 2 * N + M
         self.M = M
@@ -369,6 +370,27 @@ class DirectCoupledOSQP:
                         eps_abs=5e-4, eps_rel=5e-4, max_iter=6000, polish=True,
                         eps_prim_inf=1e-8, eps_dual_inf=1e-8, warm_start=True)
 
+    def _rollout(self, xr, x0_6, s_lb, s_ub):
+        """The iterate's jerk sequence (clipped to its bounds) propagated from x0
+        through the discrete model, with the corridor slacks recomputed."""
+        N, kh = self.N, self.k_hard
+        z = xr.copy()
+        u0 = 6 * (N + 1)
+        U = z[u0:u0 + 2 * N].reshape(N, 2)
+        U[:, 0] = np.clip(U[:, 0], -self.j_max, self.j_max)
+        U[:, 1] = np.clip(U[:, 1], -self.jl_nominal, self.jl_nominal)
+        x = np.asarray(x0_6, float).copy()
+        z[0:6] = x
+        for k in range(N):
+            x = self.Ad @ x + self.Bd @ U[k]
+            z[6 * (k + 1):6 * (k + 2)] = x
+        z[u0:u0 + 2 * N] = U.ravel()
+        if self.M:
+            s = z[6 * (kh + 1):6 * (N + 1):6]
+            z[u0 + 2 * N:] = np.maximum(0.0, np.maximum(np.asarray(s_lb)[kh:N] - s,
+                                                        s - np.asarray(s_ub)[kh:N]))
+        return z
+
     def _residual_ok(self, X, s_lb, s_ub, xr=None):
         """Accept an iterate if it satisfies the hard corridor; an iterate OSQP
         did not report as solved (time limit, max_iter, infeasible) is passed as
@@ -444,9 +466,19 @@ class DirectCoupledOSQP:
         # satisfies the hard corridor is a valid plan and must not be discarded
         # as infeasible---otherwise the loop needlessly brakes mid-maneuver.
         xr = res.x
+        solved = res.info.status_val == 1               # converged to eps
+        if not solved and xr is not None and np.all(np.isfinite(xr)):
+            # An unconverged (max_iter / solved_inaccurate) iterate is only used
+            # through its CONTROLS, rolled out from x0 through the model, so the
+            # executed state X[:, 1] follows the dynamics from the true current
+            # state; the rolled-out plan is then checked against every hard row.
+            # Before 2026-11-26 the raw iterate was executed when each row
+            # (including the x0 and dynamics equalities) was within RESID_TOL, so
+            # the state could jump by up to ~0.2-0.4 per cycle, and a
+            # solved_inaccurate iterate skipped the row check altogether.
+            xr = self._rollout(xr, x0_6, s_lb, s_ub)
         X = (xr[:6 * (N + 1)].reshape(N + 1, 6).T
              if xr is not None and np.all(np.isfinite(xr[:6 * (N + 1)])) else None)
-        solved = res.info.status_val in (1, 2)          # solved / solved inaccurate
         if self._residual_ok(X, s_lb, s_ub, None if (solved or X is None) else xr):
             # objective of the ACCEPTED iterate (also for an unconverged one, whose
             # res.info.obj_val may be nan -- it was replaced by 0 before, i.e. the

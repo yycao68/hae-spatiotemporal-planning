@@ -297,19 +297,30 @@ class CoupledAsyncHAE:
             if brake_flag:
                 lon, lat = self._brake(X0_lon, X0_lat)
                 self.last_lon, self.last_lat = lon, lat
-                info["status"] = "escape_applied"
+                info["status"] = "escape_brake"
                 return lon, lat, info
             if X is not None:
                 lon, lat = _split(X)
                 self.last_lon, self.last_lat = lon, lat
                 info["status"] = "escape_applied"
                 return lon, lat, info
-            # the adopted mode has no fast solution from the current state: the
-            # minimum-risk brake (L4) from the current state, and stay in L4
+            # the adopted mode has no fast solution from the current state (e.g. the
+            # oracle found level 0 feasible with the exact solve but the capped fast
+            # path fails again): the same hold as while computing -- continue the
+            # previous plan while it is still safe, keeping the adopted mode, so the
+            # next failure relaunches the escape. Only without a safe plan the
+            # minimum-risk brake (L4), and stay in L4. Before 2026-11-26 every such
+            # cycle braked and was counted as L4.
+            kept = self._prev_still_safe(scn, t0, X0_lon, X0_lat)
+            if kept is not None:
+                lon, lat = kept
+                self.last_lon, self.last_lat = lon, lat
+                info.update(status="hold_prev", escaped=self.mode > 0, escape_level=self.mode)
+                return lon, lat, info
             self.mode = 4
             lon, lat = self._brake(X0_lon, X0_lat)
             self.last_lon, self.last_lat = lon, lat
-            info.update(status="escape_applied", mode=4, escape_level=4)
+            info.update(status="escape_brake", mode=4, escape_level=4)
             return lon, lat, info
 
         # escape still computing -> safe hold. If the nominal plan is feasible
