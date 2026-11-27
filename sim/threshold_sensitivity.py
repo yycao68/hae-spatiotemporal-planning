@@ -47,7 +47,7 @@ def _evaluate(cfg):
     from common import TripleIntegrator
     from coupled_planner import (CoupledSingleStage, CoupledHAELevel1, CoupledHAELevel2,
                                  CoupledHAELevel3, CoupledSingleStageHAE)
-    from mixed_benchmark import sample_mixed_case, _episode_success
+    from mixed_benchmark import sample_mixed_case, _episode_success, record_oracle_selection
     from scenarios import (make_scenario_A, make_scenario_B, make_scenario_C,
                            make_scenario_D, make_scenario_E)
     label, p, v = cfg
@@ -63,15 +63,17 @@ def _evaluate(cfg):
     rng = np.random.default_rng(2026)
     conf = np.zeros((5, 5), int)
     ok_full = 0
+    tot = 0
     for fam in range(5):
         for _ in range(10):
             scn = sample_mixed_case(fam, rng)
             rs = [rollout(c(m), copy.deepcopy(scn)) for c in variants]
             ok = [_episode_success(scn, r) for r in rs]
             ok_full += int(ok[-1])
-            conf[next((i for i, o in enumerate(ok) if o), 4), int(rs[-1]["escape_level"])] += 1
-    tot = int(conf.sum())
+            record_oracle_selection(conf, ok, int(rs[-1]["escape_level"]))
+            tot += 1
     res["mixed"] = dict(rate=100.0 * ok_full / tot, confusion=conf.tolist(),
+                        total_episodes=tot, unsolved=tot - int(conf.sum()),
                         exact=100.0 * np.trace(conf) / tot,
                         under=100.0 * sum(conf[i, :i].sum() for i in range(5)) / tot,
                         over=100.0 * sum(conf[i, i + 1:].sum() for i in range(5)) / tot)

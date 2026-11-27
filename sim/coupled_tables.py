@@ -27,7 +27,7 @@ from coupled_planner import (CoupledSingleStage, CoupledSingleStageHAE,
                              CoupledHAELevel1, CoupledHAELevel2, CoupledHAELevel3)
 from scenarios import (make_scenario_A, make_scenario_B, make_scenario_C,
                        make_scenario_D, make_scenario_E)
-from mixed_benchmark import sample_mixed_case, _episode_success
+from mixed_benchmark import sample_mixed_case, _episode_success, record_oracle_selection
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -100,22 +100,20 @@ def table3(n_per_level, seed=2026):
     variants = [CoupledSingleStage, CoupledHAELevel1, CoupledHAELevel2,
                 CoupledHAELevel3, CoupledSingleStageHAE]
     conf = np.zeros((5, 5), int)
+    total = 5 * n_per_level
     for fam in range(5):
         for _ in range(n_per_level):
             scn = sample_mixed_case(fam, rng)
             res = [rollout(c(model), copy.deepcopy(scn)) for c in variants]
             ok = [_episode_success(scn, r) for r in res]
-            required = next((i for i, o in enumerate(ok) if o), 4)
-            observed = int(res[-1]["escape_level"])
-            conf[required, observed] += 1
-    total = int(conf.sum())
+            record_oracle_selection(conf, ok, int(res[-1]["escape_level"]))
     exact = int(np.trace(conf))
     under = int(sum(conf[i, :i].sum() for i in range(5)))
     over = int(sum(conf[i, i + 1:].sum() for i in range(5)))
-    oracle = dict(confusion=conf.tolist(),
+    oracle = dict(confusion=conf.tolist(), total_episodes=total, unsolved=total - int(conf.sum()),
                   exact=100.0 * exact / total, under=100.0 * under / total,
                   over=100.0 * over / total)
-    print(f"  [T3] oracle exact={oracle['exact']:.0f}% under={oracle['under']:.0f}% over={oracle['over']:.0f}%")
+    print(f"  [T3] oracle exact={oracle['exact']:.0f}% under={oracle['under']:.0f}% over={oracle['over']:.0f}% unsolved={oracle['unsolved']}/{total}")
     plot_confusion(conf, os.path.join(HERE, "figs", "mixed_level_confusion.png"))
     return {"per_planner": per, "oracle": oracle}
 

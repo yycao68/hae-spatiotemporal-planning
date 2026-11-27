@@ -533,7 +533,8 @@ def build_window(log, t0, lmap, agents_mode, pred):
         if m.sum() < 2:
             continue
         s, l, tan = ref.project(tr["xy"][m])
-        if np.abs(l).min() > 8.0:
+        lateral_limit = 8.0 + 0.5 * np.hypot(tr["L"], tr["W"])
+        if l.min() > lateral_limit or l.max() < -lateral_limit:
             continue
         v = np.einsum("ij,ij->i", tr["vxy"][m], tan)
         yaw_a = tr["yaw"][m]

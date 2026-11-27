@@ -100,6 +100,13 @@ def _episode_success(scn: Scenario, result: dict) -> bool:
             and result["avg_speed"] > 3.0)
 
 
+def record_oracle_selection(confusion, successes, observed):
+    required = next((level for level, success in enumerate(successes) if success), None)
+    if required is not None:
+        confusion[required, observed] += 1
+    return required
+
+
 def run_mixed_benchmark(n_per_level: int = 10, seed: int = 2026) -> dict:
     rng = np.random.default_rng(seed)
     model = TripleIntegrator(N=40, dt=0.2)
@@ -119,15 +126,14 @@ def run_mixed_benchmark(n_per_level: int = 10, seed: int = 2026) -> dict:
             ]
             successes = [_episode_success(scn, result)
                          for result in variant_results]
-            required = next((i for i, ok in enumerate(successes) if ok), 4)
-            nominal_result = variant_results[0]
             full_result = variant_results[-1]
             observed = int(full_result["escape_level"])
-            confusion[required, observed] += 1
+            required = record_oracle_selection(confusion, successes, observed)
             nominal_ok = successes[0]
             full_ok = successes[-1]
-            nominal_success[required] += int(nominal_ok)
-            full_success[required] += int(full_ok)
+            if required is not None:
+                nominal_success[required] += int(nominal_ok)
+                full_success[required] += int(full_ok)
             records.append({
                 "sampled_family": family,
                 "required_level": required,
@@ -144,6 +150,7 @@ def run_mixed_benchmark(n_per_level: int = 10, seed: int = 2026) -> dict:
     return {
         "n_per_level": n_per_level,
         "total_episodes": total,
+        "unsolved": total - int(confusion.sum()),
         "seed": seed,
         "confusion": confusion.tolist(),
         "sampled_family_counts": {
@@ -179,6 +186,7 @@ def write_markdown(report: dict, path: str) -> None:
         f"({report['n_per_level']} per sampled event family), seed {report['seed']}.",
         "The required level is the lowest enabled configuration that succeeds "
         "on that exact sampled episode.",
+        f"Unsolved (no required level): {report['unsolved']}. Selection rates use all episodes.",
         "",
         f"- Nominal success: {report['nominal_success_rate']:.1f}%",
         f"- Full HAE success: {report['full_hae_success_rate']:.1f}%",

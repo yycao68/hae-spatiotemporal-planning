@@ -199,6 +199,11 @@ def _in_lane(l_obs: float, l_lane: float, half_w: float | None = None) -> bool:
     return abs(l_obs - l_lane) < EGO_HALF_W + hw + LAT_BUFFER
 
 
+def lateral_overlap(obstacle, lateral, ego_lateral):
+    width = getattr(obstacle, "half_w", None)
+    return abs(lateral - ego_lateral) < EGO_HALF_W + (OBS_HALF_W if width is None else width)
+
+
 def lane_clear_dist(half_w: float | None = None) -> float:
     """Lateral distance from a lane centre beyond which the ego no longer
     overlaps an obstacle in that lane (same test as _in_lane)."""
@@ -279,7 +284,7 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
         obstacle that at t0 already overlaps the ego longitudinally
         (0 <= s_o - ego_s < LON_HALF, one car length between centres) but not
         laterally (|l_o - ego_l| >= EGO_HALF_W + its half width, true geometry,
-        without LAT_BUFFER) sets no upper bound in this cycle: braking cannot
+        without LAT_BUFFER) sets no upper bound at laterally separate samples: braking cannot
         separate two vehicles side by side, and the bound s_o - LON_MARGIN lies
         behind the ego, so every candidate was infeasible and HAE ran L4 (nuPlan,
         2026-11-26: adjacent-lane cars in narrow lanes inside the 0.2 m buffer,
@@ -327,7 +332,8 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                 continue
             s_o0, _, _ = ob.state(t0)
             if s_o0 >= ego_s:
-                if id(ob) not in skip_ub:
+                if id(ob) not in skip_ub or lateral_overlap(
+                    ob, l_o, ego_l_path[k] if ego_l_path is not None else l_target):
                     s_ub[k] = min(s_ub[k], s_o - LON_MARGIN)
             elif getattr(ob, "follows", True):
                 lb = s_o + LON_MARGIN

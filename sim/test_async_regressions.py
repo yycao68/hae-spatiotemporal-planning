@@ -12,6 +12,12 @@ from ssc_planner import SSCPlanner
 from coupled_planner import coupled_brake
 from planners import DecoupledBaseline, brake_primitive, lateral_settle
 from scenarios import make_scenario_E
+from scenarios import Scenario
+from benchmark import rollout
+from coupled_planner import CoupledSingleStageHAE
+from mixed_benchmark import record_oracle_selection
+from common import iso2631_weighted_rms
+import nuplan_analysis
 
 
 class ReplayRegressionTests(unittest.TestCase):
@@ -39,6 +45,12 @@ class ReplayRegressionTests(unittest.TestCase):
         bus = self.track(10., 6., 12.8, 2.5, np.pi / 2, 'bus')
         result = self.drive(*self.window({'bus': bus}))
         self.assertTrue(result['collided'])
+
+    def test_window_admits_overlapping_track_outside_center_band(self):
+        bus = self.track(3., 9., 18., 2.5, np.pi / 2, 'bus')
+        scene, meta = self.window({'bus': bus})
+        self.assertEqual(len(scene.agents), 1)
+        self.assertTrue(self.drive(scene, meta)['collided'])
 
     def test_oncoming_track_extrapolation_agrees_in_both_frames(self):
         track = self.track(20., 1., 4.5, 2., np.pi, 'vehicle')
@@ -115,6 +127,33 @@ class AsyncRegressionTests(unittest.TestCase):
         self.model = TripleIntegrator(N=40, dt=0.2)
         self.lon = np.array([0., 12., 0.])
         self.lat = np.zeros(3)
+
+    def test_alongside_cut_in_and_parallel_traffic(self):
+        for planner in (CoupledSingleStageHAE, SSCPlanner):
+            for merging in (True, False):
+                obstacle = SimpleNamespace(state=lambda time: (
+                    3. + 10 * time, max(0., 3.5 - time) if merging else 2.25, 10.))
+                scene = Scenario('E', 0., 10., [obstacle], False, 3., 10.)
+                result = rollout(planner(self.model), scene)
+                self.assertFalse(result['collided'])
+                self.assertTrue(np.isnan(result['iso_lon']))
+                if not merging:
+                    self.assertGreater(result['avg_speed'], 9.5)
+        self.assertTrue(np.isfinite(iso2631_weighted_rms(np.zeros(16), .2)))
+
+    def test_empty_analysis_never_opens_archive(self):
+        with patch('sys.argv', ['nuplan_analysis.py']), patch('glob.glob', return_value=[]), \
+                patch('builtins.open') as opened:
+            with self.assertRaises(SystemExit):
+                nuplan_analysis.main()
+            opened.assert_not_called()
+
+    def test_unsolved_is_not_an_l4_selection(self):
+        counts = np.zeros((5, 5), dtype=int)
+        self.assertIsNone(record_oracle_selection(counts, [False] * 5, 4))
+        self.assertEqual(counts.sum(), 0)
+        self.assertEqual(record_oracle_selection(counts, [False] * 4 + [True], 4), 4)
+        self.assertEqual(counts[4, 4], 1)
 
     def test_mid_merge_brake_propagates_lateral_state(self):
         for velocity in (-1., 1.):

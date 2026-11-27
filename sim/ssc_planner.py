@@ -232,7 +232,8 @@ class SSCPlanner:
                     if not ob_in_lanes(ob, l_o, lanes):
                         continue
                     if ob.state(t0)[0] >= ego_s:
-                        if id(ob) not in skip:
+                        closest = np.clip(l_o, min(l0, target), max(l0, target))
+                        if id(ob) not in skip or S.lateral_overlap(ob, l_o, closest):
                             hi = min(hi, s_o - LON_MARGIN)
                     elif getattr(ob, "follows", True):
                         # behind: only a follower sets a lower bound (same rule

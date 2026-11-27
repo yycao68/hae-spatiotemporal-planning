@@ -161,14 +161,14 @@ def iso2631_weighted_rms(accel: np.ndarray, dt: float) -> float:
     and subjective panic) approximates the comfort weighting curve W_k.
     """
     accel = np.asarray(accel, float)
-    if len(accel) < 8:
-        return float(np.sqrt(np.mean(accel ** 2))) if len(accel) else 0.0
     fs = 1.0 / dt
     ny = fs / 2.0
     lo, hi = 0.5 / ny, min(2.0 / ny, 0.99)
     if lo >= hi:
-        aw = accel
-    else:
-        b, a = signal.butter(2, [lo, hi], btype="band")
-        aw = signal.filtfilt(b, a, accel)
+        return float("nan")
+    b, a = signal.butter(2, [lo, hi], btype="band")
+    padlen = 3 * max(len(a), len(b))
+    if len(accel) <= padlen:
+        return float("nan")
+    aw = signal.filtfilt(b, a, accel, padlen=padlen)
     return float(np.sqrt(np.mean(aw ** 2)))

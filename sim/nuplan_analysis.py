@@ -175,6 +175,8 @@ def analyse(path):
 
 def main():
     files = sys.argv[1:] or sorted(glob.glob(os.path.join(HERE, "nuplan_results", "*_d0*.json")))
+    if not files:
+        raise SystemExit("No raw nuPlan replay files found; analysis.json was not changed.")
     allres = {os.path.basename(f): analyse(f) for f in files}
     out = os.path.join(HERE, "nuplan_results", "analysis.json")
     with open(out, "w") as f:
