@@ -64,8 +64,11 @@ def planner_table(W, key):
         margin_violation=cluster_ci(W, lambda w: margin_violation(w[key])),
         rear_ended=cluster_ci(W, lambda w: w[key]["rear_ended"]),
         other_contact=cluster_ci(W, lambda w: w[key].get("other_contact", False)),
+        # any intervention: an escape level, an async brake-hold, or a native
+        # emergency brake (SSC fallback stop, decoupled AEB; aeb_cycles)
         escape_windows=cluster_ci(W, lambda w: bool(w[key]["levels"])
-                                  or w[key].get("hold_brake_cycles", 0) > 0),
+                                  or w[key].get("hold_brake_cycles", 0) > 0
+                                  or w[key].get("aeb_cycles", 0) > 0),
         stop_violation=cluster_ci(W, lambda w: w[key].get("stop_violation", False)),
         fault_kinds={k: int(sum(r["genuine"] and (r["coll_info"] or {}).get("kind") == k
                                 for r in rs)) for k in ("ahead", "mid_lc", "cut_in")},

@@ -522,6 +522,16 @@ class ReplayHelpers(unittest.TestCase):
         same_way = replay.Predicted(0., 20., 3., 0., 0., 4.5, 0.)
         self.assertAlmostEqual(same_way.state(8.)[2], replay.Predicted.V_CAP)
 
+    def test_native_emergency_brake_counts_as_intervention(self):
+        import nuplan_analysis as A
+        def row(aeb):
+            return dict(collided=False, genuine=False, coll_info=None, rear_ended=False, min_gap=9., min_ttc=9.,
+                        levels=[], lane_changed=False, progress=1., max_jerk=1., statuses=["fallback_stop"],
+                        lat_ms=[1.], backstop=[False], backstop_ms=[], hold_brake_cycles=0, aeb_cycles=aeb,
+                        stop_violation=False, n_obs=[1], iters=[1])
+        W = [dict(log="a", ssc=row(3)), dict(log="b", ssc=row(0))]
+        self.assertAlmostEqual(A.planner_table(W, "ssc")["escape_windows"][0], 0.5)
+
     def test_margin_violation_thresholds(self):
         from nuplan_analysis import margin_violation, GAP_MIN, TTC_MIN
         self.assertFalse(margin_violation(dict(min_gap=GAP_MIN, min_ttc=TTC_MIN)))

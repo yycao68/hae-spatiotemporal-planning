@@ -733,6 +733,7 @@ def replay(planner, scn, meta):
     lane_now, t_enter = 0.0, -np.inf          # lane the ego centre is in, entry time
     stop_viol = None
     n_hold_brake = 0
+    n_aeb = 0                  # moving cycles on a native emergency brake (SSC stop, decoupled AEB)
     n_standstill = 0
     for a in scn.agents:
         a.hist = list(a.prefill)
@@ -792,6 +793,10 @@ def replay(planner, scn, meta):
         elif lvl == 4:
             n_standstill += 1
         n_hold_brake += bool(info.get("hold_brake", False)) and moving
+        # SSC's fallback stop and the decoupled AEB report escape level 0 and no
+        # hold_brake; recorded so that every planner's brake interventions count
+        # (before 2026-11-26 they were invisible to the escape-window metrics)
+        n_aeb += bool(info.get("aeb", False)) and moving
         X_lon, X_lat = lon[0].copy(), latr[0].copy()
         # reactive agents: keep the pre-step IDM state so that the contact test
         # interpolates them over the step like the ego and the logged agents
@@ -907,7 +912,7 @@ def replay(planner, scn, meta):
                 rear_ended=rear is not None, rear_info=rear,
                 other_contact=other is not None, other_info=other, min_gap=float(min_gap),
                 stop_violation=stop_viol is not None, stop_info=stop_viol,
-                hold_brake_cycles=int(n_hold_brake), standstill_l4_cycles=int(n_standstill),
+                hold_brake_cycles=int(n_hold_brake), aeb_cycles=int(n_aeb), standstill_l4_cycles=int(n_standstill),
                 min_ttc=float(min_ttc), statuses=statuses[1:], backstop_ms=bk_ms,
                 progress=float(s_hist[-1] / es[-1]) if es[-1] > 5.0 else None,
                 s_end=float(s_hist[-1]), s_err_end=float(s_hist[-1] - es[-1]),
@@ -1027,7 +1032,8 @@ def summarize(results, names):
             at_fault=sum(r["collided"] for r in rs),
             genuine_at_fault=sum(r["genuine"] for r in rs),
             rear_ended=sum(r["rear_ended"] for r in rs),
-            windows_any_escape=sum(bool(r["levels"]) or r.get("hold_brake_cycles", 0) > 0 for r in rs),
+            windows_any_escape=sum(bool(r["levels"]) or r.get("hold_brake_cycles", 0) > 0
+                                   or r.get("aeb_cycles", 0) > 0 for r in rs),
             level_windows={f"L{i}": sum(i in r["levels"] for r in rs) for i in range(1, 5)},
             lane_changes=sum(r["lane_changed"] for r in rs),
             progress_median=float(np.median(prog)) if prog else None,
