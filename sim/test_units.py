@@ -468,6 +468,17 @@ class ReplayHelpers(unittest.TestCase):
         W = [dict(log="a", **{"hae": row})]
         self.assertAlmostEqual(A.planner_table(W, "hae")["hold_brake_cycle_frac"], 2 / 5)   # 5 cycles
 
+    def test_oncoming_prediction_stops_and_is_capped(self):
+        import nuplan_replay as replay
+        braking = replay.Predicted(50., -4., 2., 0., 0., 4.5, 0.)      # oncoming, slowing down
+        s = [braking.state(t)[0] for t in np.linspace(0., 6., 61)]
+        self.assertTrue(np.all(np.diff(s) <= 1e-12))                    # never turns around
+        self.assertAlmostEqual(s[-1] - s[0], -4.0, places=6)            # v^2 / (2a)
+        speeding = replay.Predicted(50., -20., -3., 0., 0., 4.5, 0.)
+        self.assertAlmostEqual(speeding.state(8.)[2], -replay.Predicted.V_CAP)
+        same_way = replay.Predicted(0., 20., 3., 0., 0., 4.5, 0.)
+        self.assertAlmostEqual(same_way.state(8.)[2], replay.Predicted.V_CAP)
+
     def test_margin_violation_thresholds(self):
         from nuplan_analysis import margin_violation, GAP_MIN, TTC_MIN
         self.assertFalse(margin_violation(dict(min_gap=GAP_MIN, min_ttc=TTC_MIN)))

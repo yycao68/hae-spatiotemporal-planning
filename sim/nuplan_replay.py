@@ -394,13 +394,19 @@ class Predicted:
         tau = max(0.0, t - self.t_now)
         l = self.l0 + self.ldot * min(tau, PRED_LAT_T)
         v0, a = self.v0, self.a0
-        if a < 0 and v0 > 0 and tau > v0 / -a:          # stops
-            ts = v0 / -a
+        # in either direction of travel (an oncoming agent has v0 < 0): a CA agent
+        # that decelerates through zero stops instead of reversing, and its speed
+        # magnitude is capped at V_CAP. Before 2026-11-26 both rules covered only
+        # v0 > 0, so an oncoming car braking (v0 < 0, a > 0) was predicted to turn
+        # around and drive towards +s, and one accelerating had no speed cap.
+        if v0 * a < 0 and tau > -v0 / a:                 # stops
+            ts = -v0 / a
             return self.s0 + v0 * ts + 0.5 * a * ts ** 2 - self.sh, l, 0.0
-        if a > 0 and v0 + a * tau > self.V_CAP:
-            tc = max(0.0, (self.V_CAP - v0) / a)
+        cap = np.copysign(self.V_CAP, a) if a else 0.0
+        if a and abs(v0 + a * tau) > self.V_CAP and (v0 + a * tau) * a > 0:
+            tc = max(0.0, (cap - v0) / a)
             sc = v0 * tc + 0.5 * a * tc ** 2
-            return self.s0 + sc + self.V_CAP * (tau - tc) - self.sh, l, self.V_CAP
+            return self.s0 + sc + cap * (tau - tc) - self.sh, l, cap
         return self.s0 + v0 * tau + 0.5 * a * tau ** 2 - self.sh, l, v0 + a * tau
 
 
