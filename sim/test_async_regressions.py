@@ -132,6 +132,46 @@ class ReplayRegressionTests(unittest.TestCase):
         self.assertTrue(result['collided'])
         self.assertLessEqual(result['coll_info']['t'], replay.DT_EXEC)
 
+    def test_curved_road_lead_counts(self):
+        # R = 50 m turn: a car 14 m ahead in the ego lane must be a lead (Frenet test)
+        radius, s = 50., np.arange(-20., 80., .5)
+        ref = SimpleNamespace(s=s, P=np.column_stack((radius * np.sin(s / radius), radius * (1 - np.cos(s / radius)))),
+                              T=np.column_stack((np.cos(s / radius), np.sin(s / radius))))
+        car = SimpleNamespace(L=4.5, W=2.)
+        gap = replay.lead_clearance(ref, 0., 0., 0., 14., 0., 14. / radius, car)
+        self.assertAlmostEqual(gap, 14. - replay.EGO_L / 2 - 2.25, places=6)
+
+    def test_near_standstill_heading_is_bounded(self):
+        # v = 0.02, v_l = 0.05: the unbounded heading (68 deg) reaches a marker beside
+        # the ego; the kinematic bound (arctan 0.3) does not
+        x, y = 2.02, 2.2
+        wide = np.arctan2(.05, .02)
+        self.assertTrue(replay.obb_overlap(np.array([2., 0.]), wide, replay.EGO_L, replay.EGO_W,
+                                           np.array([x, y]), 0., .2, .2))
+        self.assertFalse(replay.obb_overlap(np.array([2., 0.]), replay.HEADING_MAX, replay.EGO_L,
+                                            replay.EGO_W, np.array([x, y]), 0., .2, .2))
+        scene, meta = self.window({'marker': self.track(x, y, .2, .2, 0., 'marker')})
+        scene.ego_v = .02
+        def plan(view, lon, lat, now):
+            return (np.array([[lon[0] + .004, .02, 0.]]), np.array([[lat[0], .05, 0.]]), {'latency_ms': 0.})
+        self.assertFalse(replay.replay(SimpleNamespace(plan=plan), scene, meta)['collided'])
+
+    def test_replay_jerk_counts_first_step(self):
+        scene, meta = self.window({})
+        def plan(view, lon, lat, now):
+            return (np.array([[lon[0] + max(lon[1], 0.) * .2, max(lon[1] - .6, 0.), -3.]]),
+                    np.zeros((1, 3)), {'latency_ms': 0.})
+        self.assertGreater(replay.replay(SimpleNamespace(plan=plan), scene, meta)['max_jerk'], 0.)
+
+    def test_static_track_holds_position_after_its_end(self):
+        track = self.track(30., 5., 4.5, 2., 0., 'parked')
+        track = {key: value[:41] if isinstance(value, np.ndarray) else value for key, value in track.items()}
+        track['vxy'] = np.zeros((41, 2)); track['vxy'][-1] = [0., .3]     # last-frame jitter
+        scene, _ = self.window({'parked': track})
+        agent = scene.agents[0]
+        position, _ = agent.log_pose(agent.t[-1] + 5.)
+        np.testing.assert_allclose(position, agent.xy[-1])
+
     def test_excluded_first_fault_does_not_mask_second(self):
         tracks = {label: self.track(station, 0., 4., 2., 0., label)
                   for label, station in [('first', 10.), ('second', 20.)]}
@@ -283,6 +323,22 @@ class AsyncRegressionTests(unittest.TestCase):
                                         length, 0., W=3., ahead=False)
                 self.assertIsNone(check(SimpleNamespace(obstacles=[rear]), 0., lon[0], lat[0]))
             self.assertIsNotNone(check(SimpleNamespace(obstacles=[]), 0., lon[0], lat[0]))
+
+    def test_stop_inside_step_reports_applied_braking(self):
+        plant = BicyclePlant(v=.39)
+        accel, _, util = plant.step(-4., 0., .1)
+        self.assertAlmostEqual(accel, -.39 / .1, places=6)
+        self.assertGreater(util, 3.9 / 8.34)
+        self.assertEqual(plant.v, 0.)
+
+    def test_alongside_guard_uses_ego_offset_without_path(self):
+        from scenarios import build_homotopy, EGO_LANE
+        drifting = SimpleNamespace(state=lambda t: (1. + 10. * t, 2.9 - .3 * t, 10.), follows=True)
+        scn = SimpleNamespace(obstacles=[drifting])
+        homo = build_homotopy(scn, 0., 0., EGO_LANE, self.model, ego_l=.8)
+        # at k with |l_o - 0.8| < 2 the drifting car bounds the stay-in-lane corridor
+        k = int(np.argmax([drifting.state((i + 1) * .2)[1] < 2.5 for i in range(self.model.N)]))
+        self.assertLess(homo.s_ub[k], 1e3)
 
     def test_replay_velocity_matches_bicycle_dynamics(self):
         plant = BicyclePlant(theta=np.radians(15.), v=10.)

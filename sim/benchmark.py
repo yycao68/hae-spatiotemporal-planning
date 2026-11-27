@@ -82,6 +82,10 @@ def rollout(planner, scn):
             # no plan -> hold last control (the no-HAE failure mode)
             X_lon = X_lon.copy()
             X_lon[0] += X_lon[1] * DT_EXEC
+            # ... on both axes: the lateral state keeps its velocity too, so the
+            # Hermite collision samples and the next state agree (2026-11-26)
+            X_lat = X_lat.copy()
+            X_lat[0] += X_lat[1] * DT_EXEC
         else:
             X_lon = lon_traj[0].copy()
             X_lat = lat_traj[0].copy()

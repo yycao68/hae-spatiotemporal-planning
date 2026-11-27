@@ -77,7 +77,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import common
-from common import TripleIntegrator, CAR_LEN, LANE_WIDTH, peak_jerk
+from common import TripleIntegrator, CAR_LEN, LANE_WIDTH, peak_jerk, executed_samples
 from scenarios import Scenario, _in_lane
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -94,6 +94,8 @@ PRED_LAT_T = 1.0         # lateral-velocity extrapolation horizon (s)
 ADJ_LO, ADJ_HI = 3.0, 4.0     # accepted adjacent-lane centre offset (m)
 STATIC_SPAN = 1.0        # an agent moving less than this over the window is static (m)
 STATIC_V = 0.3           # ... or slower than this on average (m/s)
+ALPHAS = np.linspace(0.1, 1.0, 10)   # contact-test samples per executed step
+HEADING_MAX = float(np.arctan(0.3))  # = arctan(coupled_planner.HEADING_TAN)
 CUT_IN_T = 3.0           # rear contact within this time of entering a lane = cut-in (s)
 FOLLOW_V = 0.5           # a follower behind (sets a lower bound) moves faster than this (m/s)
 FOLLOW_DPSI = np.radians(30.0)   # ... and is within this heading of the ego lane
@@ -553,7 +555,8 @@ def build_window(log, t0, lmap, agents_mode, pred):
         # drifted 1.5 m over 17 s (label jitter) kept its per-frame heading, which
         # jumped 159 -> 123 deg in one frame; the oriented-box test then swept it
         # into the ego lane and counted an at-fault contact for every planner.
-        if span < STATIC_SPAN or span < STATIC_V * dur:
+        static = bool(span < STATIC_SPAN or span < STATIC_V * dur)
+        if static:
             # (near-)static object: nuPlan box headings of parked objects jump by up
             # to 180 deg between frames (seen 2026-11-22: a parked van labelled at
             # 177, -2 and 45 deg, whose 45 deg frame reached into the adjacent
@@ -561,7 +564,11 @@ def build_window(log, t0, lmap, agents_mode, pred):
             ax = np.angle(np.median(np.cos(2 * yaw_a)) + 1j * np.median(np.sin(2 * yaw_a))) / 2
             yaw_a = np.full_like(yaw_a, ax)
         a = Agent(tr["t"][m] - t0, s, sgn * l, v, tr["L"], tr["W"], tr["cat"],
-                  xy=tr["xy"][m], yaw=yaw_a, final_vxy=tr["vxy"][m][-1], ref=ref, sgn=sgn)
+                  xy=tr["xy"][m], yaw=yaw_a, ref=ref, sgn=sgn,
+                  # a (near-)static object holds its last position past the end of
+                  # its track: its last-frame velocity is label jitter, which made
+                  # parked cars drift sideways into the ego lane (2026-11-26)
+                  final_vxy=np.zeros(2) if static else tr["vxy"][m][-1])
         a.observed_yaw = tr["yaw"][m]
         if agents_mode == "idm" and lane_mate(a):
             a.reactive = True
@@ -654,14 +661,21 @@ def expert_hits(a, meta):
     return False
 
 
-def lead_clearance(ego_center, road_heading, ego_heading, pose, agent):
-    """Bumper gap in the ego road tangent frame, or infinity for a non-lead."""
-    tangent = np.array([np.cos(road_heading), np.sin(road_heading)])
-    offset = pose[0] - ego_center
-    along = offset @ tangent
-    across = tangent[0] * offset[1] - tangent[1] * offset[0]
-    ego_long, ego_lat = sl_extent(EGO_L, EGO_W, ego_heading - road_heading)
-    obs_long, obs_lat = sl_extent(agent.L, agent.W, pose[1] - road_heading)
+def lead_clearance(ref, s_e, l_e, ego_heading, s_o, l_o, agent_heading, agent):
+    """Bumper gap to a lead along the reference line, or infinity for a non-lead.
+
+    Station / offset are Frenet coordinates (both in the planner frame), so the
+    test follows a curved road; each box's extents are taken relative to the road
+    direction at its own station (sl_extent), so a rotated vehicle (a bus across
+    the lane) gets its true along-road length. Before 2026-11-26 (c215ecc) the
+    offset was projected on the straight road tangent at the ego: on an R = 50 m
+    turn a car 14 m ahead in the ego lane sat ~2 m off that tangent and was not
+    counted as a lead."""
+    along, across = s_o - s_e, l_o - l_e
+    road_e = ref_pose(ref, s_e, 0.0)[1]
+    road_o = ref_pose(ref, s_o, 0.0)[1]
+    ego_long, ego_lat = sl_extent(EGO_L, EGO_W, ego_heading - road_e)
+    obs_long, obs_lat = sl_extent(agent.L, agent.W, agent_heading - road_o)
     if along < 0 or abs(across) >= ego_lat + obs_lat:
         return np.inf
     return along - ego_long - obs_long
@@ -669,11 +683,11 @@ def lead_clearance(ego_center, road_heading, ego_heading, pose, agent):
 
 def initial_gap(scn):
     gap = np.inf
-    center, heading = ref_pose(scn.ref, 0., 0.)
+    _, heading = ref_pose(scn.ref, 0., 0.)
     for a in scn.agents:
-        pose = agent_pose(scn, a, 0.)
-        if pose is not None:
-            gap = min(gap, lead_clearance(center, heading, heading, pose, a))
+        r, pose = a.true_now(0.), agent_pose(scn, a, 0.)
+        if r is not None and pose is not None:
+            gap = min(gap, lead_clearance(scn.ref, 0., 0., heading, r[0], r[1], pose[1], a))
     return float(gap)
 
 
@@ -772,16 +786,24 @@ def replay(planner, scn, meta):
         sim_prev = {id(a): a.sim for a in scn.agents if a.reactive}
         if sim_prev:
             _idm_update(scn, t, Xp[0], Lp[0], Xp[1])
-        for alpha in np.linspace(0.1, 1.0, 10):
+        # ego path over the step: cubic Hermite in both axes, the same
+        # interpolation as the synthetic harness (common.executed_samples); it was
+        # linear here before 2026-11-26
+        for alpha, (_, s_e, l_e) in zip(ALPHAS, executed_samples(
+                Xp, Lp, X_lon, X_lat, DT_EXEC, alphas=ALPHAS)):
             now_overlap = set()
             tau = t + alpha * DT_EXEC
-            s_e = Xp[0] + alpha * (X_lon[0] - Xp[0])
-            l_e = Lp[0] + alpha * (X_lat[0] - Lp[0])
             v_e = Xp[1] + alpha * (X_lon[1] - Xp[1])
             lateral_speed = Lp[1] + alpha * (X_lat[1] - Lp[1])
             ego_c, road_heading = ref_pose(scn.ref, s_e, scn.sgn * l_e)
             if np.hypot(v_e, lateral_speed) > 1e-8:
-                ego_h = road_heading + np.arctan2(scn.sgn * lateral_speed, v_e)
+                # heading relative to the road, bounded by the planners' kinematic
+                # heading limit |v_l| <= HEADING_TAN * v_s: near standstill a small
+                # residual lateral speed (SSC and the decoupled baseline have no
+                # heading bound) otherwise turned the ego box sideways, e.g. 68 deg
+                # at v = 0.02, v_l = 0.05 m/s, into the adjacent lane (2026-11-26)
+                rel = np.clip(np.arctan2(lateral_speed, v_e), -HEADING_MAX, HEADING_MAX)
+                ego_h = road_heading + scn.sgn * rel
             c_e = nearest_lane(l_e)
             if c_e != lane_now:
                 lane_now, t_enter = c_e, tau
@@ -802,7 +824,7 @@ def replay(planner, scn, meta):
                 pose = agent_pose(scn, a, tau, s_sim)
                 if pose is None:
                     continue
-                g = lead_clearance(ego_c, road_heading, ego_h, pose, a)
+                g = lead_clearance(scn.ref, s_e, l_e, ego_h, s_o, l_o, pose[1], a)
                 if np.isfinite(g):
                     # the margin metric is about a LEAD: a box that already overlaps
                     # the ego longitudinally (g < 0) is a contact, judged by the

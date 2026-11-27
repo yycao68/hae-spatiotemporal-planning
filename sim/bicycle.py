@@ -77,9 +77,13 @@ class BicyclePlant:
             s[3] = max(0.0, s[3])            # no reverse
         self.x, self.y, self.theta, self.v = s
         if a_lon < 0.0 and moving_time < dt:
-            self.v, a_lon = 0.0, 0.0
+            self.v = 0.0
         a_lat_real = self.v ** 2 * np.tan(delta_eff) / self.L
-        return a_lon, a_lat_real, np.hypot(a_lon, a_lat_real) / A_FRICTION
+        # friction use of the braking actually applied while moving; the returned
+        # longitudinal acceleration is the step mean (dv / dt). Before 2026-11-26 a
+        # stop inside the step returned a_lon = 0 and an understated utilization.
+        util = np.hypot(a_lon, a_lat_real) / A_FRICTION
+        return a_lon * moving_time / dt, a_lat_real, util
 
 
 class LateralTracker:

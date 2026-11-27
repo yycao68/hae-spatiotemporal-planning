@@ -332,8 +332,11 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                 continue
             s_o0, _, _ = ob.state(t0)
             if s_o0 >= ego_s:
-                if id(ob) not in skip_ub or lateral_overlap(
-                    ob, l_o, ego_l_path[k] if ego_l_path is not None else l_target):
+                # without a planned lateral path use the ego's current offset (as
+                # SSC does), not the lane centre (2026-11-26)
+                l_ego_k = (ego_l_path[k] if ego_l_path is not None
+                           else ego_l if ego_l is not None else l_target)
+                if id(ob) not in skip_ub or lateral_overlap(ob, l_o, l_ego_k):
                     s_ub[k] = min(s_ub[k], s_o - LON_MARGIN)
             elif getattr(ob, "follows", True):
                 lb = s_o + LON_MARGIN

@@ -93,8 +93,11 @@ def collision(s_e, l_e, s_o, l_o,
     return (abs(s_e - s_o) < lon) and (abs(l_e - l_o) < lat)
 
 
-def executed_samples(lon_start, lat_start, lon_end, lat_end, dt):
-    for alpha in np.linspace(0.0, 1.0, 21):
+def executed_samples(lon_start, lat_start, lon_end, lat_end, dt, alphas=None):
+    """(elapsed, station, lateral) on the executed step: cubic Hermite in both axes
+    from the end-point positions and velocities. alphas: sample fractions of the
+    step (default 21 points 0..1; the nuPlan replay uses its own 10)."""
+    for alpha in (np.linspace(0.0, 1.0, 21) if alphas is None else alphas):
         blend = alpha ** 2 * (3 - 2 * alpha)
         tangent = dt * alpha * (1 - alpha)
         def position(start, end):
