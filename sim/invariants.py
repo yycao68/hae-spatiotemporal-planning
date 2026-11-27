@@ -22,7 +22,11 @@ from collections import Counter
 
 import numpy as np
 
-V_TOL = 1e-6            # m/s, reversing
+V_TOL = 1e-6            # m/s, exact-stop test
+# reversing: the plans are accepted to ROLLOUT_TOL on every hard row, incl. v >= 0
+# (coupled_planner.ROLLOUT_TOL), so -1e-5 .. -3e-4 m/s at standstill is solver
+# accuracy, not a reversing plan (it was flagged at 1e-6 on nuPlan, 2026-11-27)
+REVERSE_TOL = 5e-3
 BUDGET = 8.0            # |a_s| + |a_l| (coupled_planner.A_BUDGET)
 BUDGET_TOL = 5e-3       # the plans' acceptance tolerance (coupled_planner.ROLLOUT_TOL)
 JERK_MAX = 8.0          # emergency jerk authority (m/s^3)
@@ -54,7 +58,7 @@ def step_violations(lon0, lat0, lon1, lat1, dt):
     out = []
     if not np.all(np.isfinite(np.r_[lon1, lat1])):
         return ["non_finite"]
-    if lon1[1] < -V_TOL:
+    if lon1[1] < -REVERSE_TOL:
         out.append("reverse")
     if abs(lon1[2]) + abs(lat1[2]) > BUDGET + BUDGET_TOL:
         out.append("budget")

@@ -852,6 +852,24 @@ class LaneChangeFollower(unittest.TestCase):
                                             current_lane=corridor_lane(0., ADJ_LANE)).s_lb_hard)
 
 
+class DecoupledBudget(unittest.TestCase):
+    def test_aeb_keeps_the_shared_budget(self):
+        # golden set 2026-11-27: AEB at -8 with the lateral plan still at up to 4
+        from planners import DecoupledBaseline
+        p = DecoupledBaseline(MODEL)
+        p.aeb_latched = True
+        wall = Obstacle(8., 0., EGO_LANE)                                  # speed stage infeasible
+        scn = Scenario("aeb", 0., 14., [wall, Obstacle(8., 0., ADJ_LANE)], True)
+        lon, lat, info = p.plan(scn, np.array([0., 14., 0.]), np.array([-1., -2., -1.5]), 0.)
+        self.assertTrue(info["aeb"])
+        self.assertLessEqual(float(np.max(np.abs(lon[:, 2]) + np.abs(lat[:, 2]))), 8. + 1e-9)
+
+    def test_lateral_box_leaves_the_longitudinal_floor(self):
+        from planners import DecoupledBaseline
+        p = DecoupledBaseline(MODEL)
+        self.assertLessEqual(p.lat.a_max + 5.0, 8.0 + 1e-12)
+
+
 class Invariants(unittest.TestCase):
     def test_valid_steps_pass(self):
         from invariants import step_violations
@@ -870,6 +888,11 @@ class Invariants(unittest.TestCase):
         self.assertIn("reverse", step_violations([0, .05, 0], [0, 0, 0], [0, -.15, -1], [0, 0, 0], .2))
         self.assertIn("lon_position_jump", step_violations([0, 10, 0], [0, 0, 0], [2.2, 10, 0], [0, 0, 0], .2))
         self.assertIn("budget", step_violations([0, 10, -7], [0, 0, -1], [2, 8.6, -7], [0, -.2, -1.1], .2))
+
+    def test_reverse_tolerance_matches_plan_acceptance(self):
+        from invariants import step_violations
+        self.assertNotIn("reverse", step_violations([0, 1e-4, -5e-4], [0, 0, 0], [1e-5, -3e-4, -2e-3], [0, 0, 0], .2))
+        self.assertIn("reverse", step_violations([0, .01, -.1], [0, 0, 0], [0, -.01, -.1], [0, 0, 0], .2))
 
     def test_strict_mode_raises(self):
         from invariants import StepMonitor, InvariantViolation
