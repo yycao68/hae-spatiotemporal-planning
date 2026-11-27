@@ -849,6 +849,16 @@ class ReplayHelpers(unittest.TestCase):
             self.skipTest("no nuPlan databases")
         self.assertAlmostEqual(replay.log_duration(dbs[0]), replay.load_log(dbs[0])["t"][-1], places=9)
 
+    def test_planner_does_not_see_the_stop_release_time(self):
+        from test_async_regressions import ReplayRegressionTests
+        import nuplan_replay as replay
+        helper = ReplayRegressionTests()
+        scene, _ = helper.window({})
+        scene.stops = [replay.VirtualStop(20., t_end=3.)]
+        line = [ob for ob in scene.view(0., 0., 0.).obstacles if getattr(ob, "all_lanes", False)][0]
+        self.assertEqual(line.state(5.)[0], 20.)                          # still a wall beyond t_end
+        self.assertFalse([ob for ob in scene.view(0., 0., 3.).obstacles if getattr(ob, "all_lanes", False)])
+
     def test_margin_violation_thresholds(self):
         from nuplan_analysis import margin_violation, GAP_MIN, TTC_MIN
         self.assertFalse(margin_violation(dict(min_gap=GAP_MIN, min_ttc=TTC_MIN)))

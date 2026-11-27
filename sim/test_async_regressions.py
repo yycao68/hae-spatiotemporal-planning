@@ -93,7 +93,8 @@ class ReplayRegressionTests(unittest.TestCase):
         scene, _ = self.window({})
         stop = replay.VirtualStop(20., 1.)
         scene.stops = [stop]
-        self.assertEqual(scene.view(0., -3.5, .8).obstacles, [stop])
+        seen = scene.view(0., -3.5, .8).obstacles                 # a HeldStop: no release time
+        self.assertEqual([(type(ob).__name__, ob.s, ob.all_lanes) for ob in seen], [('HeldStop', 20., True)])
         self.assertTrue(stop.all_lanes)
         self.assertEqual(stop.state(.8)[0], 20.)
         self.assertFalse(scene.view(21., 0., .8).obstacles)

@@ -464,6 +464,21 @@ class VirtualStop:
         return self.s, 0.0, 0.0
 
 
+class HeldStop:
+    """What the planner sees of a VirtualStop: a line that holds over its whole
+    horizon. The release time t_end comes from the future log, so it is not shown;
+    view() drops the line only once the expert has actually started (t >= t_end).
+    Before 2026-11-26 the planner saw VirtualStop itself, i.e. the exact future
+    green time at every horizon step."""
+    all_lanes = True
+
+    def __init__(self, s):
+        self.s = s
+
+    def state(self, t):
+        return self.s, 0.0, 0.0
+
+
 class ReplayScenario(Scenario):
     def __init__(self, agents, stops, pred, **kw):
         super().__init__(obstacles=[], **kw)
@@ -541,7 +556,7 @@ class ReplayScenario(Scenario):
                          and abs(dpsi) < FOLLOW_DPSI)
             obs.append(p)
         # a stop line the ego is already past would act as a lower bound
-        obs += [st for st in self.stops if st.t_end > t and st.s >= ego_s]
+        obs += [HeldStop(st.s) for st in self.stops if st.t_end > t and st.s >= ego_s]
         self.obstacles = obs
         self.__dict__.pop("_state_cache", None)     # new predictions: drop scenarios.ob_state's cache
         return self
