@@ -11,7 +11,8 @@ loop, single-process emulation -- not CARLA):
 
 For each event we measure, from the real run:
   * t_esc            escape (off-loop) solve wall-clock              [ms]
-  * hold window      ceil(t_esc/dt) primary cycles spent on safe hold
+  * hold window      primary cycles spent on safe hold, from the planner's escape-
+                     delay model (ceil(ESCAPE_MS/dt)); t_esc is the measured time
   * primary latency  max main-loop solve time during the hold       [ms]   (<= bound?)
   * Gamma            is the trigger state inside the control-invariant safe set
                      of Theorem 1 (gap >= g*(v,a))?  -> safe stop guaranteed or min-risk
@@ -97,7 +98,10 @@ def run(scn, reveal=None, event_t=0.0, *, planner_cls=None):
         # so reporting it made the t_esc column a constant (thirteenth code review)
         if info.get("escape_ms", 0.0) > 0.0 and trig is None:
             gap = lead_gap(scn, X_lon[0], X_lat[0], t)
-            trig = (step, info.get("oracle_ms", info["escape_ms"]), gap, X_lon[1])
+            # (step, measured t_esc, gap, v, hold window the planner applies: the
+            # escape-delay model, ceil(escape_ms / dt) cycles, >= 1)
+            hold = max(1, int(np.ceil(info["escape_ms"] / 1e3 / DT)))
+            trig = (step, info.get("oracle_ms", info["escape_ms"]), gap, X_lon[1], hold)
         st = info.get("status", "")
         if st.startswith("hold"):
             hold_cycles += 1
@@ -136,8 +140,7 @@ def report(tag, scn, r):
     if r["trig"] is None:
         print("  (handled on the primary loop; no off-loop escape needed)")
     else:
-        step, tesc, gap, v = r["trig"]
-        win = max(1, int(np.ceil(tesc / 1e3 / DT)))
+        step, tesc, gap, v, win = r["trig"]          # win: the hold the planner applied
         if r["adopt_step"] is None:     # primary became feasible again during the hold
             rec = "primary recovered during the hold (escape result not adopted)"
         else:
@@ -170,7 +173,7 @@ def monte_carlo(n=24, seed=7):
         inside = certified_stop(eg, ev, accel)
         rows[inside].append(r["collided"])
         if r["trig"] is not None:
-            tescs.append(r["trig"][1]); holds.append(max(1, int(np.ceil(r["trig"][1]/1e3/DT))))
+            tescs.append(r["trig"][1]); holds.append(r["trig"][4])     # applied hold, not ceil(measured)
             plats.append(max(r["hold_lat"]) if r["hold_lat"] else r["max_lat"])
     print("\n=== Monte-Carlo ghost reveals (n=%d), classified by Theorem 1 ===" % n)
     for inside, label in ((True, "inside  Gamma"), (False, "outside Gamma")):

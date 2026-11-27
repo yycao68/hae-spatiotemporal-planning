@@ -1028,7 +1028,7 @@ def replay(planner, scn, meta):
                 v_rmse=float(np.sqrt(np.mean((v_hist - ev) ** 2))),
                 avg_v=float(v_hist.mean()), max_jerk=float(peak_jerk(np.r_[0.0, a_hist], DT_EXEC, speed=np.r_[scn.ego_v, v_hist])),
                 lane_changed=bool(np.max(np.abs(l_hist)) > 1.75),
-                levels=sorted(levels), lat_ms=lat[skip:], backstop=bk_cycles[skip:],
+                levels=sorted(levels), lat_ms=lat[skip:], backstop=bk_cycles[skip:], n_cycles=n,
                 n_obs=n_obs[skip:], iters=iters[skip:])
 
 

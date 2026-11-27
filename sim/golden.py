@@ -56,6 +56,7 @@ class Watched:
 
     def reset(self):
         self.prev = None
+        self.monitor.backward = 0.0          # reverse_drift is per episode
         if hasattr(self.inner, "reset"):
             self.inner.reset()
 

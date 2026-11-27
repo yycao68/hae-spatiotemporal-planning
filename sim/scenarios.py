@@ -406,6 +406,7 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
     entering = (ego_l is not None and nearest_lane(ego_l) != l_target) or \
         (ego_l is None and current_lane != l_target)
     s_lb_hard = np.full(N, ego_s - big) if entering else None
+    swept_lb = ego_s - big          # swept: followers frozen at their t0 station
     forward_gap0 = big
     # station at t0, once per obstacle (it was re-evaluated at every step k)
     station0 = {id(ob): ob_state(scn, ob, t0)[0] for ob in scn.obstacles}
@@ -441,6 +442,8 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                 if id(ob) in skip_ub and not lateral_overlap(ob, l_o, l_ego_k):
                     continue                      # alongside, behind the ego's centre
                 lb = s_o + LON_MARGIN
+                if swept:   # frozen at its station at the first horizon step
+                    swept_lb = max(swept_lb, ob_state(scn, ob, t0 + dt)[0] + LON_MARGIN)
                 capped = rear is not None and (by_footprint or ob_in_lanes(ob, l_o, {own}))
                 if capped:
                     lb = min(lb, rear[1][k])
@@ -456,12 +459,14 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
         # follower's position 8 s ahead, applied from step 0 -- a wall in front
         # of the ego that forced the decoupled baseline into AEB on nuPlan
         ub = s_ub.min()
-        # the earliest bound among the steps a follower actually constrains: a step
-        # without one (s_lb = ego_s - big, e.g. a follower whose predicted lateral
-        # position leaves the lane test later) made the min drop the follower's
-        # bound altogether (thirteenth code review)
-        bound = s_lb[s_lb > ego_s - big]
-        lb = bound.min() if bound.size else ego_s - big
+        # every follower that constrains some step, frozen at its station at the
+        # first horizon step (the SL projection freezes obstacles at their current
+        # position; the leaders' ub = s_ub.min() is the same first step). Not
+        # s_lb.min(), which dropped the bound when one step had no follower, and
+        # not the min over constrained steps (3f8b311), which for a follower that
+        # enters the lane test only late put its station at that late step -- far
+        # ahead of the ego -- in front of the ego from step 0 (fourteenth review)
+        lb = swept_lb
         s_ub[:] = ub
         s_lb[:] = lb
 
@@ -495,9 +500,15 @@ def reach_max(x_lon, model, a_max: float | None = None, j_max: float = 5.0,
         target = a_max if v < v_max else 0.0
         j = float(np.clip((target - a) / model.dt, -j_max, j_max))
         v_next = v + a * model.dt + 0.5 * j * model.dt ** 2
-        if v_next > v_max:                              # hold the speed limit
-            j = float(np.clip(-a / model.dt, -j_max, j_max))
-            v_next = min(v + a * model.dt + 0.5 * j * model.dt ** 2, v_max)
+        if v_next > v_max:
+            # at the speed limit: advance at most at the current speed (a lower
+            # bound of any motion that stays <= v_max from here), a = 0. Before,
+            # v was clamped while s still integrated the acceleration on top
+            # (fourteenth code review)
+            s += v * model.dt
+            v, a = v_max, 0.0
+            out[k] = s - backoff * (k + 1)
+            continue
         s += v * model.dt + 0.5 * a * model.dt ** 2 + j * model.dt ** 3 / 6.0
         v = v_next
         a += j * model.dt

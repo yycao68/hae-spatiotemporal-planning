@@ -59,8 +59,10 @@ class DynamicsContracts(unittest.TestCase):
         raw.x[6 * (model.N + 1)] = 0.
         with patch.object(solver.prob, 'solve', return_value=raw):
             self.assertIsNone(solver.solve(*args, backstop=False)[0])
+        # the backstop goes straight to the exact solver (fourteenth code review)
         _, status, _ = solver._backstop(*args, -5., None, 0.)
-        self.assertEqual((status, solver._bk.prob.solver_stats.solver_name), ('optimal', 'OSQP'))
+        self.assertEqual((status, solver._bk.prob_exact.solver_stats.solver_name),
+                         (f'optimal_{coupled.BACKSTOP_SOLVER}', coupled.BACKSTOP_SOLVER.upper()))
         with patch.object(solver._bk, '_residual_ok', return_value=False):
             states, status, _ = solver._bk.solve(*args)
         self.assertIsNone(states)

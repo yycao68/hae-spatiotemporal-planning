@@ -22,6 +22,19 @@ np.seterr(all="ignore")
 MODEL = TripleIntegrator(N=40, dt=0.2)
 
 
+def preserve_replay_globals(test):
+    """nuplan_replay._init / set_margin rescale module globals (the margin in four
+    modules, the ego half-width and lane buffer, the async escape model); restore
+    them after the test so later tests do not run with nuPlan geometry (the
+    combined run was order-dependent; fourteenth code review)."""
+    import common, scenarios, coupled_planner, ssc_planner
+    from async_coupled_planner import CoupledAsyncHAE
+    saved = [(m, "LON_MARGIN", m.LON_MARGIN) for m in (common, scenarios, coupled_planner, ssc_planner)]
+    saved += [(scenarios, "EGO_HALF_W", scenarios.EGO_HALF_W), (scenarios, "LAT_BUFFER", scenarios.LAT_BUFFER),
+              (CoupledAsyncHAE, "ESCAPE_MS", CoupledAsyncHAE.ESCAPE_MS)]
+    test.addCleanup(lambda: [setattr(obj, name, value) for obj, name, value in saved])
+
+
 def scene(obstacles, allow_lc=False, v=16.7):
     return Scenario("unit", 0.0, v, list(obstacles), allow_lc)
 
@@ -459,7 +472,8 @@ class QPBackends(unittest.TestCase):
         lb, ub = np.full(40, -1e4), np.full(40, 1e4)
         X, _, _ = ref.solve(np.array([0., 14., 0., 0., 0., 0.]), lb, ub, EGO_LANE, 14.)
         self.assertIsNotNone(X)                                       # leaves values behind
-        with patch.object(ref.prob, 'solve', side_effect=cp.error.SolverError("x")):
+        with patch.object(ref.prob, 'solve', side_effect=cp.error.SolverError("x")), \
+                patch.object(ref.prob_exact, 'solve', side_effect=cp.error.SolverError("x")):
             X2, status, _ = ref.solve(np.array([5., 14., 0., 0., 0., 0.]), lb, ub, EGO_LANE, 14.)
         self.assertIsNone(X2)
 
@@ -909,6 +923,36 @@ class ReviewSmallFixes(unittest.TestCase):
             self.assertEqual(module.OUT, os.path.join(here, name))
 
 
+class FourteenthReviewFixes(unittest.TestCase):
+    def test_slightly_negative_entry_speed_is_not_infeasible_by_construction(self):
+        from coupled_planner import DirectCoupledOSQP, CoupledQP
+        stop = np.full(MODEL.N, .5)
+        for qp in (DirectCoupledOSQP(MODEL), CoupledQP(MODEL)):
+            X, status, _ = qp.solve(np.array([0., -.003, 0., 0., 0., 0.]), np.full(MODEL.N, -1e4), stop, 0., 0.,
+                                    **({"backstop": False} if isinstance(qp, DirectCoupledOSQP) else {"backstop": False}))
+            self.assertIsNotNone(X, (type(qp).__name__, status))
+
+    def test_ssc_accepts_a_slightly_negative_entry_speed(self):
+        from ssc_planner import SSCPlanner
+        p = SSCPlanner(MODEL)
+        scn = Scenario("stop", 0., 0., [Obstacle(8., 0., EGO_LANE)], False)
+        _, _, info = p.plan(scn, np.array([0., -.003, 0.]), np.zeros(3), 0.)
+        self.assertEqual(info["status"], "optimal")
+
+    def test_backstop_goes_straight_to_the_exact_solver_on_its_own_problem(self):
+        from coupled_planner import DirectCoupledOSQP, BACKSTOP_SOLVER
+        qp = DirectCoupledOSQP(MODEL)
+        x = np.array([0., 10., 0., 0., 0., 0.])
+        _, status, _ = qp._backstop(x, np.full(40, -1e4), np.full(40, 1e4), 0., 10., -5., None, 0.)
+        self.assertEqual(status, f"optimal_{BACKSTOP_SOLVER}")
+        self.assertIsNot(qp._bk.prob, qp._bk.prob_exact)
+
+    def test_async_primary_does_not_prepare_a_backstop(self):
+        from async_coupled_planner import CoupledAsyncHAE
+        p = CoupledAsyncHAE(MODEL)
+        self.assertEqual(p._fast_kw, {"backstop": False})
+
+
 class ThirteenthReviewFixes(unittest.TestCase):
     def test_coupled_failed_cycle_brake_is_labelled(self):
         from coupled_planner import CoupledSingleStage
@@ -955,6 +999,16 @@ class SweptFollowerBound(unittest.TestCase):
         scn = Scenario("swept", 0., 10., [follower], False)
         h = build_homotopy(scn, 0., 0., EGO_LANE, MODEL, swept=True, current_lane=EGO_LANE)
         self.assertGreater(h.s_lb[0], -100.)                               # the follower's bound
+
+    def test_follower_entering_the_lane_late_is_frozen_at_its_t0_station(self):
+        # fourteenth review: a faster adjacent follower entering the ego-lane test at
+        # a late step became a wall ~60 m ahead of the ego from step 0
+        follower = Obstacle(-10., 20., ADJ_LANE, t_cut=5., lane1=EGO_LANE)
+        scn = Scenario("swept", 0., 10., [follower], False)
+        h = build_homotopy(scn, 0., 0., EGO_LANE, MODEL, swept=True, current_lane=EGO_LANE)
+        self.assertAlmostEqual(h.s_lb[0], follower.state(MODEL.dt)[0] + LON_MARGIN)
+        self.assertLess(h.s_lb[0], 5.)                                     # not a wall far ahead
+        self.assertTrue(np.all(h.s_lb == h.s_lb[0]))
 
 
 class ReachMaxFeasible(unittest.TestCase):
@@ -1105,6 +1159,7 @@ class ExecutedJerkMetric(unittest.TestCase):
 
 class NuplanEscapeTiming(unittest.TestCase):
     def test_safety_matrix_uses_a_fixed_escape_delay(self):
+        preserve_replay_globals(self)
         import nuplan_replay as R
         from async_coupled_planner import CoupledAsyncHAE
         saved = CoupledAsyncHAE.ESCAPE_MS
@@ -1386,6 +1441,7 @@ class ReplayHelpers(unittest.TestCase):
         self.assertIn("No replay databases", str(stop.exception))     # got past the argument guard
 
     def test_long_vehicle_beside_the_ego_is_not_seen_behind_it(self):
+        preserve_replay_globals(self)
         from test_async_regressions import ReplayRegressionTests
         helper = ReplayRegressionTests()
         import nuplan_replay as replay
@@ -1398,6 +1454,7 @@ class ReplayHelpers(unittest.TestCase):
         self.assertLess(merge.s_ub.min(), 0.)                             # no merge into its side
 
     def test_virtual_stop_sits_where_the_creeping_expert_stopped(self):
+        preserve_replay_globals(self)
         import nuplan_replay as replay
         replay._init(dict(d0=replay.DEFAULT_D0))
         times = np.arange(0., 21., .1)

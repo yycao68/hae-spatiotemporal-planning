@@ -54,7 +54,7 @@ class CoupledAsyncHAE:
     def __init__(self, model, v_des=16.7):
         self.m = model
         self.v_des = v_des
-        self.qp = make_qp(model)                       # primary fast solver
+        self.qp = make_qp(model, prepare_backstop=False)   # primary fast solver (never backstops)
         # Cap the primary solve so an infeasible/false-infeasible cycle returns
         # quickly instead of grinding to max_iter: the loop must stay bounded.
         # The cap is an iteration count (PRIMARY_ITERS ~ 6 ms on the evaluation
@@ -63,11 +63,15 @@ class CoupledAsyncHAE:
         # backstop=False exists only on the direct backend: with QP_BACKEND =
         # 'cvxpy' (CoupledQP) every primary solve raised TypeError (full code
         # review 2026-11-27); the iteration cap is likewise direct-backend only.
+        # both backends take backstop=False (never block) and an iteration cap
+        # (fourteenth code review: on 'cvxpy' the primary fell through to the
+        # exact solver every failed cycle)
         import coupled_planner as _cp
-        direct = isinstance(self.qp, _cp.DirectCoupledOSQP)
-        self._fast_kw = {"backstop": False} if direct else {}
-        if direct:
+        self._fast_kw = {"backstop": False}
+        if isinstance(self.qp, _cp.DirectCoupledOSQP):
             self.qp.prob.update_settings(max_iter=self.PRIMARY_ITERS)
+        else:
+            self.qp.osqp_max_iter = self.PRIMARY_ITERS
         # off-loop oracle: the synchronous stack, used only to DETERMINE which
         # level resolves a hard cycle and to recover its trajectory + timing.
         self._oracle = CoupledSingleStageHAE(model, v_des)
@@ -133,7 +137,7 @@ class CoupledAsyncHAE:
             # backstop=False exists only on the direct backend (CoupledQP has no
             # such argument: TypeError with QP_BACKEND = 'cvxpy'; b97f429 missed this)
             _, X = merge_topology(self.qp, scn, ego_s, t0, x6, target, self.m, v_des,
-                                  backstop="backstop" not in self._fast_kw)
+                                  backstop=False)
             if X is not None:
                 score = X[1, min(14, self.m.N)]        # planned speed (maximize)
                 if best is None or score > best[0]:

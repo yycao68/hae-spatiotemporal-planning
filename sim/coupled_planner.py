@@ -172,8 +172,8 @@ def obj_constant(N, w_v, w_l, ref_v, l_target):
     return N * (w_v * ref_v ** 2 + w_l * l_target ** 2)
 
 
-def make_qp(model, **kw):
-    return (DirectCoupledOSQP(model, **kw) if QP_BACKEND == "direct"
+def make_qp(model, prepare_backstop=True, **kw):
+    return (DirectCoupledOSQP(model, prepare_backstop=prepare_backstop, **kw) if QP_BACKEND == "direct"
             else CoupledQP(model, **kw))
 
 
@@ -212,7 +212,10 @@ class CoupledQP:
         self.s_min_tail = cp.Parameter(max(N - k_hard, 1))      # whole-horizon lower bound on the soft tail
         self.jl_abs_max = cp.Parameter(nonneg=True)      # steering-rate feasibility cap
 
-        cons = [self.X[:, 0] == self.x0, self.X[1] >= 0., self.X[1] <= v_max,
+        # speed limits on the PREDICTED states: X[1, 0] is the fixed entry, which a
+        # plan accepted to ROLLOUT_TOL can leave at v = -3e-3; binding it made the
+        # next QP infeasible by construction (fourteenth code review)
+        cons = [self.X[:, 0] == self.x0, self.X[1, 1:] >= 0., self.X[1, 1:] <= v_max,
             self.X[2] >= self.amin, self.X[2] <= self.amax,
             cp.abs(self.X[5]) <= self.alat_abs_max,
             cp.abs(self.X[2]) + cp.abs(self.X[5]) <= self.budget]
@@ -250,6 +253,12 @@ class CoupledQP:
 
         self.prob = cp.Problem(cp.Minimize(cost), cons)
         assert self.prob.is_dpp(), "coupled QP must be DPP for parameter reuse"
+        # The exact solver gets its OWN Problem over the same variables, parameters
+        # and constraints: CVXPY keeps one compiled chain per problem, so switching
+        # one problem between OSQP and Clarabel re-canonicalized on every switch
+        # (~0.2 s each way, inside the cycle; fourteenth code review).
+        self.prob_exact = cp.Problem(cp.Minimize(cost), cons)
+        self.osqp_max_iter = 6000
 
     @staticmethod
     def w(x):
@@ -315,7 +324,9 @@ class CoupledQP:
         return np.isfinite(viol) and viol <= 5e-3
 
     def solve(self, x0_6, s_lb, s_ub, l_target, ref_v,
-              amin=-5.0, c_hae=None, s_lb_hard=None):
+              amin=-5.0, c_hae=None, s_lb_hard=None, backstop=True, exact_only=False):
+        """OSQP first (unless exact_only), then the exact solver (unless
+        backstop=False: the async primary, which must never block)."""
         N = self.N
         x0_6 = np.asarray(x0_6, float)
         # Finite corridor bounds: the BIG=1e4 sentinels wreck OSQP's scaling and
@@ -339,30 +350,34 @@ class CoupledQP:
         self._set_bounds(self._bounds_tight)
 
         t0 = time.perf_counter()
-        # First-order OSQP: fast path, with tight infeasibility tolerances so it is
-        # reluctant to declare a false-infeasible, and accept-by-residual (trust the
-        # validated trajectory, not the status flag).
-        try:
-            self.prob.solve(solver=cp.OSQP, warm_start=True,
-                            eps_abs=5e-4, eps_rel=5e-4, max_iter=6000, polish=True,
-                            eps_prim_inf=1e-8, eps_dual_inf=1e-8)
-        except cp.error.SolverError:
-            # no solution from this solve: the variables still hold the previous
-            # solve's values (this problem is cached and shared across planners,
-            # windows and episodes), which must not be rolled out as this cycle's
-            # plan (before 2026-11-26 they were)
-            self.X.value = None; self.U.value = None
-        if self._residual_ok(self.X.value, s_lb, s_ub):
-            self.obj_val = float(self.prob.objective.value) + self._obj_const()   # of the rolled-out plan
-            return self.X.value, "optimal", time.perf_counter() - t0
+        if not exact_only:
+            # First-order OSQP: fast path, with tight infeasibility tolerances so it
+            # is reluctant to declare a false-infeasible, and accept-by-residual
+            # (trust the validated trajectory, not the status flag).
+            try:
+                self.prob.solve(solver=cp.OSQP, warm_start=True,
+                                eps_abs=5e-4, eps_rel=5e-4, max_iter=self.osqp_max_iter, polish=True,
+                                eps_prim_inf=1e-8, eps_dual_inf=1e-8)
+            except cp.error.SolverError:
+                # no solution from this solve: the variables still hold the
+                # previous solve's values (this problem is cached and shared across
+                # planners, windows and episodes), which must not be rolled out as
+                # this cycle's plan (before 2026-11-26 they were)
+                self.X.value = None; self.U.value = None
+            if self._residual_ok(self.X.value, s_lb, s_ub):
+                self.obj_val = float(self.prob.objective.value) + self._obj_const()   # of the rolled-out plan
+                return self.X.value, "optimal", time.perf_counter() - t0
+            if not backstop:
+                self.obj_val = np.inf
+                return None, "infeasible_fast", time.perf_counter() - t0
         # Fallback to the exact (SCS) solver: OSQP can mis-flag this larger coupled
         # QP as infeasible at states an exact solver handles. Only after SCS also
         # fails do we treat the cycle as genuinely infeasible.
         try:
             if BACKSTOP_SOLVER == "clarabel":
-                self.prob.solve(solver=cp.CLARABEL)
+                self.prob_exact.solve(solver=cp.CLARABEL)
             else:
-                self.prob.solve(solver=cp.SCS, eps=1e-4, max_iters=20000)
+                self.prob_exact.solve(solver=cp.SCS, eps=1e-4, max_iters=20000)
         except cp.error.SolverError:
             self.obj_val = np.inf
             return None, "solver_error", time.perf_counter() - t0
@@ -371,7 +386,7 @@ class CoupledQP:
             self.obj_val = float(self.prob.objective.value) + self._obj_const()   # of the rolled-out plan
             return self.X.value, f"optimal_{BACKSTOP_SOLVER}", dt     # optimal_scs / optimal_clarabel
         self.obj_val = np.inf
-        status = self.prob.status
+        status = self.prob_exact.status
         return None, ("residual_violation" if status in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) else status), dt
 
 
@@ -385,7 +400,8 @@ class DirectCoupledOSQP:
     OSQP_INF = 1e30
 
     def __init__(self, model, k_hard=10, v_max=33.33, a_max=3.0,
-                 j_max=5.0, jl_max=8.0, w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3, *, solver=None):
+                 j_max=5.0, jl_max=8.0, w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3, *, solver=None,
+                 prepare_backstop=True):
         import osqp
         self.m = model
         N = model.N
@@ -397,7 +413,8 @@ class DirectCoupledOSQP:
         self._bk = None                       # CVXPY backstop, attached on first use
         self._bk_kw = dict(k_hard=k_hard, v_max=v_max, a_max=a_max, j_max=j_max,
                            jl_max=jl_max, w_v=w_v, w_l=w_l, w_j=w_j, w_slack=w_slack)
-        self._backstop_problem()              # build + compile now, outside any cycle
+        if prepare_backstop:                  # build + compile now, outside any cycle
+            self._backstop_problem()          # (not for a QP that never uses it)
         self.obj_val = np.inf
         Ad = sp.block_diag([model.A, model.A]).toarray()
         Bd = sp.block_diag([model.B, model.B]).toarray()
@@ -442,6 +459,8 @@ class DirectCoupledOSQP:
         self.r_budget = []                    # 4 |a_s| +- |a_l| rows per step
         self.r_lat_accel = []
         self.r_lat_jerk = []
+        self.r_speed0 = r                     # k = 0 speed row (relaxed to the entry, solve())
+        self.v_max = v_max
         for k in range(N + 1):
             add([(xi(k) + 1, 1.0)], 0.0, v_max)
             self.r_accel.append(r); add([(xi(k) + 2, 1.0)], -5.0, a_max)
@@ -568,6 +587,9 @@ class DirectCoupledOSQP:
             q[self.iq_sig] = self.w_slack
         l, u = self.l, self.u
         l[self.r_init:self.r_init + 6] = x0_6; u[self.r_init:self.r_init + 6] = x0_6
+        # the fixed entry speed may be the -3e-3 an accepted plan left (fourteenth
+        # code review: 0 <= v at k = 0 made the next QP infeasible by construction)
+        l[self.r_speed0] = min(0.0, float(x0_6[1])); u[self.r_speed0] = max(self.v_max, float(x0_6[1]))
         alat_cap, jlat_cap = steering_caps(x0_6, ref_v, self.jl_nominal)
         l[self.r_lat_jerk] = -jlat_cap; u[self.r_lat_jerk] = jlat_cap
         args = (x0_6, amin, self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
@@ -634,7 +656,7 @@ class DirectCoupledOSQP:
         if bk is None:
             bk = CoupledQP(self.m, **self._bk_kw)
             free = np.full(self.m.N, 1e4)
-            bk.solve(np.array([0., 10., 0., 0., 0., 0.]), -free, free, 0., 10.)
+            bk.solve(np.array([0., 10., 0., 0., 0., 0.]), -free, free, 0., 10., exact_only=True)
             _BACKSTOP_CACHE[key] = bk
         return bk
 
@@ -652,8 +674,12 @@ class DirectCoupledOSQP:
             # depended on the order in which a worker processed them (found
             # 2026-11-26 when a matrix contact did not reproduce in isolation).
             bk.prob._solver_cache = {}
+            bk.prob_exact._solver_cache = {}
             self._bk = bk
-        Xb, st, _ = self._bk.solve(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, s_lb_hard)
+        # straight to the exact solver: the CVXPY-OSQP stage re-ran the QP the
+        # direct OSQP fast path had just failed (fourteenth code review)
+        Xb, st, _ = self._bk.solve(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, s_lb_hard,
+                                   exact_only=True)
         self.obj_val = self._bk.obj_val
         return Xb, st, time.perf_counter() - t0
 
@@ -743,9 +769,7 @@ def merge_topology(qp, scn, ego_s, t0, x6, target, model, ref_v, backstop=True,
     N = model.N
     rear = (l_now, reach_max(x6[:3], model))
     path = None                 # planned lateral path for the footprint test (build_homotopy)
-    # backstop=False is forwarded only when requested (direct backend only:
-    # CoupledQP.solve has no such argument, so its callers pass backstop=True)
-    kw = {} if backstop else {"backstop": False}
+    kw = {} if backstop else {"backstop": False}   # both backends take the flag
     for _ in range(max_iter):
         homo = build_homotopy(scn, ego_s, t0, target, model,
                               current_lane=cur, merge_step=m, rear=rear,
@@ -808,6 +832,8 @@ class CoupledSingleStage:
         self.m = model
         self.v_des = v_des
         self.qp = make_qp(model)
+        # the CVXPY backend compiles on its first solve (cvxpy QP_BACKEND only)
+        self.FIRST_SOLVE_COMPILES = isinstance(self.qp, CoupledQP)
         self.max_escape_level = 0
         self.stagnation = 0
         self.last_s = None

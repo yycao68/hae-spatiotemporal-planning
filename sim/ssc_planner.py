@@ -136,6 +136,11 @@ class _AxisBezierQP:
             c = lambda j: i * nc + j
             if v_box is not None:
                 for j in range(DEG):
+                    if i == 0 and j < 2:
+                        # the first two velocity control points are fixed by the
+                        # entry state (w0 = v0, w1 = v0 + h a0 / (DEG - 1));
+                        # relaxed in solve
+                        self.r_v_entry = getattr(self, "r_v_entry", []) + [len(rows)]
                     add(DEG / h * (e[c(j + 1)] - e[c(j)]), *v_box)
             for j in range(DEG - 1):
                 self.r_acc.append(len(rows)); self.t_acc.append(i * h + j * h / (DEG - 2))
@@ -162,6 +167,14 @@ class _AxisBezierQP:
         l, u = self.l0.copy(), self.u0.copy()
         for order, r in enumerate(self.r_init):
             l[r] = u[r] = x0[order]
+        # the first velocity control point equals the entry speed, which a plan
+        # accepted to tolerance can leave slightly negative: its box must admit it
+        # (fourteenth code review; the coupled QPs relax their k = 0 speed row too)
+        rows_v = getattr(self, "r_v_entry", [])
+        if rows_v:
+            implied = (float(x0[1]), float(x0[1]) + self.h * float(x0[2]) / (DEG - 1))
+            for r, w in zip(rows_v, implied):
+                l[r] = min(l[r], w); u[r] = max(u[r], w)
         # an entry acceleration outside the comfort box (e.g. -8 after the fallback
         # stop) is relaxed along the jerk-limited recovery envelope a0 +- j_max * t
         # at every acceleration control point, as the coupled QP's accel_floor.
