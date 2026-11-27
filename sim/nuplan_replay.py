@@ -774,17 +774,22 @@ def replay(planner, scn, meta):
     statuses, bk_ms = [], []
     qp = getattr(planner, "qp", None)
     n_bk = [0]
-    if qp is not None and hasattr(qp, "_backstop"):
-        orig_bk = qp._backstop
-
-        def counted(*a, **k):
+    # exact (backstop) solves: on the planner's QP, and for async HAE on its
+    # off-loop oracle's QP (the primary never calls the backstop, so before
+    # 2026-11-26 async_hae's backstop share was structurally 0). For async these
+    # solves are off the control loop; iterations below count the primary only.
+    oracle_qp = getattr(getattr(planner, "_oracle", None), "qp", None)
+    for solver in (qp, oracle_qp):
+        if solver is None or not hasattr(solver, "_backstop"):
+            continue
+        def counted(*a, _orig=solver._backstop, **k):
             n_bk[0] += 1
             tb = time.perf_counter()
-            out = orig_bk(*a, **k)
+            out = _orig(*a, **k)
             if cycle_index > 0:
                 bk_ms.append((time.perf_counter() - tb) * 1e3)
             return out
-        qp._backstop = counted
+        solver._backstop = counted
     it_acc = [0]
     if qp is not None and hasattr(qp, "prob") and hasattr(qp.prob, "solve"):
         orig_solve = qp.prob.solve

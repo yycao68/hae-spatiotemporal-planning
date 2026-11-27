@@ -769,6 +769,24 @@ class ReplayHelpers(unittest.TestCase):
         furthest = x[held].max() - x[np.isclose(times, 1.)][0]             # window frame: s = 0 at t0
         self.assertAlmostEqual(scn.stops[0].s - replay.lon_margin() - .5, furthest, delta=0.05)
 
+    def test_async_backstop_solves_are_counted(self):
+        import nuplan_replay as replay
+        from async_coupled_planner import CoupledAsyncHAE
+        from test_async_regressions import ReplayRegressionTests
+        helper = ReplayRegressionTests()
+        scene, meta = helper.window({})
+        planner = CoupledAsyncHAE(MODEL)
+        calls = []
+        def fake_backstop(*a, **k):
+            calls.append(1); return None, "infeasible", 0.
+        planner._oracle.qp._backstop = fake_backstop
+        def plan(view, lon, lat, now):
+            planner._oracle.qp._backstop(None)                         # an off-loop exact solve
+            return (np.array([[lon[0] + 2 * .2, 2., 0.]]), np.zeros((1, 3)), {'latency_ms': 0.})
+        planner.plan = plan
+        result = replay.replay(planner, scene, meta)
+        self.assertTrue(any(result["backstop"]))
+
     def test_margin_violation_thresholds(self):
         from nuplan_analysis import margin_violation, GAP_MIN, TTC_MIN
         self.assertFalse(margin_violation(dict(min_gap=GAP_MIN, min_ttc=TTC_MIN)))
