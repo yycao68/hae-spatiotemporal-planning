@@ -755,6 +755,26 @@ class PrototypeTiming(unittest.TestCase):
         self.assertIn("speedup (median): 2.0x", out.getvalue())          # the slow SCS solves excluded
 
 
+class BicycleStopHold(unittest.TestCase):
+    def test_planned_stop_holds_the_brake(self):
+        import bicycle_closed_loop as B
+        from planners import brake_primitive
+        def plan(scn, lon, lat, t):                                    # L4 stop from the current state
+            return brake_primitive(MODEL, lon, -8., 8.), np.tile([lat[0], 0., 0.], (MODEL.N, 1)), {}
+        scn = Scenario("E_stop", 0., 3., [], False, sim_T=3.0)
+        original, plants, xs = B.BicyclePlant.__init__, [], []
+        def tilted(plant, *a, **k):
+            original(plant, *a, **k); plant.theta = 0.2                  # road speed is v * cos(theta)
+            plants.append(plant)
+        step = B.BicyclePlant.step
+        def record(plant, *a, **k):
+            out = step(plant, *a, **k); xs.append(plant.x); return out
+        with patch.object(B.BicyclePlant, '__init__', tilted), patch.object(B.BicyclePlant, 'step', record):
+            B.rollout_bicycle(SimpleNamespace(plan=plan), scn)
+        self.assertEqual(plants[0].v, 0.)                                # held at rest
+        self.assertLess(xs[-1] - xs[len(xs) // 2], 1e-6)                 # no creep in the second half
+
+
 class Reachability(unittest.TestCase):
     def test_closed_form_stop_distance_matches_numeric(self):
         import reachability as R

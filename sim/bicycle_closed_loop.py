@@ -109,7 +109,11 @@ def rollout_bicycle(planner, scn, dt=DT_EXEC):
             if moving > 0.:
                 _, _, util = plant.step(a_cmd, delta_cmd, moving, substeps=1)
             if moving < h:
-                _, _, hold_util = plant.step(0., delta_cmd, h - moving, substeps=1)
+                # after the planned stop: the brake is held (the plant does not
+                # reverse), so a residual speed -- the plant tracks the road-frame
+                # speed through cos(theta) -- is stopped instead of rolling on at
+                # a = 0 (before 2026-11-26)
+                _, _, hold_util = plant.step(-A_FRICTION, delta_cmd, h - moving, substeps=1)
                 util = max(util, hold_util)
             tj = t + (j + 1) * h
             for ob in scn.obstacles:
