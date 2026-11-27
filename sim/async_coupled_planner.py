@@ -215,9 +215,15 @@ class CoupledAsyncHAE:
             # solve would also succeed for N_clear consecutive cycles (hysteresis).
             if self.mode > 0:
                 Xn, bn = self._fast_solve(scn, X0_lon, t0, x6, 0, v_des)
+                # "not slow" is the L2 condition only (L2 was adopted because the
+                # nominal plan was slow); L1 / L3 leave once nominal is feasible and
+                # not stalled -- a slow nominal then re-triggers the L2 escape.
+                # Before 2026-11-26 L3 (target speed 0) was never left behind a slow
+                # leader with the adjacent lane blocked: the ego braked to a stop
+                # behind a moving car while synchronous HAE followed it.
                 nominal_ok = (Xn is not None and not bn
                               and not self._stalled(scn, X0_lon, X0_lat, t0, Xn)
-                              and not self._slow_progress(scn, Xn, v_des))
+                              and (self.mode != 2 or not self._slow_progress(scn, Xn, v_des)))
                 if nominal_ok:
                     self.clear_cycles += 1
                     if self.clear_cycles >= 5:

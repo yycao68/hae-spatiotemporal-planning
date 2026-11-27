@@ -515,6 +515,24 @@ class AsyncTriggers(unittest.TestCase):
             self.assertEqual(cycle(.4), 'hold_brake')
         self.assertEqual(oracle.call_count, 2)
 
+    def test_l3_is_left_behind_a_slow_leader(self):
+        self.p.mode = 3
+        with patch.object(self.p, '_fast_solve', return_value=(self._plan(6.), False)), \
+                patch.object(self.p, '_stalled', return_value=False), \
+                patch.object(self.p, '_slow_progress', return_value=True):
+            for _ in range(5):
+                self.p.plan(scene([], allow_lc=True), np.array([0., 6., 0.]), np.zeros(3), 0.)
+        self.assertEqual(self.p.mode, 0)
+
+    def test_l2_is_kept_while_nominal_is_slow(self):
+        self.p.mode = 2
+        with patch.object(self.p, '_fast_solve', return_value=(self._plan(6.), False)), \
+                patch.object(self.p, '_stalled', return_value=False), \
+                patch.object(self.p, '_slow_progress', return_value=True):
+            for _ in range(6):
+                self.p.plan(scene([], allow_lc=True), np.array([0., 6., 0.]), np.zeros(3), 0.)
+        self.assertEqual(self.p.mode, 2)
+
     def test_cooldown_suppresses_progress_relaunch(self):
         self.p.cooldown = 3
         with patch.object(self.p, '_fast_solve', return_value=(self._plan(1.), False)), \
