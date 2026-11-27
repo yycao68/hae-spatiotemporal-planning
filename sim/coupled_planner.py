@@ -29,7 +29,7 @@ from common import TripleIntegrator, LON_MARGIN, LANE_WIDTH
 from scenarios import (enumerate_homotopies, build_homotopy, homotopy_builders,
                        nearest_lane, corridor_lane, lane_clear_dist, reach_max,
                        EGO_LANE, ADJ_LANE)
-from planners import brake_primitive, coast_trajectory, lateral_settle
+from planners import brake_primitive, coast_trajectory, lateral_stop_ramps, settle_or_brake
 
 BIG = 1e4
 RESID_TOL = 0.2               # max hard-row violation of an unconverged OSQP iterate (m, m/s, m/s^2)
@@ -676,7 +676,7 @@ class CoupledSingleStage:
 
         if X is None:
             lon_traj = coast_trajectory(self.m, X0_lon)
-            lat_traj = lateral_settle(self.m, X0_lat, lon_traj)
+            lon_traj, lat_traj = settle_or_brake(self.m, X0_lon, X0_lat, lon_traj)
         else:
             lon_traj, lat_traj = _split(X)
         info["homotopy"] = homo.name
@@ -791,7 +791,7 @@ def coupled_brake(model, lon_state, lat_state):
     braking: at 16.7 m/s the stop took 36.7-40.1 m instead of 25.45 m even for
     |v_l| = 0.1 m/s. Both accelerations are linear within a step, so the budget
     holds between grid points too. The heading bound |v_l| <= HEADING_TAN * v_s
-    is checked on the grid; if no lateral ramp meets the limits, brake along the
+    is checked over each constant-jerk interval; if no ramp meets the limits, brake along the
     instantaneous heading (below). That branch can reset a normal acceleration at
     entry; it does not certify jerk continuity across that reset.
     """
@@ -805,24 +805,22 @@ def coupled_brake(model, lon_state, lat_state):
     accel = np.array([lon_state[2], lat_state[2]])
     alat_cap, jlat_cap = steering_caps(np.r_[lon_state, lat_state], 0.0, 8.0)
     a_lat_max = min(A_LAT_STOP, alat_cap)
-    dt, N = model.dt, model.N
-    for steps in range(1, N // 2 + 1):
-        duration = steps * dt
-        peak = -velocity[1] / duration - accel[1] / 2      # lateral ramp a -> peak -> 0
-        first = (peak - accel[1]) / duration
-        second = -peak / duration
-        if abs(peak) > a_lat_max or max(abs(first), abs(second)) > jlat_cap + 1e-12:
-            continue
-        jl = np.zeros(N)
-        jl[:steps] = first
-        jl[steps:2 * steps] = second
-        lat = model.propagate(np.asarray(lat_state, float), jl)
-        lat[2 * steps - 1:, 0] = lat[2 * steps - 1, 0]
-        lat[2 * steps - 1:, 1:] = 0.0
+    for lat in lateral_stop_ramps(model, lat_state, a_lat_max, jlat_cap):
         lon = _budget_brake(model, lon_state, lat[:, 2])
         if lon is None:
             continue
         if np.any(np.abs(lat[:, 1]) > HEADING_TAN * lon[:, 1] + 1e-10):
+            continue
+        prior_lat = np.vstack((lat_state, lat[:-1]))
+        moving = lon[:, 1] > 0.
+        if np.any(abs(prior_lat[~moving, 1:]) > 1e-10):
+            continue
+        prior_lon = np.vstack((lon_state, lon[:-1]))
+        # The middle Bernstein control of quadratic velocity is v0 + dt*a0/2.
+        control_lat = prior_lat[moving, 1] + model.dt / 2 * prior_lat[moving, 2]
+        control_lon = prior_lon[moving, 1] + model.dt / 2 * prior_lon[moving, 2]
+        if abs(velocity[1]) > HEADING_TAN * velocity[0] + 1e-10 or np.any(
+                abs(control_lat) > HEADING_TAN * control_lon + 1e-10):
             continue
         return lon, lat
 

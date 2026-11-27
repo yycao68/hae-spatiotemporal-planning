@@ -9,7 +9,8 @@ from common import TripleIntegrator
 from bicycle_closed_loop import BicyclePlant, _road_velocity
 from ssc_planner import SSCPlanner
 from coupled_planner import coupled_brake
-from planners import brake_primitive
+from planners import DecoupledBaseline, brake_primitive, lateral_settle
+from scenarios import make_scenario_E
 
 
 class AsyncRegressionTests(unittest.TestCase):
@@ -32,6 +33,28 @@ class AsyncRegressionTests(unittest.TestCase):
         lon, lat = coupled_brake(self.model, self.lon, self.lat)
         np.testing.assert_array_equal(lon, brake_primitive(self.model, self.lon, -8., 8.))
         np.testing.assert_array_equal(lat, np.zeros((self.model.N, 3)))
+
+    def test_decoupled_failed_axes_share_aeb_budget(self):
+        planner = DecoupledBaseline(self.model)
+        planner.aeb_latched = True
+        with patch.object(planner.lat, 'solve', return_value=(None, None, None)), \
+                patch.object(planner.lon, 'solve', return_value=(None, None, None)):
+            lon, lat, info = planner.plan(make_scenario_E(), np.array([0., 12., -7.]),
+                                          np.array([0., 1., 0.]), 0.)
+        self.assertTrue(info['aeb'])
+        self.assertLessEqual(max(abs(lon[:, 2]) + abs(lat[:, 2])), 8. + 1e-10)
+
+    def test_lateral_settle_integrates_through_velocity_reversal(self):
+        initial = np.array([0., .03, -3.])
+        lat = lateral_settle(self.model, initial)
+        jerks = np.diff(np.r_[initial[2], lat[:, 2]]) / self.model.dt
+        self.assertLessEqual(max(abs(jerks)), 8. + 1e-10)
+        np.testing.assert_allclose(lat, self.model.propagate(initial, jerks), atol=1e-10)
+        np.testing.assert_allclose(lat[-1, 1:], 0., atol=1e-10)
+
+    def test_substep_stop_brakes_along_heading(self):
+        lon, lat = coupled_brake(self.model, [0., .25, 0.], [0., .04, 0.])
+        np.testing.assert_allclose(lat, (.04 / .25) * lon, atol=1e-10)
 
     def test_solver_residue_uses_certified_law(self):
         # SSC's lane-keeping Bezier output carries |v_l| ~ 1e-12 (G1/G2 regression)

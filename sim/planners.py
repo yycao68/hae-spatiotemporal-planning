@@ -220,34 +220,43 @@ def coast_trajectory(model, X0):
     return traj
 
 
+def lateral_stop_ramps(model, initial, accel_limit, jerk_limit):
+    """Yield grid-aligned ramps from the entry acceleration to a peak and then rest."""
+    for steps in range(1, model.N // 2 + 1):
+        duration = steps * model.dt
+        peak = -initial[1] / duration - initial[2] / 2
+        first = (peak - initial[2]) / duration
+        second = -peak / duration
+        if abs(peak) > accel_limit or max(abs(first), abs(second)) > jerk_limit + 1e-12:
+            continue
+        jerk = np.zeros(model.N)
+        jerk[:steps] = first
+        jerk[steps:2 * steps] = second
+        lat = model.propagate(initial, jerk)
+        lat[2 * steps - 1:, 0] = lat[2 * steps - 1, 0]
+        lat[2 * steps - 1:, 1:] = 0.0
+        yield lat
+
+
 def lateral_settle(model, X0_lat, lon_traj=None, a_lat=3.0, j_lat=8.0, budget=8.0):
-    """Lateral fallback when only the lateral plan is missing (decoupled path QP
-    failure, coupled coast): continue from the entry lateral state and brake the
-    lateral velocity to zero with |a_l| <= a_lat, |j_l| <= j_lat and
-    |a_s| + |a_l| <= budget against the given longitudinal plan; once the ego has
-    stopped longitudinally it cannot move sideways. Before 2026-11-26 these
-    fallbacks returned [l0, 0, 0], erasing lateral motion in one step."""
-    pl, vl, al = (float(x) for x in X0_lat[:3])
-    lat = np.zeros((model.N, 3))
-    h = model.dt / 20
-    for k in range(model.N):
-        a_s = 0.0 if lon_traj is None else float(lon_traj[k, 2])
-        moving = lon_traj is None or float(lon_traj[k, 1]) > 0.0
-        for _ in range(20):
-            if not moving or (vl == 0.0 and al == 0.0):
-                vl = al = 0.0
+    """Return a compatible lateral stop, or None when the axes must brake together."""
+    for lat in lateral_stop_ramps(model, X0_lat, a_lat, j_lat):
+        if lon_traj is not None:
+            if np.any(abs(lat[:, 2]) + abs(lon_traj[:, 2]) > budget + 1e-10):
                 continue
-            a_des = -np.sign(vl) * min(a_lat, max(0.0, budget - abs(a_s)),
-                                       np.sqrt(2.0 * j_lat * abs(vl)))
-            jl = float(np.clip((a_des - al) / h, -j_lat, j_lat))
-            vl_n = vl + al * h + 0.5 * jl * h ** 2
-            if vl != 0.0 and np.sign(vl_n) != np.sign(vl):   # lateral velocity reaches zero
-                pl += 0.5 * vl * h; vl = al = 0.0
+            prior = np.vstack((X0_lat, lat[:-1]))
+            if np.any(abs(prior[lon_traj[:, 1] <= 0., 1:]) > 1e-10):
                 continue
-            pl += vl * h + 0.5 * al * h ** 2 + jl * h ** 3 / 6.0
-            vl, al = vl_n, al + jl * h
-        lat[k] = [pl, vl, al]
-    return lat
+        return lat
+    return None
+
+
+def settle_or_brake(model, lon_state, lat_state, lon):
+    lat = lateral_settle(model, lat_state, lon)
+    if lat is not None or lon is None:
+        return lon, lat
+    from coupled_planner import coupled_brake
+    return coupled_brake(model, lon_state, lat_state)
 
 
 # --------------------------------------------------------------------------- #
@@ -319,8 +328,6 @@ class DecoupledBaseline:
         lat_traj, _, _ = self.lat.solve(
             X0_lat, l_ref, np.zeros(self.m.N),
             np.full(self.m.N, -BIG), np.full(self.m.N, BIG), soft=False)
-        if lat_traj is None:
-            lat_traj = lateral_settle(self.m, X0_lat)
         # ---- stage 2: speed (time-blind swept SL corridor in committed lane) ----
         homo = build_homotopy(scn, ego_s, t0, l_commit, self.m, swept=True,
                               ego_l=float(X0_lat[0]))     # same alongside rule as the others
@@ -341,6 +348,8 @@ class DecoupledBaseline:
                 status = "aeb_fallback"
         else:
             self.aeb_latched = False
+        if lat_traj is None:
+            lon_traj, lat_traj = settle_or_brake(self.m, X0_lon, X0_lat, lon_traj)
         info["status"] = status
         info["latency_ms"] = (time.perf_counter() - t_start) * 1e3
         return lon_traj, lat_traj, info
@@ -434,7 +443,7 @@ class SingleStage:
             X0_lat, l_ref, np.zeros(self.m.N),
             np.full(self.m.N, -BIG), np.full(self.m.N, BIG), soft=False)
         if lat_traj is None:
-            lat_traj = lateral_settle(self.m, X0_lat)
+            lon_traj, lat_traj = settle_or_brake(self.m, X0_lon, X0_lat, lon_traj)
 
         info["homotopy"] = homo.name
         info["status"] = status
