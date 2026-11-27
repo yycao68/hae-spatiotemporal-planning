@@ -884,6 +884,16 @@ class ReviewSmallFixes(unittest.TestCase):
             self.assertEqual(module.OUT, os.path.join(here, name))
 
 
+class GammaVsContact(unittest.TestCase):
+    def test_outside_gamma_is_not_necessarily_a_contact(self):
+        from reachability import certified_stop, contact_unavoidable, worst_stop_distance
+        from common import LON_HALF
+        gap = worst_stop_distance(10.) + LON_HALF + 1.            # between the two boundaries
+        self.assertFalse(certified_stop(gap, 10.))
+        self.assertFalse(contact_unavoidable(gap, 10.))
+        self.assertTrue(contact_unavoidable(worst_stop_distance(10.) + LON_HALF - .1, 10.))
+
+
 class LatencyWarmup(unittest.TestCase):
     def test_first_cycle_of_each_episode_is_left_out_of_latency(self):
         import benchmark

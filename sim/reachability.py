@@ -99,8 +99,19 @@ def nominal_stop_distance(v0, a0=0.0):
 
 
 def g_star(v0, a0=0.0):
-    """Boundary of Gamma_eps: g0 >= D_wc(v0, a0) + L + eps."""
+    """Boundary of Gamma_eps: g0 >= D_wc(v0, a0) + L + eps, with the planning
+    margin L = L_MARG (bumper gap 2 m), not the contact distance: outside Gamma a
+    full stop may still avoid contact (see contact_unavoidable)."""
     return worst_stop_distance(v0, a0) + L_MARG + EPS
+
+
+def contact_unavoidable(gap, speed, accel=0.0):
+    """Contact cannot be avoided by the worst-case stop: the centre-to-centre gap is
+    below D_wc + LON_HALF (the contact distance). Gamma (certified_stop) adds the
+    planning margin L_MARG = 6.5 instead, so between the two neither a certified
+    stop nor an unavoidable contact holds (full code review 2026-11-27, finding 10)."""
+    from common import LON_HALF
+    return gap < worst_stop_distance(speed, accel) + LON_HALF
 
 
 def gamma_boundary(vgrid, a0=0.0):

@@ -1,4 +1,13 @@
 """
+LEGACY NOTE (2026-11-27): only DecoupledBaseline and the shared helpers here
+(AxisQP, brake_primitive, coast_trajectory, settle_or_brake, lateral_settle, ...)
+feed the paper results. The per-axis SingleStage / SingleStageHAE /
+SoftConstrained / SingleFallback planners are legacy (README) and are NOT kept to
+the coupled planners' rules: no |a_s| + |a_l| budget (lateral box +-8), no
+whole-horizon follower bound for lane changes (Homotopy.s_lb_hard), no own-lane
+follower cap (rear) or alongside rule in the L2 / L3 corridors. Full code review
+2026-11-27, findings 4 / 5 / 9 -- left as is by the user's choice.
+
 Three planners that share the SAME vehicle model and corridor front-end, so that
 the only thing being compared is the optimization architecture:
 

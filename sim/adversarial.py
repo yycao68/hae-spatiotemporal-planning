@@ -184,7 +184,10 @@ def monte_carlo(n=24, seed=7):
 if __name__ == "__main__":
     # F : lead always visible but slam is a surprise (constant-v prediction).
     # G1: ghost revealed at t=0.4 s with enough room -> inside Gamma (safe stop).
-    # G2: same ghost revealed too close -> outside Gamma (collision unavoidable).
+    # G2: same ghost revealed too close -> outside Gamma. Gamma uses the PLANNING
+    # margin L = 6.5 (2 m bumper gap); contact needs gap < D_wc + LON_HALF (4.5),
+    # so "outside Gamma" is not "collision unavoidable" for gaps in
+    # [D_wc + 4.5, D_wc + 6.5) (reachability.contact_unavoidable; review 2026-11-27).
     cases = [("F",  make_F(),     {},       1.0),   # slam event at t_cut=1.0 s
              ("G1", make_G(29.0), {0: 0.4}, 0.4),   # ghost revealed at 0.4 s, inside Gamma
              ("G2", make_G(25.0), {0: 0.4}, 0.4)]   # ghost revealed at 0.4 s, outside Gamma
