@@ -32,18 +32,26 @@ np.seterr(all="ignore")
 m = TripleIntegrator(N=40, dt=0.2)
 SCN = [("A", make_scenario_A), ("B", make_scenario_B), ("C", make_scenario_C),
        ("D", make_scenario_D), ("E", make_scenario_E)]
-STATUS = collections.Counter()
+INSTANCES = []                      # per-instance status lists of the current table cell
 
 
 class CountingSSC(SSCPlanner):
-    """Counts the statuses of the episode's cycles; the harness's warm-up call (the first call on each
-    instance) is not counted."""
+    """Records the status of every cycle per instance. scenario_success warms up one
+    throwaway instance (a single call) and builds a fresh instance per episode, so
+    instances with a single call are the warm-up and are excluded. Before
+    2026-11-26 the first call of EVERY instance was skipped, i.e. each episode's
+    real t = 0 cycle (the per-episode warm-up it assumed was removed in 175b544)."""
     def plan(self, *a, **k):
         lon, lat, info = super().plan(*a, **k)
-        self._calls = getattr(self, "_calls", 0) + 1
-        if self._calls > 1:
-            STATUS[info["status"]] += 1
+        if not hasattr(self, "_statuses"):
+            self._statuses = []
+            INSTANCES.append(self._statuses)
+        self._statuses.append(info["status"])
         return lon, lat, info
+
+
+def episode_statuses():
+    return collections.Counter(s for st in INSTANCES if len(st) > 1 for s in st)
 
 
 def main():
@@ -51,11 +59,12 @@ def main():
     print(f"=== Table I, SSC (box {ssc_planner.H_SEG} s), 50 episodes ===", flush=True)
     t1 = {}
     for tag, fac in SCN:
-        STATUS.clear()
+        INSTANCES.clear()
         r = scenario_success(CountingSSC, fac, n_mc=50)
-        tot = sum(STATUS.values())
-        r["fallback_previous_pct"] = 100.0 * STATUS["fallback_previous"] / tot
-        r["fallback_stop_pct"] = 100.0 * STATUS["fallback_stop"] / tot
+        status = episode_statuses()
+        tot = sum(status.values())
+        r["fallback_previous_pct"] = 100.0 * status["fallback_previous"] / tot
+        r["fallback_stop_pct"] = 100.0 * status["fallback_stop"] / tot
         t1[tag] = r
         print(f"  {tag}: {r['rate']:5.1f}% [{r['ci'][0]:.0f}-{r['ci'][1]:.0f}] median peak jerk {r['median_jerk']:.2f}; "
               f"cycles on fallback: previous {r['fallback_previous_pct']:.0f}%, stop {r['fallback_stop_pct']:.0f}%", flush=True)

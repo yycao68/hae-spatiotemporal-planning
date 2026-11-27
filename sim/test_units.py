@@ -481,6 +481,17 @@ class SSCCorridor(unittest.TestCase):
         self.assertLess(s_hi[0], 12. - LON_MARGIN + 2.1)
 
 
+class SSCCompareCounting(unittest.TestCase):
+    def test_every_episode_cycle_is_counted_but_not_the_warm_up(self):
+        import ssc_compare
+        from baselines_ci import scenario_success
+        ssc_compare.INSTANCES.clear()
+        scenario_success(ssc_compare.CountingSSC, S.make_scenario_B, n_mc=2)
+        counted = sum(ssc_compare.episode_statuses().values())
+        cycles = 2 * int(S.make_scenario_B().sim_T / 0.2)
+        self.assertEqual(counted, cycles)
+
+
 class Reachability(unittest.TestCase):
     def test_closed_form_stop_distance_matches_numeric(self):
         import reachability as R
