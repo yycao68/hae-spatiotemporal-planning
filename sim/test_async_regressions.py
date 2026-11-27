@@ -39,14 +39,18 @@ class ReplayRegressionTests(unittest.TestCase):
         self.assertFalse(replay.expert_hits(agent, meta, .1))
 
     def test_backstop_timings_exclude_the_discarded_warmup_cycle(self):
-        qp = SimpleNamespace(_backstop=lambda: None)
-        def plan(view, lon, lat, now):
-            if now == 0.:
-                qp._backstop()
-            return np.array([lon]), np.array([lat]), {'latency_ms': 0.}
-        result = replay.replay(SimpleNamespace(qp=qp, plan=plan), *self.window({}))
-        self.assertFalse(any(result['backstop']))
-        self.assertEqual(result['backstop_ms'], [])
+        # the first cycle is discarded only for planners that compile on their
+        # first solve; for the others it is a real cycle and is counted
+        for compiles in (True, False):
+            qp = SimpleNamespace(_backstop=lambda: None)
+            def plan(view, lon, lat, now, qp=qp):
+                if now == 0.:
+                    qp._backstop()
+                return np.array([lon]), np.array([lat]), {'latency_ms': 0.}
+            planner = SimpleNamespace(qp=qp, plan=plan, FIRST_SOLVE_COMPILES=compiles)
+            result = replay.replay(planner, *self.window({}))
+            self.assertEqual(any(result['backstop']), not compiles)
+            self.assertEqual(len(result['backstop_ms']), 0 if compiles else 1)
 
     times = np.arange(0., 21., .1)
 

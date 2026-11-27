@@ -851,7 +851,7 @@ def replay(planner, scn, meta):
             n_bk[0] += 1
             tb = time.perf_counter()
             out = _orig(*a, **k)
-            if cycle_index > 0:
+            if cycle_index >= skip:
                 bk_ms.append((time.perf_counter() - tb) * 1e3)
             return out
         solver._backstop = counted
@@ -861,10 +861,19 @@ def replay(planner, scn, meta):
 
         def counted_solve(*a, **k):
             res = orig_solve(*a, **k)
-            it_acc[0] += int(getattr(res.info, "iter", 0))
+            # an OSQP result; with QP_BACKEND = 'cvxpy' prob is a cvxpy Problem
+            # whose solve returns a float (AttributeError before; 13th review)
+            info = getattr(res, "info", None)
+            it_acc[0] += int(getattr(info, "iter", 0)) if info is not None else 0
             return res
         qp.prob.solve = counted_solve
     bk_cycles = []
+    # The first cycle is left out of the latency / backstop / iteration statistics
+    # only for planners that compile on their first solve (FIRST_SOLVE_COMPILES:
+    # the CVXPY AxisQP decoupled baseline). For the others it is a real, often the
+    # hardest, cycle; dropping it for every planner biased their tails low
+    # (thirteenth code review; d915a93 fixed only the synthetic harness).
+    skip = 1 if getattr(planner, "FIRST_SOLVE_COMPILES", False) else 0
     for cycle_index in range(n):
         Xp, Lp = X_lon.copy(), X_lat.copy()
         before = n_bk[0]
@@ -1012,14 +1021,14 @@ def replay(planner, scn, meta):
                 other_contact=other is not None, other_info=other, min_gap=float(min_gap),
                 stop_violation=stop_viol is not None, stop_info=stop_viol,
                 hold_brake_cycles=int(n_hold_brake), aeb_cycles=int(n_aeb), standstill_l4_cycles=int(n_standstill),
-                min_ttc=float(min_ttc), statuses=statuses[1:], backstop_ms=bk_ms,
+                min_ttc=float(min_ttc), statuses=statuses[skip:], backstop_ms=bk_ms,
                 progress=float(s_hist[-1] / es[-1]) if es[-1] > 5.0 else None,
                 s_end=float(s_hist[-1]), s_err_end=float(s_hist[-1] - es[-1]),
                 v_rmse=float(np.sqrt(np.mean((v_hist - ev) ** 2))),
                 avg_v=float(v_hist.mean()), max_jerk=float(peak_jerk(np.r_[0.0, a_hist], DT_EXEC, speed=np.r_[scn.ego_v, v_hist])),
                 lane_changed=bool(np.max(np.abs(l_hist)) > 1.75),
-                levels=sorted(levels), lat_ms=lat[1:], backstop=bk_cycles[1:],
-                n_obs=n_obs[1:], iters=iters[1:])
+                levels=sorted(levels), lat_ms=lat[skip:], backstop=bk_cycles[skip:],
+                n_obs=n_obs[skip:], iters=iters[skip:])
 
 
 def make_planners(names):

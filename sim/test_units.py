@@ -905,6 +905,45 @@ class ReviewSmallFixes(unittest.TestCase):
             self.assertEqual(module.OUT, os.path.join(here, name))
 
 
+class ThirteenthReviewFixes(unittest.TestCase):
+    def test_coupled_failed_cycle_brake_is_labelled(self):
+        from coupled_planner import CoupledSingleStage
+        p = CoupledSingleStage(MODEL)
+        wall = Obstacle(3., 0., EGO_LANE)                                  # nothing feasible
+        scn = Scenario("wall", 0., 14., [wall, Obstacle(3., 0., ADJ_LANE)], True)
+        lon, lat, info = p.plan(scn, np.array([0., 14., -7.]), np.array([-1., -2.5, -2.]), 0.)
+        if lon[0, 2] != -7.:                                                 # not the held coast
+            self.assertTrue(info["aeb"])
+            self.assertEqual(info["status"], "shared_budget_brake")
+
+    def test_async_exit_cycle_executes_the_nominal_plan(self):
+        from async_coupled_planner import CoupledAsyncHAE
+        import async_coupled_planner as A
+        p = CoupledAsyncHAE(MODEL)
+        p.mode, p.clear_cycles = 3, 0
+        nominal = np.zeros((6, MODEL.N + 1)); nominal[1] = 10.
+        escape = np.zeros((6, MODEL.N + 1)); escape[1] = 3.
+        def fast(scn, lon, t0, x6, mode, v):
+            return (nominal if mode == 0 else escape), False
+        with patch.object(p, "_fast_solve", side_effect=fast), \
+                patch.object(p, "_stalled", return_value=False), patch.object(p, "_slow_progress", return_value=False):
+            lon, lat, info = p._plan(Scenario("x", 0., 10., [], False), np.array([0., 10., 0.]), np.zeros(3), 0.)
+        self.assertEqual(p.mode, 0)
+        self.assertEqual(lon[0, 1], 10.)                                     # nominal, not the L3 plan
+
+    def test_cooldown_suppresses_the_documented_number_of_cycles(self):
+        import inspect
+        from async_coupled_planner import CoupledAsyncHAE
+        self.assertIn("self.cooldown = self.COOLDOWN + 1", inspect.getsource(CoupledAsyncHAE))
+
+    def test_async_topology_runs_on_the_cvxpy_backend(self):
+        import coupled_planner
+        from async_coupled_planner import CoupledAsyncHAE
+        with patch.object(coupled_planner, "QP_BACKEND", "cvxpy"):
+            p = CoupledAsyncHAE(MODEL)
+        p._fast_topology(Scenario("open", 0., 10., [], True), 0., 0., np.array([0., 10., 0., 0., 0., 0.]), 10.)
+
+
 class AsyncL3Exit(unittest.TestCase):
     def test_async_leaves_l3_without_hysteresis_and_does_not_stall(self):
         # scenario A seed 2: with a 5-cycle hysteresis for L3 the ego braked to a

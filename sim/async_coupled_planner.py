@@ -130,8 +130,10 @@ class CoupledAsyncHAE:
         decelerating through the maneuver."""
         best = None
         for target in (ADJ_LANE, EGO_LANE):
+            # backstop=False exists only on the direct backend (CoupledQP has no
+            # such argument: TypeError with QP_BACKEND = 'cvxpy'; b97f429 missed this)
             _, X = merge_topology(self.qp, scn, ego_s, t0, x6, target, self.m, v_des,
-                                  backstop=False)
+                                  backstop="backstop" not in self._fast_kw)
             if X is not None:
                 score = X[1, min(14, self.m.N)]        # planned speed (maximize)
                 if best is None or score > best[0]:
@@ -244,6 +246,13 @@ class CoupledAsyncHAE:
                     # choice 2026-11-27).
                     if self.clear_cycles >= (self.CLEAR_CYCLES_L3 if self.mode == 3 else self.CLEAR_CYCLES):
                         self.mode = 0; self.clear_cycles = 0
+                        # execute the feasible NOMINAL plan in the exit cycle (as
+                        # the L4 exit above and synchronous HAE do); it executed
+                        # this cycle's escape-mode plan, one more L3 step at up to
+                        # -8 (thirteenth code review)
+                        lon, lat = _split(Xn)
+                        self.last_lon, self.last_lat = lon, lat
+                        info.update(mode=0, escaped=False, escape_level=0)
                 else:
                     self.clear_cycles = 0
             self.escape_left = 0; self.pending_mode = None
@@ -288,7 +297,10 @@ class CoupledAsyncHAE:
             self.mode = self.pending_mode
             self.pending_mode = None
             if self.mode == 0:
-                self.cooldown = self.COOLDOWN
+                # +1: the counter is decremented at the top of the next cycle,
+                # before the relaunch test, so COOLDOWN cycles are suppressed (it
+                # was COOLDOWN - 1 = 4; thirteenth code review)
+                self.cooldown = self.COOLDOWN + 1
             X, brake_flag = self._fast_solve(scn, X0_lon, t0, x6, self.mode, v_des)
             info.update(mode=self.mode, escape_level=self.mode, escaped=self.mode > 0, escape_ms=escape_ms)
             if brake_flag:

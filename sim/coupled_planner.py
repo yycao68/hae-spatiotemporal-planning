@@ -391,9 +391,10 @@ class DirectCoupledOSQP:
         self.jl_nominal = jl_max
         self.j_max = j_max
         self.a_max = a_max
-        self._bk = None                       # lazy CVXPY/SCS backstop
+        self._bk = None                       # CVXPY backstop, attached on first use
         self._bk_kw = dict(k_hard=k_hard, v_max=v_max, a_max=a_max, j_max=j_max,
                            jl_max=jl_max, w_v=w_v, w_l=w_l, w_j=w_j, w_slack=w_slack)
+        self._backstop_problem()              # build + compile now, outside any cycle
         self.obj_val = np.inf
         Ad = sp.block_diag([model.A, model.A]).toarray()
         Bd = sp.block_diag([model.B, model.B]).toarray()
@@ -617,6 +618,23 @@ class DirectCoupledOSQP:
             return None, "infeasible_fast", time.perf_counter() - t0
         return self._backstop(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0, s_lb_hard)
 
+    def _backstop_problem(self):
+        """The process-wide cached exact problem, built AND compiled on first use
+        (a throw-away solve: CVXPY canonicalizes on the first solve of a problem,
+        ~0.2 s). Called from __init__, so that one-time cost is not charged to the
+        planning cycle that first needs the backstop (thirteenth code review: it
+        inflated the synchronous planners' latency max / p99 on nuPlan)."""
+        # keyed by horizon, step and weights, not id(model): a new model per log or
+        # table cell rebuilt (~1 s) and kept another problem (2026-11-26)
+        key = (self.m.N, float(self.m.dt), tuple(sorted(self._bk_kw.items())))
+        bk = _BACKSTOP_CACHE.get(key)
+        if bk is None:
+            bk = CoupledQP(self.m, **self._bk_kw)
+            free = np.full(self.m.N, 1e4)
+            bk.solve(np.array([0., 10., 0., 0., 0., 0.]), -free, free, 0., 10.)
+            _BACKSTOP_CACHE[key] = bk
+        return bk
+
     def _backstop(self, x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0, s_lb_hard=None):
         """Exact CVXPY/OSQP+SCS solve, identical to CoupledQP, for the rare states
         the first-order fast path cannot certify. The exact problem is constructed
@@ -624,13 +642,7 @@ class DirectCoupledOSQP:
         persistent process---and in this evaluation---the one-time construction is
         paid only on the first invocation, not per planner instance."""
         if self._bk is None:
-            # keyed by horizon, step and weights, not id(model): a new model per log or
-            # table cell rebuilt (~1 s) and kept another problem (2026-11-26)
-            key = (self.m.N, float(self.m.dt), tuple(sorted(self._bk_kw.items())))
-            bk = _BACKSTOP_CACHE.get(key)
-            if bk is None:
-                bk = CoupledQP(self.m, **self._bk_kw)
-                _BACKSTOP_CACHE[key] = bk
+            bk = self._backstop_problem()
             # The cached problem keeps the canonicalization (the expensive part)
             # but must not carry OSQP's warm start from whatever episode / nuPlan
             # window this process solved before: with it, borderline windows
@@ -728,7 +740,9 @@ def merge_topology(qp, scn, ego_s, t0, x6, target, model, ref_v, backstop=True,
     N = model.N
     rear = (l_now, reach_max(x6[:3], model))
     path = None                 # planned lateral path for the footprint test (build_homotopy)
-    kw = {} if backstop else {"backstop": False}   # CoupledQP has no flag
+    # backstop=False is forwarded only when requested (direct backend only:
+    # CoupledQP.solve has no such argument, so its callers pass backstop=True)
+    kw = {} if backstop else {"backstop": False}
     for _ in range(max_iter):
         homo = build_homotopy(scn, ego_s, t0, target, model,
                               current_lane=cur, merge_step=m, rear=rear,
@@ -871,13 +885,21 @@ class CoupledSingleStage:
                 info["escaped"] = True
                 info["escape_level"] = max(info["escape_level"], 1)
 
+        braked = False
         if X is None:
-            lon_traj = coast_trajectory(self.m, X0_lon)
-            lon_traj, lat_traj = settle_or_brake(self.m, X0_lon, X0_lat, lon_traj)
+            coast = coast_trajectory(self.m, X0_lon)
+            lon_traj, lat_traj = settle_or_brake(self.m, X0_lon, X0_lat, coast)
+            # settle_or_brake falls through to coupled_brake when no lateral ramp
+            # keeps the budget against the held acceleration: that is a maximum
+            # brake of both axes, reported as such (it was 'infeasible' with
+            # aeb = False -- the decoupled mislabel of 2da7978; thirteenth review)
+            braked = lon_traj is not coast
         else:
             lon_traj, lat_traj = _split(X)
         info["homotopy"] = homo.name
-        info["status"] = status
+        info["status"] = "shared_budget_brake" if braked else status
+        if braked:
+            info["aeb"] = True
         info["latency_ms"] = (time.perf_counter() - t_start) * 1e3
         return lon_traj, lat_traj, info
 
