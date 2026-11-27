@@ -1149,8 +1149,16 @@ class Invariants(unittest.TestCase):
         from invariants import step_violations
         self.assertNotIn("reverse", step_violations([0, 1e-4, -5e-4], [0, 0, 0], [1e-5, -3e-4, -2e-3], [0, 0, 0], .2))
         self.assertIn("reverse", step_violations([0, .01, -.1], [0, 0, 0], [0, -.01, -.1], [0, 0, 0], .2))
-        # sustained slow creep backwards (-4 mm/s) is still caught
-        self.assertIn("reverse", step_violations([0, -4e-3, 0], [0, 0, 0], [-8e-4, -4e-3, 0], [0, 0, 0], .2))
+        # an accepted plan's -3 mm/s at standstill is within the acceptance tolerance
+        self.assertNotIn("reverse", step_violations([0, 0., 0], [0, 0, 0], [-3e-4, -3e-3, 0], [0, 0, 0], .2))
+        # sustained slow creep backwards (-4 mm/s) is caught by the cumulative check
+        from invariants import StepMonitor
+        monitor = StepMonitor("creep")
+        x = 0.
+        for k in range(20):
+            monitor.check([x, -4e-3, 0], [0, 0, 0], [x - 8e-4, -4e-3, 0], [0, 0, 0], .2, k * .2)
+            x -= 8e-4
+        self.assertEqual(monitor.counts["reverse_drift"], 1)
 
     def test_strict_mode_raises(self):
         from invariants import StepMonitor, InvariantViolation

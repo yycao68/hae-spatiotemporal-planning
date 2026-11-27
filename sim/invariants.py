@@ -26,7 +26,11 @@ V_TOL = 1e-6            # m/s, exact-stop test
 # reversing: the plans are accepted to ROLLOUT_TOL on every hard row, incl. v >= 0
 # (coupled_planner.ROLLOUT_TOL), so -1e-5 .. -3e-4 m/s at standstill is solver
 # accuracy, not a reversing plan (it was flagged at 1e-6 on nuPlan, 2026-11-27)
-REVERSE_TOL = 1e-3      # observed residue <= 3e-4; 5e-3 hid sustained -4 mm/s creep
+# per step: the plans' acceptance tolerance (ROLLOUT_TOL) admits v >= -5e-3, and
+# accepted 'optimal' plans reach -3e-3 at standstill on nuPlan (1e-3 flagged them);
+# sustained creep is caught by the cumulative check (REVERSE_DRIFT) instead
+REVERSE_TOL = 5e-3
+REVERSE_DRIFT = 0.01    # m of accumulated backward travel per episode
 BUDGET = 8.0            # |a_s| + |a_l| (coupled_planner.A_BUDGET)
 BUDGET_TOL = 5e-3       # the plans' acceptance tolerance (coupled_planner.ROLLOUT_TOL)
 JERK_MAX = 8.0          # emergency jerk authority (m/s^3)
@@ -91,9 +95,15 @@ class StepMonitor:
         self.counts = Counter()
         self.first = {}
         self.strict = os.environ.get("HAE_STRICT", "") == "1"
+        self.backward = 0.0     # accumulated backward travel (m)
 
     def check(self, lon0, lat0, lon1, lat1, dt, t=None):
         bad = step_violations(lon0, lat0, lon1, lat1, dt)
+        drift = float(np.asarray(lon0, float)[0] - np.asarray(lon1, float)[0])
+        if drift > 0.0:
+            self.backward += drift
+            if self.backward > REVERSE_DRIFT and "reverse_drift" not in self.counts:
+                bad = bad + ["reverse_drift"]
         for name in bad:
             self.counts[name] += 1
             self.first.setdefault(name, None if t is None else round(float(t), 3))
