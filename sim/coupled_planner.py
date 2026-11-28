@@ -43,9 +43,9 @@ STEER_RATE_MAX = 0.6           # steering-rate limit (rad/s)
 STEER_V_FLOOR = 5.0            # design speed floor for the linear steering caps
 # Heading bound |v_l| <= HEADING_TAN * v_s on every predicted state (k >= 1):
 # linear with constant coefficients, so the constraint matrix stays fixed. Without
-# it the point-mass lateral axis could slide sideways at walking speed (the
-# steering caps use STEER_V_FLOOR, so they do not shrink below 5 m/s): on nuPlan
-# the ego moved 2-3.5 m laterally at 0.75 m/s (found 2026-11-22). 0.3 ~ 17 deg.
+# it the point-mass lateral axis could slide sideways at walking speed even with
+# bounded lateral acceleration and jerk: on nuPlan the ego moved 2-3.5 m laterally
+# at 0.75 m/s (found 2026-11-22). 0.3 ~ 17 deg.
 HEADING_TAN = 0.3
 
 # QP backend for the closed-loop planner: "direct" drives OSQP through its C API
@@ -66,28 +66,29 @@ if BACKSTOP_SOLVER not in ("scs", "clarabel"):
     raise ValueError(f"HAE_BACKSTOP_SOLVER must be 'scs' or 'clarabel', got {BACKSTOP_SOLVER!r}")
 
 
-def steering_caps(x0_6, ref_v, jl_nominal):
-    """Linear steering-feasibility caps for the point-mass QP.
+def steering_caps(x0_6, ref_v, jl_nominal, *, amin=None, j_max=None, dt=None):
+    """Linearized steering caps, conservative for the next executed interval.
 
-    The exact bicycle constraints are nonlinear in speed.  To keep the QP row
-    structure fixed, each solve uses a conservative speed floor and updates only
-    the lateral-acceleration and lateral-jerk bounds:
-
-        |a_l| <= v^2 tan(delta_max) / L
-        |j_l| <= v^2 delta_rate_max / L
-
-    The same caps are applied to the direct OSQP fast path and the CVXPY/SCS
-    backstop, so recovery levels solve the same constrained problem.
-
-    The speed is the floor STEER_V_FLOOR for every solve (ref_v is kept in the
-    signature for the callers but no longer used). Before 2026-11-27 it was
-    min(v0, ref_v) floored at 5 m/s, applied to the whole horizon although the
-    plan may slow down within it: braking from 16.7 m/s kept |a_l| <= ~57 at steps
-    planned at 6-8 m/s, where the steering allows 7-13 (full code review, finding
-    7). The floor caps (QP: |a_l| <= 5.11, |j_l| <= 5.36; the L3 / L4 law takes min(3, .))
-    and hold down to the floor speed; below it the heading bound limits v_l.
+    The horizon QP has fixed steering rows and executes only its first control
+    before replanning. When longitudinal limits are supplied, use the lowest
+    speed reachable during that first interval; later cycles recompute the caps
+    from their new state. Static-envelope helpers retain the 5 m/s design cap.
     """
     speed = STEER_V_FLOOR
+    if amin is not None:
+        if j_max is None or dt is None:
+            raise ValueError("j_max and dt are required with amin")
+        x0 = np.asarray(x0_6, float)
+        a0, v0 = float(x0[2]), max(0.0, float(x0[1]))
+        a_floor = accel_floor(a0, min(0.0, float(amin)), j_max, dt, 2)[1]
+        a1 = max(a0 - j_max * dt, a_floor)
+        jerk = (a1 - a0) / dt
+        v1 = v0 + a0 * dt + 0.5 * jerk * dt ** 2
+        speed = min(speed, v0, max(0.0, v1))
+        if jerk > 0.0 and a0 < 0.0 < a1:
+            t_min = -a0 / jerk
+            if t_min < dt:
+                speed = min(speed, max(0.0, v0 + a0 * t_min + 0.5 * jerk * t_min ** 2))
     alat_cap = speed ** 2 * np.tan(STEER_MAX) / WHEELBASE
     jlat_cap = min(float(jl_nominal), speed ** 2 * STEER_RATE_MAX / WHEELBASE)
     # The entry |a_l| above the cap is admitted by dynamic_bounds' decaying
@@ -150,7 +151,7 @@ def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=
     floor = accel_floor(a0, amin + margin, j_max, dt, N1)
     ceil = accel_ceiling(a0, a_max - margin, j_max, dt, N1)
     budget = budget_cap(a0, al0, j_max, jlat_cap, dt, N1, A_BUDGET - margin)
-    lat = np.maximum(alat_cap - margin, abs(al0) - jlat_cap * dt * k)
+    lat = np.maximum(np.maximum(alat_cap - margin, 0.0), abs(al0) - jlat_cap * dt * k)
     if margin:
         # true: the caller's already computed true bounds (each solve computes
         # them for the acceptance check; recomputing them here was a third pass)
@@ -361,9 +362,12 @@ class CoupledQP:
         self.l_tgt.value = np.full(N, float(l_target))
         self.ref_v.value = max(0.0, float(ref_v))
         self.c_hae.value = np.zeros(N) if c_hae is None else np.asarray(c_hae, float)
-        alat_cap, jlat_cap = steering_caps(x0_6, self.ref_v.value, self.jl_nominal)
+        amin = min(0.0, float(amin))
+        alat_cap, jlat_cap = steering_caps(
+            x0_6, self.ref_v.value, self.jl_nominal, amin=amin,
+            j_max=self.j_max, dt=self.m.dt)
         self.jl_abs_max.value = jlat_cap
-        args = (x0_6, min(0.0, float(amin)), self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
+        args = (x0_6, amin, self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
         self._bounds_true = dynamic_bounds(*args)
         self._bounds_tight = dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._bounds_true)
         self._set_bounds(self._bounds_tight)
@@ -609,7 +613,8 @@ class DirectCoupledOSQP:
         # the fixed entry speed may be the -3e-3 an accepted plan left (fourteenth
         # code review: 0 <= v at k = 0 made the next QP infeasible by construction)
         l[self.r_speed0] = min(0.0, float(x0_6[1])); u[self.r_speed0] = max(self.v_max, float(x0_6[1]))
-        alat_cap, jlat_cap = steering_caps(x0_6, ref_v, self.jl_nominal)
+        alat_cap, jlat_cap = steering_caps(
+            x0_6, ref_v, self.jl_nominal, amin=amin, j_max=self.j_max, dt=self.m.dt)
         l[self.r_lat_jerk] = -jlat_cap; u[self.r_lat_jerk] = jlat_cap
         args = (x0_6, amin, self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
         self._true_rows = dynamic_bounds(*args)          # the acceptance check's rows
@@ -1080,11 +1085,8 @@ def coupled_brake(model, lon_state, lat_state):
         return brake_primitive(model, lon_state, A_EMERGENCY, 8.0), lat
     velocity = np.array([lon_state[1], lat_state[1]])
     accel = np.array([lon_state[2], lat_state[2]])
-    # steering caps at the 5 m/s speed floor (ref_v = 0), as the L3 QP: the stop
-    # decelerates through low speed, where the steering allows only |j_l| <= 5.36,
-    # so these caps hold over the whole stop (L4 lateral law |a_l| <= min(A_LAT_STOP,
-    # cap) = 3, |j_l| <= 5.36). 8659d72 used the entry speed (jerk 8 at speed),
-    # which was not realizable once the ego had slowed (revised 2026-11-26).
+    # L4's generated stop is replanned every cycle and uses the fixed 5 m/s
+    # steering envelope for the remainder of this stop primitive.
     alat_cap, jlat_cap = steering_caps(np.r_[lon_state, lat_state], 0.0, 8.0)
     a_lat_max = min(A_LAT_STOP, alat_cap)
     for lat in lateral_stop_ramps(model, lat_state, a_lat_max, jlat_cap):

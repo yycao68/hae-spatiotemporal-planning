@@ -407,6 +407,25 @@ class QPBackends(unittest.TestCase):
         self.assertLessEqual(fast, 5.2)
         self.assertLessEqual(fast_j, 5.36 + 1e-6)
 
+    def test_low_speed_qp_respects_bicycle_steering_limits(self):
+        from coupled_planner import (CoupledQP, DirectCoupledOSQP, STEER_MAX,
+                                     STEER_RATE_MAX, WHEELBASE)
+        model = TripleIntegrator(N=10, dt=.2)
+        x0 = np.array([0., 1., 0., 0., 0., 0.])
+        bounds = np.full(model.N, 1e4)
+        for backend in (DirectCoupledOSQP, CoupledQP):
+            with self.subTest(backend=backend.__name__):
+                qp = (backend(model, prepare_backstop=False) if backend is DirectCoupledOSQP
+                      else backend(model))
+                X, status, _ = qp.solve(x0, -bounds, bounds, -3.5, 1., backstop=False)
+                self.assertIsNotNone(X, status)
+                lateral_limit = X[1, 1:] ** 2 * np.tan(STEER_MAX) / WHEELBASE
+                self.assertTrue(np.all(np.abs(X[5, 1:]) <= lateral_limit + 5e-3))
+                jerk = np.diff(np.r_[x0[5], X[5, 1:]]) / model.dt
+                interval_speed = np.minimum(X[1, :-1], X[1, 1:])
+                jerk_limit = interval_speed ** 2 * STEER_RATE_MAX / WHEELBASE
+                self.assertTrue(np.all(np.abs(jerk) <= jerk_limit + 5e-3))
+
     def test_direct_osqp_matches_the_reference_formulation(self):
         # the hand-built OSQP problem must be the CVXPY formulation: compare with
         # that formulation solved to high accuracy (interior point), and the

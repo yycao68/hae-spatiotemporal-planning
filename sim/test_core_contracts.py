@@ -328,7 +328,7 @@ class PlanningContracts(unittest.TestCase):
             result = robustness_map._run((100., 0., 1., 8.))
         for key in robustness_map.PLANNERS:
             self.assertTrue(result[key]['ok'], key)
-        self.assertTrue(result['bound']['stop'])
+        self.assertTrue(result['max_brake']['stop'])
 
     def test_reference_qp_corridor_is_indexed_at_next_state(self):
         import verify_skeleton as skeleton
@@ -1129,10 +1129,10 @@ class ReportingContracts(unittest.TestCase):
         self.assertIn('Unsolved (no required level): 4', text)
         self.assertIn('Exact level selection: 20.0%', text)
 
-    def test_box_length_comparison_counts_only_braking_avoidable_cells(self):
+    def test_box_length_comparison_uses_max_brake_safe_cells(self):
         from multiprocessing.dummy import Pool
         base = dict(gap=100., dv=0., tc=1., ve=8., hae=dict(ok=True,stop=False))
-        cells = [dict(base, bound=dict(ok=True)), dict(base, gap=0., bound=dict(ok=False))]
+        cells = [dict(base, max_brake=dict(ok=True)), dict(base, gap=0., max_brake=dict(ok=False))]
         with patch.object(robustness_map, 'Pool', Pool), patch.object(robustness_map, '_M', None), \
                 patch.object(ssc, 'H_SEG', ssc.H_SEG), warnings.catch_warnings(), redirect_stdout(StringIO()):
             sweep = robustness_map.box_check(cells, [.4], 1)['0.4']
@@ -1181,8 +1181,19 @@ class ReportingContracts(unittest.TestCase):
     def test_robustness_summary_handles_no_avoidable_cells(self):
         cell = {name: {'ok': False} for name in robustness_map.PLANNERS}
         summary = robustness_map.summarize([cell])
-        self.assertEqual(summary['n_avoidable'], 0)
-        self.assertIsNone(summary['hae']['rate_avoidable'])
+        self.assertEqual(summary['n_max_brake_safe'], 0)
+        self.assertIsNone(summary['hae']['rate_max_brake_safe'])
+
+    def test_max_brake_collision_is_not_reported_as_unavoidable(self):
+        cells = []
+        for max_brake_ok in (False, True):
+            cell = {name: dict(ok=True, level=0, stop=False, jerk=0.)
+                    for name in robustness_map.PLANNERS}
+            cell['max_brake']['ok'] = max_brake_ok
+            cells.append(cell)
+        summary = robustness_map.summarize(cells)
+        self.assertEqual(summary['coupled']['success_when_max_brake_fails'], 1)
+        self.assertNotIn('success_unavoidable', summary['coupled'])
 
     def test_mixed_family_scoring_and_reproducibility(self):
         for level in range(5):

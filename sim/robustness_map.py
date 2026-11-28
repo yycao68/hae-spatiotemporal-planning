@@ -8,10 +8,10 @@ A deterministic full grid over
 (cells with a negative cut-in speed are skipped), lane change not allowed, horizon 8 s.
 
 Every cell is run with
-    * the physical bound: maximum braking from t = 0 (a_min = -8 m/s^2, jerk 8 m/s^3, the L4 law), executed by
-      the same closed-loop rollout and collision check. Braking hardest from the start minimizes the ego's
-      position at every time, so if it collides no planner with this actuator can avoid the cell
-      ("unavoidable");
+    * a maximum-braking reference: the L4 law from t = 0 (a_min = -8 m/s^2, jerk
+      8 m/s^3), executed by the same closed-loop rollout and collision check. This
+      is one strategy, not an optimality or viability bound: another planner may
+      avoid a cut-in by accelerating past it before it enters the ego lane;
     * the decoupled baseline, the coupled QP without HAE, SSC, and the coupled QP + HAE (synchronous, the
       configuration of Table II).
 Success = no collision (as for B / E in the paper; a stop is an acceptable outcome). Also recorded per cell:
@@ -36,7 +36,7 @@ DVS = [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0]
 TCUTS = [0.0, 0.4, 0.8, 1.2]
 VEGOS = [10.0, 13.9, 16.7, 20.0, 22.2]
 SIM_T = 8.0
-PLANNERS = ["bound", "decoupled", "coupled", "ssc", "hae"]
+PLANNERS = ["max_brake", "decoupled", "coupled", "ssc", "hae"]
 # the slices drawn in the figure: the nominal values of scenarios B / E (v_e 16.7, t_c 0.4, cut-in speed 8)
 NOM = dict(dv=8.0, tc=0.4, ve=16.7)
 
@@ -44,7 +44,7 @@ _M = None
 
 
 class _MaxBrake:
-    """Physical bound: the L4 law (maximum braking, jerk-limited) from the first cycle on."""
+    """Reference strategy: apply the L4 maximum-braking law from the first cycle."""
 
     def __init__(self, model):
         self.m = model
@@ -67,7 +67,7 @@ def _planner(name):
     from coupled_planner import CoupledSingleStage, CoupledSingleStageHAE
     from planners import DecoupledBaseline
     from ssc_planner import SSCPlanner
-    return {"bound": _MaxBrake, "decoupled": DecoupledBaseline, "coupled": CoupledSingleStage,
+    return {"max_brake": _MaxBrake, "decoupled": DecoupledBaseline, "coupled": CoupledSingleStage,
             "ssc": SSCPlanner, "hae": CoupledSingleStageHAE}[name](_M)
 
 
@@ -91,6 +91,21 @@ def _run(cell):
     return dict(gap=gap, dv=dv, tc=tc, ve=ve, **out)
 
 
+def _max_brake_result(cell):
+    """Read both current grids and legacy grids written with the ``bound`` key."""
+    if "max_brake" in cell:
+        return cell["max_brake"]
+    return cell["bound"]
+
+
+def _normalize_cells(cells):
+    """Upgrade legacy saved grids to the explicit max_brake field."""
+    for cell in cells:
+        if "max_brake" not in cell and "bound" in cell:
+            cell["max_brake"] = cell.pop("bound")
+    return cells
+
+
 def _run_ssc(args):
     """SSC alone with another box (segment) duration, for the box-length check."""
     global _M
@@ -110,23 +125,23 @@ def _run_ssc(args):
 
 
 def box_check(cells, boxes, workers):
-    """Per box duration: on the braking-avoidable cells, SSC success, full stops, and the cells where SSC
+    """Per box duration: on cells survived by the max-braking reference, SSC success, full stops, and where SSC
     stops and HAE does not."""
     out = {}
     key = lambda c: (c["gap"], c["dv"], c["tc"], c["ve"])  # noqa: E731
     from ssc_planner import segment_count
     for box in boxes:
         segment_count(40 * .2, box)
-    av = {key(c): c for c in cells if c["bound"]["ok"]}
+    safe = {key(c): c for c in cells if _max_brake_result(c)["ok"]}
     for box in boxes:
         with Pool(workers) as pool:
-            res = dict(pool.map(_run_ssc, [(k, box) for k in av], chunksize=8))
+            res = dict(pool.map(_run_ssc, [(k, box) for k in safe], chunksize=8))
         out[str(box)] = dict(
             success=sum(r["ok"] for r in res.values()), n=len(res),
             stops=sum(r["ok"] and r["stop"] for r in res.values()),
-            ssc_stops_hae_not=sum(r["ok"] and r["stop"] and av[k]["hae"]["ok"] and not av[k]["hae"]["stop"]
+            ssc_stops_hae_not=sum(r["ok"] and r["stop"] and safe[k]["hae"]["ok"] and not safe[k]["hae"]["stop"]
                                   for k, r in res.items()),
-            hae_stops_ssc_not=sum(r["ok"] and not r["stop"] and av[k]["hae"]["ok"] and av[k]["hae"]["stop"]
+            hae_stops_ssc_not=sum(r["ok"] and not r["stop"] and safe[k]["hae"]["ok"] and safe[k]["hae"]["stop"]
                                   for k, r in res.items()),
             median_jerk=float(np.median([r["jerk"] for r in res.values()])) if res else None)
         print(f"  SSC box {box} s: {out[str(box)]}", flush=True)
@@ -134,23 +149,25 @@ def box_check(cells, boxes, workers):
 
 
 def summarize(cells):
-    av = [c for c in cells if c["bound"]["ok"]]
-    s = dict(n_cells=len(cells), n_avoidable=len(av))
+    safe = [c for c in cells if _max_brake_result(c)["ok"]]
+    s = dict(n_cells=len(cells), n_max_brake_safe=len(safe))
     for p in PLANNERS[1:]:
-        k = sum(c[p]["ok"] for c in av)
-        s[p] = dict(success_avoidable=k, rate_avoidable=round(100.0 * k / len(av), 1) if av else None,
-                    success_unavoidable=sum(c[p]["ok"] for c in cells if not c["bound"]["ok"]))
-    hae_ok = [c for c in av if c["hae"]["ok"]]
-    s["hae_levels_avoidable"] = {f"L{i}": sum(c["hae"]["level"] == i for c in av) for i in range(5)}
+        k = sum(c[p]["ok"] for c in safe)
+        s[p] = dict(success_max_brake_safe=k,
+                    rate_max_brake_safe=round(100.0 * k / len(safe), 1) if safe else None,
+                    success_when_max_brake_fails=sum(c[p]["ok"] for c in cells
+                                                     if not _max_brake_result(c)["ok"]))
+    hae_ok = [c for c in safe if c["hae"]["ok"]]
+    s["hae_levels_max_brake_safe"] = {f"L{i}": sum(c["hae"]["level"] == i for c in safe) for i in range(5)}
     s["hae_stops_when_ok"] = sum(c["hae"]["stop"] for c in hae_ok)
-    s["hae_fail_avoidable"] = [{k: c[k] for k in ("gap", "dv", "tc", "ve")} for c in av if not c["hae"]["ok"]]
-    # where the full stop is avoidable but HAE stops: the bound also stops? (bound always brakes to rest)
+    s["hae_fail_max_brake_safe"] = [{k: c[k] for k in ("gap", "dv", "tc", "ve")}
+                                    for c in safe if not c["hae"]["ok"]]
     for p in ("coupled", "ssc"):
-        s[f"hae_ok_{p}_fail"] = sum(c["hae"]["ok"] and not c[p]["ok"] for c in av)
-        s[f"{p}_ok_hae_fail"] = sum(c[p]["ok"] and not c["hae"]["ok"] for c in av)
+        s[f"hae_ok_{p}_fail"] = sum(c["hae"]["ok"] and not c[p]["ok"] for c in safe)
+        s[f"{p}_ok_hae_fail"] = sum(c[p]["ok"] and not c["hae"]["ok"] for c in safe)
     s["median_jerk_when_ok"] = {}
     for p in PLANNERS[1:]:
-        jerks = [c[p]["jerk"] for c in av if c[p]["ok"]]
+        jerks = [c[p]["jerk"] for c in safe if c[p]["ok"]]
         s["median_jerk_when_ok"][p] = float(np.median(jerks)) if jerks else None
     return s
 
@@ -176,16 +193,17 @@ def plot(cells, path):
     for i, dv in enumerate(DVS):
         for j, g in enumerate(GAPS):
             c = idx[(g, dv, NOM["tc"], NOM["ve"])]
-            if c["bound"]["ok"]:
+            if _max_brake_result(c)["ok"]:
                 lv = c["hae"]["level"]
                 C[i, j] = 4 if not c["hae"]["ok"] else (0 if lv == 0 else 1 if lv in (1, 2) else 2 if lv == 3 else 3)
             for p in PLANNERS:
-                OK[p][i, j] = float(c[p]["ok"])
+                row = _max_brake_result(c) if p == "max_brake" else c[p]
+                OK[p][i, j] = float(row["ok"])
             for tc in TCUTS:
                 for ve in VEGOS:
                     q = idx.get((g, dv, tc, ve))
                     N[i, j] += bool(q and q["hae"]["ok"] and q["ssc"]["ok"] and q["ssc"]["stop"] and not q["hae"]["stop"])
-    UNAV = OK["bound"] == 0.0
+    BRAKE_COLLIDES = OK["max_brake"] == 0.0
     fig, (ax, bx) = plt.subplots(2, 1, figsize=(3.5, 5.4), sharex=True)
     ax.imshow(C, origin="lower", aspect="auto", cmap=cmap, vmin=-0.5, vmax=4.5, extent=ext, interpolation="nearest")
     X, Y = np.meshgrid(GAPS, np.arange(len(DVS)))
@@ -195,7 +213,7 @@ def plot(cells, path):
                    interpolation="nearest")
     for i in range(len(DVS)):
         for j, g in enumerate(GAPS):
-            if UNAV[i, j]:
+            if BRAKE_COLLIDES[i, j]:
                 ax.add_patch(plt.Rectangle((g - 1, i - 0.5), 2, 1, facecolor="#bdbdbd", hatch="////",
                                            edgecolor="white", lw=0))
             if N[i, j] > 0:
@@ -211,7 +229,8 @@ def plot(cells, path):
         a_.tick_params(labelsize=7)
     # every non-zero cell of (b) carries its count, so no colour bar is needed
     handles = [Patch(facecolor=cmap(k), label=labels[k]) for k in range(len(labels)) if np.any(C == k)]
-    handles.append(Patch(facecolor="#bdbdbd", hatch="////", edgecolor="white", label="not avoidable by braking"))
+    handles.append(Patch(facecolor="#bdbdbd", hatch="////", edgecolor="white",
+                         label="max-brake rollout collides (not a proof of unavoidability)"))
     handles += [Line2D([], [], color="#eb6834", ls=ls, lw=1.4, label=f"{n}: success boundary")
                 for n, ls in (("coupled, no HAE", "--"), ("decoupled", "-."))]
     fig.legend(handles=handles, loc="upper center", ncol=2, fontsize=6.3, frameon=False, bbox_to_anchor=(0.5, 1.0),
@@ -239,13 +258,15 @@ def main():
               f"{time.ctime(os.path.getmtime(out_json))})", flush=True)
         with open(out_json) as source:
             rep = json.load(source)
+        rep["cells"] = _normalize_cells(rep["cells"])
+        rep["summary"] = summarize(rep["cells"])
         rep["ssc_box_check"] = box_check(rep["cells"], args.ssc_boxes, args.workers)
         with open(out_json, "w") as dest:
             json.dump(rep, dest, indent=1)
         return
     if args.plot_only:
         with open(out_json) as source:
-            cells = json.load(source)["cells"]
+            cells = _normalize_cells(json.load(source)["cells"])
     else:
         grid = [(g, dv, tc, ve) for g, dv, tc, ve in itertools.product(GAPS, DVS, TCUTS, VEGOS) if ve - dv >= 0.0]
         t0 = time.time()
