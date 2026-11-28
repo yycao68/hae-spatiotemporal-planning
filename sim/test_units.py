@@ -1291,6 +1291,12 @@ class Invariants(unittest.TestCase):
             monitor.check([x, -4e-3, 0], [0, 0, 0], [x - 8e-4, -4e-3, 0], [0, 0, 0], .2, k * .2)
             x -= 8e-4
         self.assertEqual(monitor.counts["reverse_drift"], 1)
+        # a standstill jitter of +-2.5 mm (net ~0) is not a drift
+        jitter = StepMonitor("jitter")
+        for k in range(40):
+            a, b = (.005, .0025) if k % 2 == 0 else (.0025, .005)
+            jitter.check([a, 0., 0], [0, 0, 0], [b, 0., 0], [0, 0, 0], .2, k * .2)
+        self.assertNotIn("reverse_drift", jitter.counts)
 
     def test_strict_mode_raises(self):
         from invariants import StepMonitor, InvariantViolation
