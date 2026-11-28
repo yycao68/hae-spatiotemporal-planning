@@ -32,6 +32,7 @@ V_TOL = 1e-6            # m/s, exact-stop test
 REVERSE_TOL = 5e-3
 REVERSE_DRIFT = 0.01    # m behind the farthest station reached in the episode
 from coupled_planner import A_BUDGET as BUDGET, ROLLOUT_TOL as BUDGET_TOL  # noqa: E402 (single source)
+from common import budget_norm  # noqa: E402   (the budget is the inscribed octagon)
 JERK_MAX = 8.0          # emergency jerk authority (m/s^3)
 JERK_TOL = 0.05         # m/s^2 per step
 CONT_TOL_V = 0.05       # m/s: v1 - v0 vs the trapezoid of a0, a1 (exact for linear accel)
@@ -63,7 +64,7 @@ def step_violations(lon0, lat0, lon1, lat1, dt):
         return ["non_finite"]
     if lon1[1] < -REVERSE_TOL:
         out.append("reverse")
-    if abs(lon1[2]) + abs(lat1[2]) > BUDGET + BUDGET_TOL:
+    if float(budget_norm(lon1[2], lat1[2])) > BUDGET + BUDGET_TOL:
         out.append("budget")
     for name, s, e in (("lon", lon0, lon1), ("lat", lat0, lat1)):
         if name == "lon" and _stopped_in_step(s, e, dt):

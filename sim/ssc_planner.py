@@ -32,8 +32,10 @@ recovery.
 Same weights, limits, horizon and replanning period as the coupled QP
 (coupled_planner.CoupledQP): w_v 5, w_l 4, w_j 0.1 sampled on the 0.2 s grid;
 a in [-5, 3], |j_s| <= 5, |j_l| <= 8, v in [0, 33.33], N = 40 (8 s). The lateral
-acceleration is boxed at |a_l| <= 3 m/s^2 so that |a_s| + |a_l| <= 8 = A_BUDGET
-holds without coupling the axes (SSC optimizes them separately).
+acceleration is boxed at |a_l| <= axis_lateral_box() (5.11: the octagon corner with a in
+[-5, 3] is 5.93, capped at the coupled QP's steering cap) so the corners of the
+longitudinal x lateral box stay inside the shared budget (octagon, A_BUDGET = 8;
+largest budget_norm 7.12) without coupling the axes (SSC optimizes them separately).
 """
 from __future__ import annotations
 
@@ -45,7 +47,7 @@ import clarabel
 import scipy.sparse as sp
 
 from common import LON_MARGIN, LANE_WIDTH
-from coupled_planner import coupled_brake
+from coupled_planner import coupled_brake, axis_lateral_box
 import scenarios as S          # module access: the nuPlan harness rescales EGO_HALF_W
 from scenarios import EGO_LANE, ADJ_LANE, ob_in_lanes, nearest_lane
 
@@ -53,7 +55,7 @@ DEG = 5                 # Bezier degree per segment
 H_SEG = 0.4             # segment (cube) duration [s]; see ssc_compare.py for 0.2 / 1.0
 T_LC = 3.0              # lane-change duration of the corridor [s]
 L_HALF_BOX = 0.6        # lateral half-width of a lane box [m]
-A_LAT_MAX = 3.0         # |a_l| box (|a_s| + |a_l| <= 8 without coupling)
+A_LAT_MAX = axis_lateral_box()   # |a_l| box: octagon corner with a in [-5, 3], capped at the coupled QP's steering cap
 S_AHEAD_FREE = 400.0    # finite "no obstacle" bounds (OSQP scaling)
 S_BEHIND_FREE = 60.0
 

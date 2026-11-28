@@ -5,7 +5,8 @@ Unlike the decoupled prototype in planners.py (separate longitudinal and lateral
 QPs), this planner solves ONE quadratic program over a six-state, two-input
 coupled model -- longitudinal [s,vs,as] and lateral [l,vl,al] sharing a single
 decision vector, a single frozen Hessian, and a coupled acceleration-budget
-constraint |a_s|+|a_l| <= A_max. It is the closed-loop realization of the kernel
+constraint (regular octagon inscribed in the friction circle a_s^2 + a_l^2 <= A_max^2,
+common.budget_norm <= A_max). It is the closed-loop realization of the kernel
 verified open-loop in verify_skeleton.py.
 
 The fixed dynamics skeleton is preserved: the QP is built once with cp.Parameter,
@@ -26,7 +27,7 @@ import numpy as np
 import cvxpy as cp
 import scipy.sparse as sp
 
-from common import TripleIntegrator, LON_MARGIN, LANE_WIDTH
+from common import TripleIntegrator, LON_MARGIN, LANE_WIDTH, A_BUDGET, OCT_T, budget_norm, budget_room
 from scenarios import (enumerate_homotopies, build_homotopy, homotopy_builders,
                        nearest_lane, corridor_lane, lane_clear_dist, reach_max,
                        EGO_LANE, ADJ_LANE)
@@ -34,7 +35,8 @@ from planners import A_EMERGENCY, brake_primitive, coast_trajectory, lateral_sto
 
 BIG = 1e4
 ROLLOUT_TOL = 5e-3            # hard-row tolerance of a rolled-out (unconverged) plan
-A_BUDGET = 8.0                 # shared |a_s|+|a_l| friction-circle budget (m/s^2)
+# A_BUDGET (common): radius of the friction circle; the shared budget is the regular
+# octagon inscribed in it, common.budget_norm(a_s, a_l) <= A_BUDGET
 WHEELBASE = 2.8                # bicycle replay wheelbase (m)
 STEER_MAX = 0.52               # steering angle limit (~30 deg)
 STEER_RATE_MAX = 0.6           # steering-rate limit (rad/s)
@@ -115,13 +117,23 @@ def accel_ceiling(a0, amax, j_max, dt, N):
 
 
 def budget_cap(a0, al0, j_max, jl_max, dt, N, budget=None):
-    """(N,) |a_s| + |a_l| bound: A_BUDGET, relaxed to the entry sum minus what the
-    jerk limits can remove by step k when the entry state exceeds it."""
+    """(N,) octagonal-norm bound of (a_s, a_l): A_BUDGET, relaxed to the entry norm
+    minus what the jerk limits can remove by step k when the entry state exceeds it
+    (the norm is at most the L1 norm, so (j_max + jl_max) * dt per step is safe)."""
     budget = A_BUDGET if budget is None else budget
-    return np.maximum(budget, abs(float(a0)) + abs(float(al0)) - (j_max + jl_max) * dt * np.arange(N))
+    return np.maximum(budget, float(budget_norm(a0, al0)) - (j_max + jl_max) * dt * np.arange(N))
 
 
 SOLVE_MARGIN = 0.05           # m/s^2: the QP's dynamic-limit rows are this much inside the true limits
+
+
+def axis_lateral_box(a_lon_floor=5.0):
+    """|a_l| box of the per-axis baselines (decoupled, SSC), whose longitudinal box is
+    [-a_lon_floor, 3]: the largest lateral half-width whose corner with the longitudinal
+    floor lies in the budget octagon (5.93), capped by the steering cap the coupled QP
+    applies to |a_l| (5.11), so no planner has a larger lateral limit than HAE. It was 3
+    (= 8 - 5) under the diamond budget."""
+    return min(float(budget_room(a_lon_floor)), steering_caps(np.zeros(6), 0.0, 8.0)[0])
 
 
 def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=0.0, true=None):
@@ -218,7 +230,9 @@ class CoupledQP:
         cons = [self.X[:, 0] == self.x0, self.X[1, 1:] >= 0., self.X[1, 1:] <= v_max,
             self.X[2] >= self.amin, self.X[2] <= self.amax,
             cp.abs(self.X[5]) <= self.alat_abs_max,
-            cp.abs(self.X[2]) + cp.abs(self.X[5]) <= self.budget]
+            # shared budget: regular octagon inscribed in the friction circle
+            cp.abs(self.X[2]) + OCT_T * cp.abs(self.X[5]) <= self.budget,
+            OCT_T * cp.abs(self.X[2]) + cp.abs(self.X[5]) <= self.budget]
         cost = 0
         for k in range(N):
             # DPP-safe tracking: square(var) - 2*param*var (drop param^2 constant).
@@ -461,7 +475,7 @@ class DirectCoupledOSQP:
                 co += [(ui(k) + dd, -Bd[d, dd]) for dd in range(2) if Bd[d, dd]]
                 add(co, 0.0, 0.0)
         self.r_accel = []
-        self.r_budget = []                    # 4 |a_s| +- |a_l| rows per step
+        self.r_budget = []                    # 8 octagon rows per step (budget_norm <= budget)
         self.r_lat_accel = []
         self.r_lat_jerk = []
         self.r_speed0 = r                     # k = 0 speed row (relaxed to the entry, solve())
@@ -470,11 +484,11 @@ class DirectCoupledOSQP:
             add([(xi(k) + 1, 1.0)], 0.0, v_max)
             self.r_accel.append(r); add([(xi(k) + 2, 1.0)], -5.0, a_max)
             self.r_lat_accel.append(r); add([(xi(k) + 5, 1.0)], -A_BUDGET, A_BUDGET)
-            self.r_budget += [r, r + 1, r + 2, r + 3]
-            add([(xi(k) + 2, 1.0), (xi(k) + 5, 1.0)], -np.inf, A_BUDGET)
-            add([(xi(k) + 2, 1.0), (xi(k) + 5, -1.0)], -np.inf, A_BUDGET)
-            add([(xi(k) + 2, -1.0), (xi(k) + 5, 1.0)], -np.inf, A_BUDGET)
-            add([(xi(k) + 2, -1.0), (xi(k) + 5, -1.0)], -np.inf, A_BUDGET)
+            self.r_budget += list(range(r, r + 8))
+            for sa in (1.0, -1.0):
+                for sl in (1.0, -1.0):
+                    add([(xi(k) + 2, sa), (xi(k) + 5, OCT_T * sl)], -np.inf, A_BUDGET)
+                    add([(xi(k) + 2, OCT_T * sa), (xi(k) + 5, sl)], -np.inf, A_BUDGET)
             if k == N:
                 break
             add([(ui(k) + 0, 1.0)], -j_max, j_max)
@@ -540,7 +554,7 @@ class DirectCoupledOSQP:
     def _apply_rows(self, l, u, bounds):
         floor, ceil, budget, lat = bounds
         l[self.r_accel] = floor; u[self.r_accel] = ceil
-        u[self.r_budget] = np.repeat(budget, 4)
+        u[self.r_budget] = np.repeat(budget, 8)
         l[self.r_lat_accel] = -lat; u[self.r_lat_accel] = lat
 
     def _residual_ok(self, X, s_lb, s_ub, xr=None):
@@ -1001,7 +1015,8 @@ A_LAT_STOP = 3.0        # lateral deceleration authority of the L4 lateral stop 
 def _budget_brake(model, lon_state, a_lat):
     """Longitudinal maximum braking that yields |a_l| of the shared budget.
     a_lat: (N,) lateral acceleration at the grid points k = 1..N. Constant jerk per
-    step (|j| <= 8), target -(A_BUDGET - |a_l|), exact stop at zero speed without
+    step (|j| <= 8), target -budget_room(a_l) (what the octagon leaves of the budget:
+    A_BUDGET - 0.414 |a_l| for |a_l| <= 5.66), exact stop at zero speed without
     reversing. Returns (N, 3) or None if the entry state violates the budget."""
     p, v, a = (float(x) for x in lon_state[:3])
     dt = model.dt
@@ -1011,9 +1026,9 @@ def _budget_brake(model, lon_state, a_lat):
         if stopped:
             out[k] = [p, 0.0, 0.0]
             continue
-        target = -(A_BUDGET - abs(float(a_lat[k])))
+        target = -float(budget_room(a_lat[k]))
         a_next = float(np.clip(target, a - 8.0 * dt, a + 8.0 * dt))
-        if abs(a_next) + abs(float(a_lat[k])) > A_BUDGET + 1e-9:
+        if float(budget_norm(a_next, a_lat[k])) > A_BUDGET + 1e-9:
             return None
         j = (a_next - a) / dt
         v_next = v + a * dt + 0.5 * j * dt ** 2
@@ -1041,7 +1056,7 @@ def coupled_brake(model, lon_state, lat_state):
     lateral velocity is brought to rest by a two-segment constant-jerk ramp
     (|a_l| <= min(A_LAT_STOP, steering cap), |j_l| <= the steering jerk cap) on the
     planner grid, while the longitudinal axis keeps maximum braking and yields
-    only |a_l| of the shared budget: target -(A_BUDGET - |a_l|), jerk <= 8. Before,
+    only |a_l| of the shared budget: target -budget_room(a_l), jerk <= 8. Before,
     both axes were ramped to rest together in a common time, which is not maximum
     braking: at 16.7 m/s the stop took 36.7-40.1 m instead of 25.45 m even for
     |v_l| = 0.1 m/s. Both accelerations are linear within a step, so the budget
@@ -1103,7 +1118,7 @@ def coupled_brake(model, lon_state, lat_state):
             if lon is not None:
                 return lon, lat
     slope = np.clip(velocity[1] / velocity[0], -HEADING_TAN, HEADING_TAN) if velocity[0] > 0 else 0.0
-    authority = A_BUDGET / (1.0 + abs(slope))
+    authority = A_BUDGET / float(budget_norm(1.0, slope))
     if slope:
         authority = min(authority, alat_cap / abs(slope))
     entry = [lon_state[0], lon_state[1], np.clip(accel[0], -authority, authority)]

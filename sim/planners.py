@@ -34,7 +34,7 @@ import time
 import numpy as np
 import cvxpy as cp
 
-from common import TripleIntegrator
+from common import TripleIntegrator, A_BUDGET, budget_norm
 from scenarios import (enumerate_homotopies, build_homotopy, corridor_lane, lane_clear_dist, nearest_lane, reach_max,
                        EGO_LANE, ADJ_LANE)
 
@@ -269,7 +269,7 @@ def _lateral_stop_limits():
     return min(A_LAT_STOP, alat_cap), jlat_cap
 
 
-def lateral_settle(model, X0_lat, lon_traj=None, budget=8.0, heading_tan=0.3):
+def lateral_settle(model, X0_lat, lon_traj=None, budget=A_BUDGET, heading_tan=0.3):
     """Lateral stop from the entry state under the L4 lateral law, preferring a ramp
     that keeps the budget against lon_traj, is at rest once the ego has stopped and
     keeps the heading bound |v_l| <= heading_tan * v_s; None if no such ramp. Before
@@ -277,7 +277,7 @@ def lateral_settle(model, X0_lat, lon_traj=None, budget=8.0, heading_tan=0.3):
     a_lat, j_lat = _lateral_stop_limits()
     for lat in lateral_stop_ramps(model, X0_lat, a_lat, j_lat):
         if lon_traj is not None:
-            if np.any(abs(lat[:, 2]) + abs(lon_traj[:, 2]) > budget + 1e-10):
+            if np.any(budget_norm(lat[:, 2], lon_traj[:, 2]) > budget + 1e-10):
                 continue
             prior = np.vstack((X0_lat, lat[:-1]))
             if np.any(abs(prior[lon_traj[:, 1] <= 0., 1:]) > 1e-10):
@@ -302,7 +302,7 @@ def settle_or_brake(model, lon_state, lat_state, lon):
     # brake together
     a_lat, j_lat = _lateral_stop_limits()
     for ramp in lateral_stop_ramps(model, lat_state, a_lat, j_lat):
-        if np.all(abs(ramp[:, 2]) + abs(lon[:, 2]) <= 8.0 + 1e-10):
+        if np.all(budget_norm(ramp[:, 2], lon[:, 2]) <= A_BUDGET + 1e-10):
             return lon, ramp
     from coupled_planner import coupled_brake
     return coupled_brake(model, lon_state, lat_state)
@@ -311,15 +311,19 @@ def settle_or_brake(model, lon_state, lat_state, lon):
 # --------------------------------------------------------------------------- #
 #  1. Decoupled baseline
 # --------------------------------------------------------------------------- #
-DECOUPLED_A_LAT = 3.0          # = A_BUDGET - |a_min| (lateral box of the decoupled path QP)
+# lateral box of the decoupled path QP: coupled_planner.axis_lateral_box() (octagon corner
+# with the longitudinal box [-5, 3], capped at the coupled QP's steering cap; was 3 = 8 - 5
+# under the diamond budget). Resolved in DecoupledBaseline.__init__ (coupled_planner imports
+# this module).
 
 
-def within_budget(lon, lat, budget=8.0, tol=5e-3):
-    """Every planned step keeps the shared |a_s| + |a_l| budget (coupled_planner.A_BUDGET)
-    to the axis QPs' acceptance tolerance (5e-3, = coupled_planner.ROLLOUT_TOL): with
-    1e-9, OSQP residue (-5.0004 + 3.0003) discarded valid lateral plans."""
+def within_budget(lon, lat, budget=A_BUDGET, tol=5e-3):
+    """Every planned step keeps the shared acceleration budget (octagon, common.budget_norm;
+    coupled_planner.A_BUDGET) to the axis QPs' acceptance tolerance (5e-3, =
+    coupled_planner.ROLLOUT_TOL): with 1e-9, OSQP residue (-5.0004 + 3.0003) discarded
+    valid lateral plans."""
     n = min(len(lon), len(lat))
-    return bool(np.all(np.abs(lon[:n, 2]) + np.abs(lat[:n, 2]) <= budget + tol))
+    return bool(np.all(budget_norm(lon[:n, 2], lat[:n, 2]) <= budget + tol))
 
 
 class DecoupledBaseline:
@@ -332,12 +336,14 @@ class DecoupledBaseline:
         self.m = model
         self.v_des = v_des
         self.lon = AxisQP(model)
-        # |a_l| <= 3 so that the two separate axes keep |a_s| + |a_l| <= 8 with the
-        # longitudinal box [-5, 3] (as SSC). It was +-8: the shared budget was
+        # |a_l| box: the octagon corner with the longitudinal box [-5, 3] (as SSC), capped at
+        # the coupled QP's steering cap. It was +-8: the shared budget was
         # exceeded up to 12 m/s^2 (an AEB at -8 with the lateral plan still at 4),
         # found by the invariant checker (golden set, 2026-11-27)
+        from coupled_planner import axis_lateral_box
+        a_lat = axis_lateral_box()
         self.lat = AxisQP(model, k_soft=0, v_min=-10.0, v_max=10.0,
-                          a_min=-DECOUPLED_A_LAT, a_max=DECOUPLED_A_LAT,
+                          a_min=-a_lat, a_max=a_lat,
                           j_max=8.0, w_p=4.0, w_v=0.0, w_j=0.2, w_slack=1e3)
         self.aeb_latched = False
 

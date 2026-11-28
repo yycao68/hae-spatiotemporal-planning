@@ -16,7 +16,7 @@ from scenarios import Scenario
 from benchmark import rollout
 from coupled_planner import CoupledSingleStageHAE
 from mixed_benchmark import record_oracle_selection
-from common import iso2631_weighted_rms
+from common import iso2631_weighted_rms, budget_norm
 import nuplan_analysis
 
 
@@ -377,7 +377,7 @@ class AsyncRegressionTests(unittest.TestCase):
             jerks = np.diff(np.r_[initial[2], lat[:, 2]]) / self.model.dt
             np.testing.assert_allclose(lat, self.model.propagate(initial, jerks), atol=1e-10)
             self.assertLessEqual(max(abs(jerks)), 8.)
-            self.assertLessEqual(max(abs(lon[:, 2]) + abs(lat[:, 2])), 8. + 1e-10)
+            self.assertLessEqual(max(budget_norm(lon[:, 2], lat[:, 2])), 8. + 1e-10)
             self.assertLess(abs(lat[-1, 1]), 1e-3)
 
     def test_straight_brake_preserves_certified_law(self):
@@ -393,7 +393,7 @@ class AsyncRegressionTests(unittest.TestCase):
             lon, lat, info = planner.plan(make_scenario_E(), np.array([0., 12., -7.]),
                                           np.array([0., 1., 0.]), 0.)
         self.assertTrue(info['aeb'])
-        self.assertLessEqual(max(abs(lon[:, 2]) + abs(lat[:, 2])), 8. + 1e-10)
+        self.assertLessEqual(max(budget_norm(lon[:, 2], lat[:, 2])), 8. + 1e-10)
 
     def test_lateral_settle_integrates_through_velocity_reversal(self):
         initial = np.array([0., .03, -3.])
@@ -420,7 +420,7 @@ class AsyncRegressionTests(unittest.TestCase):
         for lateral_speed in (0.1, 1.0, -1.5):
             lon, lat = coupled_brake(self.model, lon0, [1., lateral_speed, 0.])
             self.assertLess(lon[-1, 0] - straight, 0.5)
-            self.assertLessEqual(max(abs(lon[:, 2]) + abs(lat[:, 2])), 8. + 1e-10)
+            self.assertLessEqual(max(budget_norm(lon[:, 2], lat[:, 2])), 8. + 1e-10)
 
     def test_near_stop_keeps_heading_and_stops_both_axes(self):
         for lateral_speed in (-0.9, 0.9):

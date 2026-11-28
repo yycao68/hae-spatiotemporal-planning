@@ -18,6 +18,30 @@ from scipy import signal
 
 
 # --------------------------------------------------------------------------- #
+#  Shared acceleration budget: regular octagon inscribed in the friction circle
+# --------------------------------------------------------------------------- #
+A_BUDGET = 8.0                  # radius R of the friction circle a_s^2 + a_l^2 <= R^2 [m/s^2]
+# The budget is the regular octagon whose vertices lie on that circle (so it is inside
+# it; worst-case loss 1 - cos(22.5 deg) = 7.6 %), as linear rows:
+#     |a_s| + T |a_l| <= R   and   T |a_s| + |a_l| <= R,     T = tan(22.5 deg)
+OCT_T = float(np.tan(np.pi / 8))
+
+
+def budget_norm(a_s, a_l):
+    """Octagonal norm of (a_s, a_l): the budget holds when it is <= A_BUDGET. Always
+    between the Euclidean norm and the Euclidean norm / cos(22.5 deg)."""
+    x, y = np.abs(a_s), np.abs(a_l)
+    return np.maximum(x + OCT_T * y, OCT_T * x + y)
+
+
+def budget_room(a_other, budget=A_BUDGET):
+    """Largest |a| one axis may use when the other axis uses |a_other| (symmetric in
+    the two axes). Negative when |a_other| alone exceeds the budget."""
+    y = np.abs(a_other)
+    return np.minimum(budget - OCT_T * y, (budget - y) / OCT_T)
+
+
+# --------------------------------------------------------------------------- #
 #  Triple-integrator (Piecewise-Jerk) model with precomputed batch matrices
 # --------------------------------------------------------------------------- #
 class TripleIntegrator:

@@ -489,14 +489,15 @@ def reach_max(x_lon, model, a_max: float | None = None, j_max: float = 5.0,
     """(N,) station the ego reaches at steps 1..N accelerating as hard as the
     QP allows, minus a small backoff so a lower bound capped at it stays strictly
     feasible. 'As the QP allows' is the TIGHTENED QP (thirteenth code review): the
-    ceiling 3 - SOLVE_MARGIN, the budget A_BUDGET - SOLVE_MARGIN less the
+    ceiling 3 - SOLVE_MARGIN, the budget (octagon, A_BUDGET - SOLVE_MARGIN) less the
     steering cap on |a_l| (so with any planned lateral acceleration), and the
     speed limit; with a_max = 3 and no speed limit the capped bound could exceed
     what the solve can reach (late steps near v_max, or |a_l| > 5)."""
     if a_max is None:
         from coupled_planner import SOLVE_MARGIN, A_BUDGET, steering_caps
+        from common import budget_room
         alat_cap, _ = steering_caps(np.zeros(6), 0.0, 8.0)
-        a_max = min(3.0 - SOLVE_MARGIN, A_BUDGET - SOLVE_MARGIN - alat_cap)
+        a_max = min(3.0 - SOLVE_MARGIN, float(budget_room(alat_cap, A_BUDGET - SOLVE_MARGIN)))
     s, v, a = (float(x) for x in np.asarray(x_lon, float)[:3])
     out = np.empty(model.N)
     for k in range(model.N):

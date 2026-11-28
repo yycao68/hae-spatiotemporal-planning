@@ -14,7 +14,7 @@ import numpy as np
 
 import common
 import scenarios as S
-from common import TripleIntegrator, collision, LON_MARGIN, LAT_HALF
+from common import TripleIntegrator, collision, LON_MARGIN, LAT_HALF, budget_norm, budget_room
 from scenarios import (EGO_LANE, ADJ_LANE, Obstacle, Scenario, build_homotopy, corridor_lane,
                        lane_clear_dist, lateral_overlap, nearest_lane, reach_max, _in_lane, _pert)
 
@@ -162,7 +162,7 @@ class CorridorBounds(unittest.TestCase):
         # upper bound of the motions within the TIGHTENED envelope reach_max models
         # (ceiling 3 - SOLVE_MARGIN, budget less the steering cap; 13th review)
         from coupled_planner import SOLVE_MARGIN, A_BUDGET, steering_caps
-        a_cap = min(3.0 - SOLVE_MARGIN, A_BUDGET - SOLVE_MARGIN - steering_caps(np.zeros(6), 0., 8.)[0])
+        a_cap = min(3.0 - SOLVE_MARGIN, float(budget_room(steering_caps(np.zeros(6), 0., 8.)[0], A_BUDGET - SOLVE_MARGIN)))
         x = np.array([0., 10., -2.])
         reach = reach_max(x, MODEL, backoff=0.0)
         for jerks in (np.full(40, 5.), np.zeros(40), np.full(40, -5.)):
@@ -182,7 +182,7 @@ class BrakeComponents(unittest.TestCase):
         from coupled_planner import _budget_brake
         a_lat = np.r_[np.linspace(-1.6, -3., 4), np.linspace(-3., 0., 4), np.zeros(32)]
         lon = _budget_brake(MODEL, np.array([0., 12., 0.]), a_lat)
-        self.assertTrue(np.all(np.abs(lon[:, 2]) + np.abs(a_lat) <= 8. + 1e-9))
+        self.assertTrue(np.all(budget_norm(lon[:, 2], a_lat) <= 8. + 1e-9))
         self.assertTrue(np.all(np.diff(lon[:, 0]) >= -1e-12))
         self.assertTrue(np.all(lon[:, 1] >= 0.))
         self.assertEqual(lon[-1, 1], 0.)
@@ -192,7 +192,8 @@ class BrakeComponents(unittest.TestCase):
 
     def test_budget_brake_rejects_entry_over_budget(self):
         from coupled_planner import _budget_brake
-        self.assertIsNone(_budget_brake(MODEL, np.array([0., 12., -8.]), np.full(40, -3.)))
+        # entry -8 with a_l = -4.5: one step of jerk (1.6) cannot bring the pair inside the octagon
+        self.assertIsNone(_budget_brake(MODEL, np.array([0., 12., -8.]), np.full(40, -4.5)))
 
     def test_lateral_stop_ramps_end_at_rest_within_limits(self):
         from planners import lateral_stop_ramps
@@ -220,7 +221,7 @@ class BrakeComponents(unittest.TestCase):
         from planners import settle_or_brake, coast_trajectory
         lon0, lat0 = np.array([0., 10., 0.]), np.array([1., 1., 0.])
         lon, lat = settle_or_brake(MODEL, lon0, lat0, coast_trajectory(MODEL, lon0))
-        self.assertTrue(np.all(np.abs(lon[:, 2]) + np.abs(lat[:, 2]) <= 8. + 1e-9))
+        self.assertTrue(np.all(budget_norm(lon[:, 2], lat[:, 2]) <= 8. + 1e-9))
         self.assertEqual(lat[-1, 1], 0.)
 
     def test_brake_beyond_heading_bound_keeps_lateral_velocity_continuous(self):
@@ -232,7 +233,7 @@ class BrakeComponents(unittest.TestCase):
             stop = int(np.argmax(lat[:, 1] == 0.)) if (lat[:, 1] == 0.).any() else MODEL.N - 1
             np.testing.assert_allclose(lat[:stop + 1], MODEL.propagate(lat0, jerks)[:stop + 1], atol=1e-9)
             self.assertGreater(lat[0, 1], 0.)                            # not reset to 0 / to 0.3 v_s
-            self.assertLessEqual(max(abs(lon[:, 2]) + abs(lat[:, 2])), 8. + 1e-9)
+            self.assertLessEqual(float(np.max(budget_norm(lon[:, 2], lat[:, 2]))), 8. + 1e-9)
 
     def test_l4_lateral_law_uses_the_low_speed_steering_caps(self):
         from coupled_planner import coupled_brake
@@ -247,7 +248,7 @@ class BrakeComponents(unittest.TestCase):
         coast = coast_trajectory(MODEL, lon0)
         lon, lat = settle_or_brake(MODEL, lon0, lat0, coast)
         np.testing.assert_array_equal(lon, coast)                        # held -5, not a -6.4 brake
-        self.assertTrue(np.all(abs(lon[:, 2]) + abs(lat[:, 2]) <= 8. + 1e-9))
+        self.assertTrue(np.all(budget_norm(lon[:, 2], lat[:, 2]) <= 8. + 1e-9))
 
     def test_brake_state_is_the_coupled_brake(self):
         from coupled_planner import _brake_state, coupled_brake
@@ -896,8 +897,8 @@ class ReviewSmallFixes(unittest.TestCase):
         scn = Scenario("open", 0., 14., [], False)
         def failing(*a, **k):
             return None, "infeasible", 0.
-        strong = np.zeros((MODEL.N, 3)); strong[:, 2] = -6.5            # leaves no lateral budget
-        strong[:, 1] = np.maximum(0., 14. - 6.5 * MODEL.dt * np.arange(1, MODEL.N + 1))
+        strong = np.zeros((MODEL.N, 3)); strong[:, 2] = -7.9            # leaves no lateral budget
+        strong[:, 1] = np.maximum(0., 14. - 7.9 * MODEL.dt * np.arange(1, MODEL.N + 1))
         with patch.object(p.lat, "solve", side_effect=failing), \
                 patch.object(p.lon, "solve", return_value=(strong, "optimal", 0.)):
             lon, lat, info = p.plan(scn, np.array([0., 14., -6.5]), np.array([0., -3.5, -2.5]), 0.)
@@ -1298,7 +1299,7 @@ class CoupledBrakeStoppingDistance(unittest.TestCase):
             straight = brake_primitive(MODEL, lon0, -8., 8.)[-1, 0]
             self.assertEqual(lon[-1, 1], 0.)
             self.assertLessEqual(lon[-1, 0], 1.4 * straight + .5, (lon0, lat0))
-            self.assertTrue(np.all(np.abs(lon[:, 2]) + np.abs(lat[:, 2]) <= 8. + 1e-9))
+            self.assertTrue(np.all(budget_norm(lon[:, 2], lat[:, 2]) <= 8. + 1e-9))
 
     def test_review_case_stops_promptly(self):
         from coupled_planner import coupled_brake
@@ -1312,6 +1313,65 @@ class CoupledBrakeStoppingDistance(unittest.TestCase):
         self.assertLess(lon[-1, 0], 26.)                                         # ~25.45 m
 
 
+class OctagonBudget(unittest.TestCase):
+    """The shared acceleration budget is the regular octagon inscribed in the friction
+    circle a_s^2 + a_l^2 <= 8^2 (rows |a_s| + T|a_l| <= 8 and T|a_s| + |a_l| <= 8)."""
+
+    def test_octagon_is_inscribed_with_vertices_on_the_circle(self):
+        rng = np.random.default_rng(0)
+        pts = rng.uniform(-8., 8., (20000, 2))
+        inside = budget_norm(pts[:, 0], pts[:, 1]) <= 8.
+        self.assertTrue(inside.any() and (~inside).any())
+        self.assertTrue(np.all(np.hypot(pts[inside, 0], pts[inside, 1]) <= 8. + 1e-12))   # inside the circle
+        for k in range(8):                                                # vertices at 0, 45, ... deg
+            angle = k * np.pi / 4
+            self.assertAlmostEqual(float(budget_norm(8. * np.cos(angle), 8. * np.sin(angle))), 8.)
+        # edge midpoints (22.5 deg + k 45 deg) sit at 8 cos 22.5 deg: at most 7.6 % conservative
+        mid = 8. * np.cos(np.pi / 8)
+        self.assertAlmostEqual(float(budget_norm(mid * np.cos(np.pi / 8), mid * np.sin(np.pi / 8))), 8.)
+        self.assertAlmostEqual(1. - mid / 8., 0.0761, places=3)
+
+    def test_budget_room_is_the_boundary_of_the_octagon(self):
+        for y in np.linspace(-8., 8., 33):
+            self.assertAlmostEqual(float(budget_norm(budget_room(y), y)), 8.)
+        self.assertAlmostEqual(float(budget_room(3.)), 8. - 3. * np.tan(np.pi / 8))   # 6.757, the diamond gave 5
+        self.assertLess(float(budget_room(8.5)), 0.)                                  # no room at all
+
+    def test_direct_osqp_rows_are_the_octagon(self):
+        from coupled_planner import DirectCoupledOSQP, A_BUDGET
+        qp = DirectCoupledOSQP(MODEL)
+        rows = qp.r_budget[:8]                                            # the eight rows of state k = 0
+        coeffs = qp.A[rows][:, [2, 5]].toarray()                          # (a_s, a_l) columns of x_0
+        self.assertTrue(np.all(qp.u[rows] == A_BUDGET))
+        rng = np.random.default_rng(1)
+        for a_s, a_l in rng.uniform(-9., 9., (4000, 2)):
+            self.assertEqual(bool(np.all(coeffs @ np.array([a_s, a_l]) <= A_BUDGET)),
+                             float(budget_norm(a_s, a_l)) <= A_BUDGET)
+
+    def test_budget_cap_relaxes_by_the_entry_octagonal_norm(self):
+        from coupled_planner import budget_cap
+        cap = budget_cap(-8., 3., 5., 5.36, MODEL.dt, 6)
+        self.assertAlmostEqual(cap[0], 8. + 3. * np.tan(np.pi / 8))       # entry norm 9.24
+        self.assertEqual(cap[-1], 8.)                                     # decays to the budget
+        self.assertTrue(np.all(np.diff(cap) <= 0.))
+        np.testing.assert_array_equal(budget_cap(-5., 3., 5., 5.36, MODEL.dt, 3), np.full(3, 8.))
+
+    def test_both_qp_backends_hold_the_binding_budget(self):
+        # a stopped lead 30 m ahead at 15 m/s with the adjacent lane as target: the
+        # emergency QP (amin = -8) brakes and steers, and the budget binds (7.95 = 8 - margin)
+        from coupled_planner import DirectCoupledOSQP, CoupledQP
+        h = build_homotopy(scene([Obstacle(s0=30., v=0., lane0=EGO_LANE)]), 0., 0., ADJ_LANE, MODEL)
+        x6 = np.array([0., 15., 0., 0., 0., 0.])
+        Xd, _, _ = DirectCoupledOSQP(MODEL).solve(x6, h.s_lb, h.s_ub, ADJ_LANE, 0., amin=-8., backstop=False)
+        Xr, _, _ = CoupledQP(MODEL).solve(x6, h.s_lb, h.s_ub, ADJ_LANE, 0., amin=-8.)
+        for X in (Xd, Xr):
+            self.assertIsNotNone(X)
+            norm = budget_norm(X[2], X[5])
+            self.assertLessEqual(float(norm.max()), 8. + 5e-3)
+            self.assertGreater(float(norm.max()), 7.9)                    # binding, not slack
+            self.assertGreater(float(np.abs(X[5]).max()), 1.)             # with a lateral demand
+
+
 class DecoupledBudget(unittest.TestCase):
     def test_aeb_keeps_the_shared_budget(self):
         # golden set 2026-11-27: AEB at -8 with the lateral plan still at up to 4
@@ -1322,12 +1382,13 @@ class DecoupledBudget(unittest.TestCase):
         scn = Scenario("aeb", 0., 14., [wall, Obstacle(8., 0., ADJ_LANE)], True)
         lon, lat, info = p.plan(scn, np.array([0., 14., 0.]), np.array([-1., -2., -1.5]), 0.)
         self.assertTrue(info["aeb"])
-        self.assertLessEqual(float(np.max(np.abs(lon[:, 2]) + np.abs(lat[:, 2]))), 8. + 1e-9)
+        self.assertLessEqual(float(np.max(budget_norm(lon[:, 2], lat[:, 2]))), 8. + 1e-9)
 
     def test_budget_check_tolerates_solver_residue(self):
         from planners import within_budget
         lon, lat = np.zeros((MODEL.N, 3)), np.zeros((MODEL.N, 3))
-        lon[:, 2], lat[:, 2] = -5.0004, 3.0003
+        # on the octagon's boundary (a_l = 3 leaves 6.757) plus OSQP residue
+        lon[:, 2], lat[:, 2] = -(float(budget_room(3.)) + 4e-4), 3.0003
         self.assertTrue(within_budget(lon, lat))
         lat[:, 2] = 3.1
         self.assertFalse(within_budget(lon, lat))
@@ -1339,7 +1400,20 @@ class DecoupledBudget(unittest.TestCase):
     def test_lateral_box_leaves_the_longitudinal_floor(self):
         from planners import DecoupledBaseline
         p = DecoupledBaseline(MODEL)
-        self.assertLessEqual(p.lat.a_max + 5.0, 8.0 + 1e-12)
+        self.assertLessEqual(float(budget_norm(5.0, p.lat.a_max)), 8.0 + 1e-12)
+
+    def test_axis_baselines_share_the_lateral_box_of_the_coupled_qp(self):
+        from coupled_planner import axis_lateral_box, steering_caps
+        import ssc_planner
+        from planners import DecoupledBaseline
+        box = axis_lateral_box()
+        self.assertAlmostEqual(box, steering_caps(np.zeros(6), 0., 8.)[0])      # the steering cap, 5.11
+        self.assertLess(box, float(budget_room(5.0)))                           # octagon corner 5.93 is looser
+        self.assertEqual(ssc_planner.A_LAT_MAX, box)
+        p = DecoupledBaseline(MODEL)
+        self.assertEqual((p.lat.a_min, p.lat.a_max), (-box, box))
+        for a_s in (-5., 3.):                                                   # box corners stay in the octagon
+            self.assertLessEqual(float(budget_norm(a_s, box)), 8.0)
 
 
 class Invariants(unittest.TestCase):
@@ -1359,7 +1433,7 @@ class Invariants(unittest.TestCase):
         self.assertIn("lat_velocity_jump", step_violations([0, 10, 0], [1, 1, 0], [2, 10, 0], [1, 0, 0], .2))
         self.assertIn("reverse", step_violations([0, .05, 0], [0, 0, 0], [0, -.15, -1], [0, 0, 0], .2))
         self.assertIn("lon_position_jump", step_violations([0, 10, 0], [0, 0, 0], [2.2, 10, 0], [0, 0, 0], .2))
-        self.assertIn("budget", step_violations([0, 10, -7], [0, 0, -1], [2, 8.6, -7], [0, -.2, -1.1], .2))
+        self.assertIn("budget", step_violations([0, 10, -7], [0, 0, -1], [2, 8.6, -7.5], [0, -.2, -2.], .2))
 
     def test_reverse_tolerance_matches_plan_acceptance(self):
         from invariants import step_violations

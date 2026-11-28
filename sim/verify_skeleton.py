@@ -11,7 +11,8 @@ the sketch:
     skeleton" claim, and it lets us time a realistic per-cycle solve; and
   * it makes the optimization genuinely **single-stage / coupled**: longitudinal
     (s) and lateral (l) triple integrators share one decision vector and one
-    Hessian, tied by a coupled acceleration-budget constraint |a_s|+|a_l|<=A_max
+    Hessian, tied by a coupled acceleration-budget constraint (regular octagon
+    inscribed in the friction circle, budget_norm(a_s, a_l) <= A_max)
     that a decoupled per-axis QP cannot express.
 
 Claims checked:
@@ -32,6 +33,12 @@ import numpy as np
 import cvxpy as cp
 import scipy.sparse as sp
 
+from common import OCT_T, budget_norm
+
+# Toy kernel budget radius. The octagon leaves more room than the former diamond at the
+# same radius (a_s = 3 admits |a_l| up to R_toy - 3 over 0.414), so 3.5 keeps the
+# forced lane change of C4 binding (it was 4.0 for the diamond).
+TOY_BUDGET = 3.5
 
 class CoupledSpatiotemporalQP:
     def __init__(self, horizon_s=8.0, dt=0.2, ref_v=15.0):
@@ -71,7 +78,7 @@ class CoupledSpatiotemporalQP:
         self.c_hae = cp.Parameter(N, name="c_hae")        # HAE linear-cost vector
 
         w_v, w_j, w_l, w_slack = 1.0, 0.1, 1.0, 1.0e3
-        A_budget = 4.0                                    # coupled accel budget
+        A_budget = TOY_BUDGET                             # coupled accel budget
 
         cost = 0
         cons = [self.X[:, 0] == self.x0]
@@ -86,8 +93,9 @@ class CoupledSpatiotemporalQP:
             # (they bound the fixed entry state and left X[:, N] free before)
             cons += [self.X[1, k + 1] >= 0.0, self.X[1, k + 1] <= 33.33]      # speed
             cons += [self.X[2, k + 1] >= -4.0, self.X[2, k + 1] <= 3.0]      # long accel
-            # COUPLED single-stage constraint: shared acceleration budget.
-            cons += [cp.abs(self.X[2, k + 1]) + cp.abs(self.X[5, k + 1]) <= A_budget]
+            # COUPLED single-stage constraint: shared acceleration budget (octagon).
+            cons += [cp.abs(self.X[2, k + 1]) + OCT_T * cp.abs(self.X[5, k + 1]) <= A_budget,
+                     OCT_T * cp.abs(self.X[2, k + 1]) + cp.abs(self.X[5, k + 1]) <= A_budget]
             if k < self.k_hard:                              # 0-2 s: HARD
                 cons += [self.X[0, k + 1] >= self.s_min[k], self.X[0, k + 1] <= self.s_max[k]]
                 cons += [self.X[3, k + 1] >= self.l_min[k], self.X[3, k + 1] <= self.l_max[k]]
@@ -199,32 +207,32 @@ def main():
     # ---- C4: genuinely coupled -- the shared accel budget binds the two axes ----
     # Wide position corridors (non-binding); the vehicle accelerates longitudinally
     # toward ref_v from a low start speed. With NO lateral demand the combined budget
-    # stays slack (~a_s only). With a forced lane change the SINGLE |a_s|+|a_l|<=A_max
-    # constraint becomes active, and at the instant lateral grabs the budget the
+    # stays slack (~a_s only). With a forced lane change the SINGLE octagon budget
+    # constraint (budget_norm <= A_max) becomes active, and at the instant lateral grabs the budget the
     # longitudinal axis is squeezed -- a coupling a decoupled per-axis QP cannot express.
-    A_max = 4.0
+    A_max = TOY_BUDGET
     x_acc = np.array([0.0, 4.0, 0.0, 0.0, 0.0, 0.0])
     wide_lo = np.full(p.N, -100.0); wide_hi = np.full(p.N, 300.0)
     free_l_lo = np.full(p.N, -100.0); free_l_hi = np.full(p.N, 100.0)
     p.set_corridor(x_acc, wide_lo, wide_hi, free_l_lo, free_l_hi)   # lateral free
     p.solve(); Xs = p.X.value
-    budget_solo = float(np.max(np.abs(Xs[2]) + np.abs(Xs[5]))) if Xs is not None else float("nan")
+    budget_solo = float(np.max(budget_norm(Xs[2], Xs[5]))) if Xs is not None else float("nan")
     # force a lane change (starts at the pinned l=0, then ramps)
     t_grid = (np.arange(p.N) + 1) * p.dt
     l_force = np.clip(0.875 * np.maximum(0.0, t_grid - 0.4), 0.0, 1.4)
     p.set_corridor(x_acc, wide_lo, wide_hi, l_force, free_l_hi)
     p.solve(); Xc = p.X.value
     if Xc is not None:
-        budget_lat = float(np.max(np.abs(Xc[2]) + np.abs(Xc[5])))
+        budget_lat = float(np.max(budget_norm(Xc[2], Xc[5])))
         kstar = int(np.argmax(np.abs(Xc[5])))            # instant of peak lateral accel
         squeeze = (abs(Xc[2, kstar]), abs(Xc[5, kstar]))
     else:
         budget_lat, squeeze = float("nan"), (float("nan"), float("nan"))
-    print("\n[C4] Single-stage coupling (shared |a_s|+|a_l| budget = 4.0)")
-    print(f"   peak combined |a_s|+|a_l|: no maneuver = {budget_solo:.3f}, "
+    print(f"\n[C4] Single-stage coupling (shared octagon budget = {A_max})")
+    print(f"   peak combined budget norm: no maneuver = {budget_solo:.3f}, "
           f"lane change = {budget_lat:.3f}  (binds at {A_max:.1f} only when coupled)")
     print(f"   at peak lateral accel: |a_s|={squeeze[0]:.3f}, |a_l|={squeeze[1]:.3f}  "
-          f"(longitudinal squeezed to budget - |a_l|)")
+          f"(longitudinal squeezed to the octagon's room left by |a_l|)")
     c4_pass = (np.isfinite(budget_lat) and budget_lat > A_max - 0.05
                and budget_solo < A_max - 0.3)
 
