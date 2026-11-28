@@ -923,6 +923,59 @@ class ReviewSmallFixes(unittest.TestCase):
             self.assertEqual(module.OUT, os.path.join(here, name))
 
 
+class FifteenthReviewFixes(unittest.TestCase):
+    def test_async_brake_replay_counts_as_brake_hold(self):
+        from async_coupled_planner import CoupledAsyncHAE
+        p = CoupledAsyncHAE(MODEL)
+        plans = iter([({"status": "hold_brake", "hold_brake": True}), ({"status": "hold_prev"}), ({"status": "hold_prev"})])
+        def fake(scn, lon, lat, t):
+            return np.zeros((MODEL.N, 3)), np.zeros((MODEL.N, 3)), dict(next(plans))
+        with patch.object(p, "_plan", side_effect=fake):
+            statuses = [p.plan(None, np.zeros(3), np.zeros(3), k * .2)[2] for k in range(3)]
+        self.assertEqual([i["status"] for i in statuses], ["hold_brake", "hold_prev_brake", "hold_prev_brake"])
+        self.assertTrue(all(i.get("hold_brake") for i in statuses))
+
+    def test_ssc_brake_replay_is_a_native_emergency_brake(self):
+        from ssc_planner import SSCPlanner
+        p = SSCPlanner(MODEL)
+        wall = Obstacle(3., 0., EGO_LANE)
+        scn = Scenario("wall", 0., 10., [wall], False)
+        _, _, first = p.plan(scn, np.array([0., 10., 0.]), np.zeros(3), 0.)
+        self.assertEqual(first["status"], "fallback_stop")
+        lon0 = p.prev[0][0]
+        with patch.object(p, "_candidate", return_value=None):
+            _, _, second = p.plan(scn, lon0, p.prev[1][0], .2)
+        if second["status"].startswith("fallback_previous"):
+            self.assertEqual(second["status"], "fallback_previous_stop")
+            self.assertTrue(second["aeb"])
+
+    def test_standing_l4_relaunches_the_oracle_only_every_few_cycles(self):
+        from async_coupled_planner import CoupledAsyncHAE
+        p = CoupledAsyncHAE(MODEL)
+        p.mode = 4
+        calls = []
+        orig = p._oracle.plan
+        def counting(*a, **k):
+            calls.append(1); return orig(*a, **k)
+        wall = Obstacle(3., 0., EGO_LANE)
+        scn = Scenario("wall", 0., 0., [wall], False)
+        with patch.object(p._oracle, "plan", side_effect=counting):
+            for k in range(10):
+                p.plan(scn, np.array([0., 0., 0.]), np.zeros(3), k * .2)
+        self.assertLessEqual(len(calls), 3)                              # was every other cycle
+
+    def test_soft_constrained_builds_only_its_all_soft_qp(self):
+        from coupled_planner import CoupledSoftConstrained
+        self.assertEqual(CoupledSoftConstrained(MODEL).qp.k_hard, 0)
+
+    def test_async_cvxpy_backend_first_cycle_is_flagged(self):
+        import coupled_planner
+        from async_coupled_planner import CoupledAsyncHAE
+        with patch.object(coupled_planner, "QP_BACKEND", "cvxpy"):
+            self.assertTrue(CoupledAsyncHAE(MODEL).FIRST_SOLVE_COMPILES)
+        self.assertFalse(CoupledAsyncHAE(MODEL).FIRST_SOLVE_COMPILES)
+
+
 class FourteenthReviewFixes(unittest.TestCase):
     def test_slightly_negative_entry_speed_is_not_infeasible_by_construction(self):
         from coupled_planner import DirectCoupledOSQP, CoupledQP
@@ -950,7 +1003,7 @@ class FourteenthReviewFixes(unittest.TestCase):
     def test_async_primary_does_not_prepare_a_backstop(self):
         from async_coupled_planner import CoupledAsyncHAE
         p = CoupledAsyncHAE(MODEL)
-        self.assertEqual(p._fast_kw, {"backstop": False})
+        self.assertIsNone(p.qp._bk)                       # never attached, never needed
 
 
 class ThirteenthReviewFixes(unittest.TestCase):

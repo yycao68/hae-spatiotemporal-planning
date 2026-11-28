@@ -114,6 +114,7 @@ class _AxisBezierQP:
         e = np.eye(self.nv)
         # initial state (pos, vel, acc) -- bounds filled per solve
         self.r_init = []
+        self.r_v_entry = []           # entry-determined velocity control points
         for order in range(3):
             r = np.zeros(self.nv)
             for j in range(nc):
@@ -140,7 +141,7 @@ class _AxisBezierQP:
                         # the first two velocity control points are fixed by the
                         # entry state (w0 = v0, w1 = v0 + h a0 / (DEG - 1));
                         # relaxed in solve
-                        self.r_v_entry = getattr(self, "r_v_entry", []) + [len(rows)]
+                        self.r_v_entry.append(len(rows))
                     add(DEG / h * (e[c(j + 1)] - e[c(j)]), *v_box)
             for j in range(DEG - 1):
                 self.r_acc.append(len(rows)); self.t_acc.append(i * h + j * h / (DEG - 2))
@@ -170,7 +171,7 @@ class _AxisBezierQP:
         # the first velocity control point equals the entry speed, which a plan
         # accepted to tolerance can leave slightly negative: its box must admit it
         # (fourteenth code review; the coupled QPs relax their k = 0 speed row too)
-        rows_v = getattr(self, "r_v_entry", [])
+        rows_v = self.r_v_entry
         if rows_v:
             implied = (float(x0[1]), float(x0[1]) + self.h * float(x0[2]) / (DEG - 1))
             for r, w in zip(rows_v, implied):
@@ -345,9 +346,14 @@ class SSCPlanner:
             kept = self._prev_still_safe(scn, t0, np.asarray(X0_lon, float), np.asarray(X0_lat, float))
             if kept is not None:
                 lon, lat = kept; info["status"] = "fallback_previous"
+                if getattr(self, "_braking", False):
+                    # replaying the previous fallback STOP is still that native
+                    # emergency brake (it was aeb = False; fifteenth code review)
+                    info.update(status="fallback_previous_stop", aeb=True)
             else:
                 lon, lat = coupled_brake(self.m, X0_lon, X0_lat)
                 info.update(status="fallback_stop", aeb=True)
         self.prev = (lon, lat)
+        self._braking = bool(info.get("aeb"))
         info["latency_ms"] = (time.perf_counter() - t_start) * 1e3
         return lon, lat, info

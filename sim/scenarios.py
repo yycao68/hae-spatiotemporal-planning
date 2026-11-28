@@ -460,8 +460,11 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
         # of the ego that forced the decoupled baseline into AEB on nuPlan
         ub = s_ub.min()
         # every follower that constrains some step, frozen at its station at the
-        # first horizon step (the SL projection freezes obstacles at their current
-        # position; the leaders' ub = s_ub.min() is the same first step). Not
+        # first horizon step. Leaders and followers differ ON PURPOSE: a leader's
+        # wall is its earliest station over the steps it occupies the lane
+        # (s_ub.min(), the classic time-blind SL projection: conservative, at most
+        # as far as it really is); the same rule for a follower would put the
+        # station it reaches only later -- far ahead -- in front of the ego. Not
         # s_lb.min(), which dropped the bound when one step had no follower, and
         # not the min over constrained steps (3f8b311), which for a follower that
         # enters the lane test only late put its station at that late step -- far

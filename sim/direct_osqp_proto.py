@@ -20,9 +20,13 @@ def exact_objective(qp):
     """Optimum of the problem currently loaded in a CoupledQP (interior point), or None."""
     if not hasattr(qp, "prob") or not hasattr(qp, "_obj_const"):
         return None
+    # on the exact problem object: switching qp.prob to CLARABEL re-canonicalized
+    # it, and the next timed CVXPY-OSQP sample paid the rebuild (~0.2 s), which
+    # inflated the reference's tail in the speed-up section (fifteenth review)
+    prob = getattr(qp, "prob_exact", qp.prob)
     try:
-        qp.prob.solve(solver=cp.CLARABEL)
-        return float(qp.prob.value) + qp._obj_const()
+        prob.solve(solver=cp.CLARABEL)
+        return float(prob.value) + qp._obj_const()
     except cp.error.SolverError:
         return None
 

@@ -100,7 +100,7 @@ def run(scn, reveal=None, event_t=0.0, *, planner_cls=None):
             gap = lead_gap(scn, X_lon[0], X_lat[0], t)
             # (step, measured t_esc, gap, v, hold window the planner applies: the
             # escape-delay model, ceil(escape_ms / dt) cycles, >= 1)
-            hold = max(1, int(np.ceil(info["escape_ms"] / 1e3 / DT)))
+            hold = int(info.get("hold_cycles", max(1, int(np.ceil(info["escape_ms"] / 1e3 / DT)))))
             trig = (step, info.get("oracle_ms", info["escape_ms"]), gap, X_lon[1], hold)
         st = info.get("status", "")
         if st.startswith("hold"):

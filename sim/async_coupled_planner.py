@@ -48,6 +48,7 @@ class CoupledAsyncHAE:
     ESCAPE_MS = 100.0
     CLEAR_CYCLES = 5        # consecutive nominal-feasible cycles before leaving L1 / L2
     CLEAR_CYCLES_L3 = 1     # ... before leaving L3 (no hysteresis; see _plan)
+    L4_RELAUNCH = 5         # standing still in L4: cycles between oracle relaunches
     PRIMARY_ITERS = 500     # OSQP iteration cap of the primary solve (~6 ms)
     COOLDOWN = 5            # cycles (1 s) without progress-triggered relaunch after a level-0 result
 
@@ -60,18 +61,16 @@ class CoupledAsyncHAE:
         # The cap is an iteration count (PRIMARY_ITERS ~ 6 ms on the evaluation
         # machine), not a wall-clock limit: before 2026-11-23 time_limit=6 ms made
         # the outcome depend on machine load (the same episode passed or failed).
-        # backstop=False exists only on the direct backend: with QP_BACKEND =
-        # 'cvxpy' (CoupledQP) every primary solve raised TypeError (full code
-        # review 2026-11-27); the iteration cap is likewise direct-backend only.
-        # both backends take backstop=False (never block) and an iteration cap
-        # (fourteenth code review: on 'cvxpy' the primary fell through to the
-        # exact solver every failed cycle)
+        # Both backends take backstop=False (the primary never blocks on the exact
+        # solver) and an iteration cap.
         import coupled_planner as _cp
-        self._fast_kw = {"backstop": False}
         if isinstance(self.qp, _cp.DirectCoupledOSQP):
             self.qp.prob.update_settings(max_iter=self.PRIMARY_ITERS)
         else:
             self.qp.osqp_max_iter = self.PRIMARY_ITERS
+        # the cvxpy backend compiles on its first solve (fifteenth code review: only
+        # CoupledSingleStage had the flag, so that cycle stayed in the async latency)
+        self.FIRST_SOLVE_COMPILES = isinstance(self.qp, _cp.CoupledQP)
         # off-loop oracle: the synchronous stack, used only to DETERMINE which
         # level resolves a hard cycle and to recover its trajectory + timing.
         self._oracle = CoupledSingleStageHAE(model, v_des)
@@ -115,12 +114,12 @@ class CoupledAsyncHAE:
                                                 current_lane=corridor_lane(x6[3], cur),
                                                 rear=rear, ego_l_path=path)
             _, X, _ = solve_footprint_consistent(self.qp, build, x6, cur, ref_v, amin,
-                                                 None, **self._fast_kw)
+                                                 None, backstop=False)
             return X, False
         best = None
         for L, build in homotopy_builders(scn, ego_s, t0, self.m, ego_l=x6[3], rear=rear):
             _, X, st = solve_footprint_consistent(self.qp, build, x6, L, ref_v, amin,
-                                                  c_hae, **self._fast_kw)
+                                                  c_hae, backstop=False)
             if X is not None:
                 obj = self.qp.obj_val
                 if best is None or obj < best[1]:
@@ -134,8 +133,7 @@ class CoupledAsyncHAE:
         decelerating through the maneuver."""
         best = None
         for target in (ADJ_LANE, EGO_LANE):
-            # backstop=False exists only on the direct backend (CoupledQP has no
-            # such argument: TypeError with QP_BACKEND = 'cvxpy'; b97f429 missed this)
+            # backstop=False: the primary never blocks on the exact solver (both backends)
             _, X = merge_topology(self.qp, scn, ego_s, t0, x6, target, self.m, v_des,
                                   backstop=False)
             if X is not None:
@@ -176,9 +174,18 @@ class CoupledAsyncHAE:
         return (getattr(scn, "allow_lane_change", False)
                 and X[1, min(14, self.m.N)] < self._oracle.L2_RATIO * max(1.0, v_des))
 
+    BRAKE_STATUSES = ("hold_brake", "escape_brake", "hold_prev_brake")
+
     def plan(self, scn, X0_lon, X0_lat, t0):
         t_start = time.perf_counter()
         lon, lat, info = self._plan(scn, X0_lon, X0_lat, t0)
+        # a 'hold_prev' that replays a BRAKE plan (from hold_brake / escape_brake /
+        # an L4 stop) is a brake-hold too: it was counted as a plan continuation
+        # (hold_brake = False), so hold_brake_cycle_frac under-reported braking
+        # (fifteenth code review)
+        if info.get("status") == "hold_prev" and getattr(self, "_braking", False):
+            info.update(status="hold_prev_brake", hold_brake=True)
+        self._braking = info.get("status") in self.BRAKE_STATUSES
         info['latency_ms'] = (time.perf_counter() - t_start) * 1e3 - info.pop('background_ms', 0.0)
         return lon, lat, info
 
@@ -267,6 +274,20 @@ class CoupledAsyncHAE:
         # ---- PRIMARY could not certify: run/await the asynchronous escape ----
         escape_ms = 0.0
         launched = False
+        # Standing still in L4 the oracle was relaunched every other cycle although
+        # nothing changes (adversarial G2: hold_brake / escape_brake alternated at
+        # v = 0 to the end, each relaunch an oracle solve and possibly its exact
+        # backstop, inflating the backstop share; fifteenth code review). At
+        # standstill in L4 it is relaunched every L4_RELAUNCH cycles only.
+        standing_l4 = self.mode == 4 and float(X0_lon[1]) <= 0.0
+        self.l4_wait = (self.l4_wait - 1) if standing_l4 and getattr(self, "l4_wait", 0) > 0 else 0
+        if self.escape_left <= 0 and self.pending_mode is None and standing_l4 and self.l4_wait > 0:
+            lon, lat = self._brake(X0_lon, X0_lat)
+            self.last_lon, self.last_lat = lon, lat
+            info.update(status="hold_brake", escaped=True, escape_level=4, hold_brake=True)
+            return lon, lat, info
+        if self.escape_left <= 0 and self.pending_mode is None and standing_l4:
+            self.l4_wait = self.L4_RELAUNCH
         if self.escape_left <= 0 and self.pending_mode is None:
             # off-loop: the synchronous stack determines the level that resolves
             # this cycle and returns its recovered trajectory; its wall-clock cost
@@ -291,6 +312,7 @@ class CoupledAsyncHAE:
             # earliest the next cycle (before 2026-11-22 a result faster than one
             # cycle was applied in the launch cycle itself, i.e. with zero latency)
             self.escape_left = max(1, int(np.ceil(escape_ms / (1e3 * self.m.dt))))
+            info['hold_cycles'] = self.escape_left        # the hold the planner applies
             launched = True
         if self.escape_left > 0 and not launched:
             self.escape_left -= 1

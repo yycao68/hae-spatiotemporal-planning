@@ -174,7 +174,7 @@ def obj_constant(N, w_v, w_l, ref_v, l_target):
 
 def make_qp(model, prepare_backstop=True, **kw):
     return (DirectCoupledOSQP(model, prepare_backstop=prepare_backstop, **kw) if QP_BACKEND == "direct"
-            else CoupledQP(model, **kw))
+            else CoupledQP(model, warm_exact=prepare_backstop, **kw))
 
 
 class CoupledQP:
@@ -182,7 +182,7 @@ class CoupledQP:
 
     def __init__(self, model: TripleIntegrator, k_hard=10,
                  v_max=33.33, a_max=3.0, j_max=5.0, jl_max=8.0,
-                 w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3):
+                 w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3, warm_exact=False):
         self.m = model
         N = model.N
         self.N, self.k_hard = N, k_hard
@@ -214,7 +214,9 @@ class CoupledQP:
 
         # speed limits on the PREDICTED states: X[1, 0] is the fixed entry, which a
         # plan accepted to ROLLOUT_TOL can leave at v = -3e-3; binding it made the
-        # next QP infeasible by construction (fourteenth code review)
+        # next QP infeasible by construction (fourteenth code review). The speed
+        # rows are NOT solved tightened like the accel rows (SOLVE_MARGIN): v >= eps
+        # would forbid standing still, so the entry relaxation is the fix.
         cons = [self.X[:, 0] == self.x0, self.X[1, 1:] >= 0., self.X[1, 1:] <= v_max,
             self.X[2] >= self.amin, self.X[2] <= self.amax,
             cp.abs(self.X[5]) <= self.alat_abs_max,
@@ -259,6 +261,11 @@ class CoupledQP:
         # (~0.2 s each way, inside the cycle; fourteenth code review).
         self.prob_exact = cp.Problem(cp.Minimize(cost), cons)
         self.osqp_max_iter = 6000
+        if warm_exact:
+            # the planner's OWN QP on the cvxpy backend: compile the exact chain now,
+            # not in the first planning cycle that needs it (fifteenth review)
+            free = np.full(N, 1e4)
+            self.solve(np.array([0., 10., 0., 0., 0., 0.]), -free, free, 0., 10., exact_only=True)
 
     @staticmethod
     def w(x):
@@ -673,8 +680,7 @@ class DirectCoupledOSQP:
             # window this process solved before: with it, borderline windows
             # depended on the order in which a worker processed them (found
             # 2026-11-26 when a matrix contact did not reproduce in isolation).
-            bk.prob._solver_cache = {}
-            bk.prob_exact._solver_cache = {}
+            bk.prob_exact._solver_cache = {}  # the backstop only solves prob_exact
             self._bk = bk
         # straight to the exact solver: the CVXPY-OSQP stage re-ran the QP the
         # direct OSQP fast path had just failed (fourteenth code review)
@@ -769,7 +775,7 @@ def merge_topology(qp, scn, ego_s, t0, x6, target, model, ref_v, backstop=True,
     N = model.N
     rear = (l_now, reach_max(x6[:3], model))
     path = None                 # planned lateral path for the footprint test (build_homotopy)
-    kw = {} if backstop else {"backstop": False}   # both backends take the flag
+    kw = {"backstop": backstop}                    # both backends take the flag
     for _ in range(max_iter):
         homo = build_homotopy(scn, ego_s, t0, target, model,
                               current_lane=cur, merge_step=m, rear=rear,
@@ -812,6 +818,7 @@ def _split(X):
 
 
 class CoupledSingleStage:
+    QP_KW = {}                                  # extra make_qp arguments (subclasses)
     name = "Coupled single-stage QP (no HAE)"
     use_hae = False
 
@@ -831,7 +838,7 @@ class CoupledSingleStage:
     def __init__(self, model, v_des=16.7):
         self.m = model
         self.v_des = v_des
-        self.qp = make_qp(model)
+        self.qp = make_qp(model, **self.QP_KW)
         # the CVXPY backend compiles on its first solve (cvxpy QP_BACKEND only)
         self.FIRST_SOLVE_COMPILES = isinstance(self.qp, CoupledQP)
         self.max_escape_level = 0
@@ -1123,9 +1130,12 @@ class CoupledSoftConstrained(CoupledSingleStage):
     name = "Coupled soft-constrained QP (slack only)"
     use_hae = False
 
+    QP_KW = {"k_hard": 0}                       # all corridor bounds soft
+
     def __init__(self, model, v_des=16.7):
+        # the base constructor builds the QP from QP_KW (it built a k_hard = 10 QP
+        # that was then discarded; fifteenth code review)
         super().__init__(model, v_des)
-        self.qp = make_qp(model, k_hard=0)        # all corridor bounds soft
 
 
 class CoupledSingleFallback(CoupledSingleStage):
