@@ -72,7 +72,7 @@ contracts are covered by the test suite.
 - `python3 direct_osqp_proto.py` compares both backends with an interior-point (Clarabel) optimum of the same rows and exits nonzero if the direct backend's objective is more than 1e-4 (relative) from it. In the latest run the direct backend was within 8.3e-8, while the CVXPY-OSQP reference, which reports `optimal` after a few hundred iterations at its 5e-4 tolerance, was 10-22% off depending on its warm-start history. The earlier 7-9% "gap" between the two backends therefore measured the reference, not the direct path. Both accepted 300/300 timing inputs; median solve time was 7.87 ms for the reference and 1.19 ms for direct OSQP on this machine.
 - The decoupled baseline's AEB now brakes at the same -8 m/s^2 as every other stop law (`planners.A_EMERGENCY`; it was -7). In nuPlan windows without a map speed limit (11.9% of the 1,050), the desired speed is 1.05 x the ego's speed over the preceding second instead of the expert's maximum speed over the next 16 s. The bicycle replay no longer reports tire saturation for a brake held at rest, and the invariant checker exempts a step that ends at rest only if its entry speed can be removed within the step. `golden.py --nuplan-logs N` runs on real logs.
 - The full benchmark batch was rerun on `04550e0` (`L2_RATIO` 0.80 and the low-speed brake scheduling of `fdb656a`): all six nuPlan configurations cover 1,050 windows across 64 logs each, and the paper tables, figures, [comparison report](hae_vs_ssc.md), and English and Chinese manuscripts were updated. In adversarial event F the L2 trigger ratio of 0.65 adopted L2 at 2.2 s and HAE collided (minimum center gap 0.27 m; the event is outside the certified safe set, SSC avoids it by changing lanes); with 0.80 L2 is adopted at 2.0 s and there is no collision (gap 4.4 m). The change was chosen after seeing F, raises HAE's lane changes in the main nuPlan setting from 40 to 61 windows, and leaves the synthetic tables unchanged. G1 and G2 have no collisions.
-- All 318 unit tests passed (2 skipped), as did all five skeleton checks. Historical results in the [review history](lane_change_rules_vs_apollo.md) record the eleven fixes following `175b544`; after integration with `d7a8944`, all 191 unit tests passed. The full benchmark rerun above is newer than that historical review.
+- All 318 unit tests passed (2 skipped), as did all five skeleton checks. Historical results in the [review history](review_history.md) record the eleven fixes following `175b544`; after integration with `d7a8944`, all 191 unit tests passed. The full benchmark rerun above is newer than that historical review.
 
 ## Code map (`sim/`)
 
@@ -94,6 +94,8 @@ contracts are covered by the test suite.
   exercise the earlier per-axis planners.
 
 ## Notes
+
+- Documents: [hae_vs_ssc.md](hae_vs_ssc.md) holds the current results and is the only place to take numbers from; [lane_change_rules_vs_apollo.md](lane_change_rules_vs_apollo.md) is the lane-change design reference; [review_history.md](review_history.md) is the frozen history of earlier analyses and review rounds; [world_model_joint_spatiotemporal_optimization.md](world_model_joint_spatiotemporal_optimization.md) is a research memo, not a result source.
 
 - The comfort metric is the peak jerk of the executed acceleration after an 8 m/s^3 actuator rate limit
   (`benchmark.rollout`, `J_ACT`); `jerk_unfiltered.py` reports it without the limit.
