@@ -37,7 +37,7 @@ host, its load and the solver versions; run one timing script at a time.
 | Adversarial events F / G1 / G2 and the 24 randomized reveals | `python3 adversarial.py` | stdout | ~10 min |
 | Lemmas 1-2, Theorem 1 numbers, Fig. 3 (L4 stopping envelope and safe set) | `python3 reachability.py` | stdout, `figs/reach_combined.png` | seconds |
 | Robustness map of the cut-in family (1632 cells) and SSC box-duration check | First `python3 robustness_map.py --workers 9` to regenerate the grid and figure; then `python3 robustness_map.py --workers 9 --ssc-boxes 0.2 0.4 1.0` to check the saved grid | `robustness_map.json`, `figs/robustness_map.png` | ~35 min (9 workers) |
-| Threshold sensitivity (Section "Threshold sensitivity", 36 configurations) | `python3 threshold_sensitivity.py --workers 9` | `threshold_sensitivity.json` | ~5 h (9 workers, loaded host) |
+| Threshold sensitivity (Section "Threshold sensitivity", 36 configurations) | `python3 threshold_sensitivity.py --workers 16` | `threshold_sensitivity.json` | ~20 min (16 workers, M5 Pro; ~5 h with 9 workers on a loaded older host) |
 | L3 cut-in severity sweep | `python3 l3_sweep.py --n-mc 12` | stdout | ~20 min |
 | Bicycle closed-loop replay | `python3 bicycle_closed_loop.py` | `bicycle_closed_loop.json` | minutes |
 | Lane-change steering / tire numbers | `python3 -c "from bicycle import run_lane_change; ..."` (see `bicycle.py`) | stdout | seconds |
@@ -53,6 +53,10 @@ Table II uses episode seeds 0-49 and noise 0.20; the default mixed-event seed is
 `verify_skeleton.py` is an independent structural prototype (with a smaller toy budget to make its coupling
 demonstration bind), not a regression test for the production QP in `sim/coupled_planner.py`. Production solver
 contracts are covered by the test suite.
+
+### Full batch
+
+`run_batch.py` runs every script above in the order used for the reported results (six nuPlan replays, analysis, factorization experiment, the paper scripts and the bicycle checks), about 90 minutes with 16 workers. Run it from a frozen copy so the tracked results are not overwritten: `D=$(mktemp -d) && git archive HEAD | tar -x -C "$D" && cd "$D" && python run_batch.py` (`HAE_WORKERS` sets the worker count, `--dry-run` prints the commands). Copy the regenerated JSON files and figures back after checking them against the paper tables.
 
 ### Partial runs and provenance
 
@@ -72,7 +76,7 @@ contracts are covered by the test suite.
 - `python3 direct_osqp_proto.py` compares both backends with an interior-point (Clarabel) optimum of the same rows and exits nonzero if the direct backend's objective is more than 1e-4 (relative) from it. In the latest run the direct backend was within 8.3e-8, while the CVXPY-OSQP reference, which reports `optimal` after a few hundred iterations at its 5e-4 tolerance, was 10-22% off depending on its warm-start history. The earlier 7-9% "gap" between the two backends therefore measured the reference, not the direct path. Both accepted 300/300 timing inputs; median solve time was 7.87 ms for the reference and 1.19 ms for direct OSQP on this machine.
 - The decoupled baseline's AEB now brakes at the same -8 m/s^2 as every other stop law (`planners.A_EMERGENCY`; it was -7). In nuPlan windows without a map speed limit (11.9% of the 1,050), the desired speed is 1.05 x the ego's speed over the preceding second instead of the expert's maximum speed over the next 16 s. The bicycle replay no longer reports tire saturation for a brake held at rest, and the invariant checker exempts a step that ends at rest only if its entry speed can be removed within the step. `golden.py --nuplan-logs N` runs on real logs.
 - The full benchmark batch was rerun on `04550e0` (`L2_RATIO` 0.80 and the low-speed brake scheduling of `fdb656a`): all six nuPlan configurations cover 1,050 windows across 64 logs each, and the paper tables, figures, [comparison report](hae_vs_ssc.md), and English and Chinese manuscripts were updated. In adversarial event F the L2 trigger ratio of 0.65 adopted L2 at 2.2 s and HAE collided (minimum center gap 0.27 m; the event is outside the certified safe set, SSC avoids it by changing lanes); with 0.80 L2 is adopted at 2.0 s and there is no collision (gap 4.4 m). The change was chosen after seeing F, raises HAE's lane changes in the main nuPlan setting from 40 to 61 windows, and leaves the synthetic tables unchanged. G1 and G2 have no collisions.
-- All 318 unit tests passed (2 skipped), as did all five skeleton checks. Historical results in the [review history](review_history.md) record the eleven fixes following `175b544`; after integration with `d7a8944`, all 191 unit tests passed. The full benchmark rerun above is newer than that historical review.
+- All 319 unit tests passed (none skipped), as did all five skeleton checks. Historical results in the [review history](review_history.md) record the eleven fixes following `175b544`; after integration with `d7a8944`, all 191 unit tests passed. The full benchmark rerun above is newer than that historical review.
 
 ## Code map (`sim/`)
 
