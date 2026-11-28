@@ -929,7 +929,10 @@ class FifteenthReviewFixes(unittest.TestCase):
         p = CoupledAsyncHAE(MODEL)
         plans = iter([({"status": "hold_brake", "hold_brake": True}), ({"status": "hold_prev"}), ({"status": "hold_prev"})])
         def fake(scn, lon, lat, t):
-            return np.zeros((MODEL.N, 3)), np.zeros((MODEL.N, 3)), dict(next(plans))
+            info = dict(next(plans))
+            if info["status"] == "hold_brake":
+                p._brake(np.array([0., 5., 0.]), np.zeros(3))        # a cycle that brakes
+            return np.zeros((MODEL.N, 3)), np.zeros((MODEL.N, 3)), info
         with patch.object(p, "_plan", side_effect=fake):
             statuses = [p.plan(None, np.zeros(3), np.zeros(3), k * .2)[2] for k in range(3)]
         self.assertEqual([i["status"] for i in statuses], ["hold_brake", "hold_prev_brake", "hold_prev_brake"])
@@ -938,16 +941,13 @@ class FifteenthReviewFixes(unittest.TestCase):
     def test_ssc_brake_replay_is_a_native_emergency_brake(self):
         from ssc_planner import SSCPlanner
         p = SSCPlanner(MODEL)
-        wall = Obstacle(3., 0., EGO_LANE)
-        scn = Scenario("wall", 0., 10., [wall], False)
-        _, _, first = p.plan(scn, np.array([0., 10., 0.]), np.zeros(3), 0.)
-        self.assertEqual(first["status"], "fallback_stop")
-        lon0 = p.prev[0][0]
+        scn = Scenario("open", 0., 10., [], False)                    # the shifted stop stays safe
         with patch.object(p, "_candidate", return_value=None):
-            _, _, second = p.plan(scn, lon0, p.prev[1][0], .2)
-        if second["status"].startswith("fallback_previous"):
-            self.assertEqual(second["status"], "fallback_previous_stop")
-            self.assertTrue(second["aeb"])
+            _, _, first = p.plan(scn, np.array([0., 10., 0.]), np.zeros(3), 0.)
+            _, _, second = p.plan(scn, p.prev[0][0], p.prev[1][0], .2)
+        self.assertEqual(first["status"], "fallback_stop")
+        self.assertEqual(second["status"], "fallback_previous_stop")    # unconditional (16th review)
+        self.assertTrue(second["aeb"])
 
     def test_standing_l4_relaunches_the_oracle_only_every_few_cycles(self):
         from async_coupled_planner import CoupledAsyncHAE
@@ -976,6 +976,33 @@ class FifteenthReviewFixes(unittest.TestCase):
         self.assertFalse(CoupledAsyncHAE(MODEL).FIRST_SOLVE_COMPILES)
 
 
+class SixteenthReviewFixes(unittest.TestCase):
+    def test_ssc_compare_counts_replayed_stops_as_previous(self):
+        import ssc_compare, collections
+        with patch.object(ssc_compare, "INSTANCES", [["fallback_stop", "fallback_previous_stop", "optimal", "optimal"]]):
+            status = ssc_compare.episode_statuses()
+        self.assertEqual(status["fallback_previous_stop"], 1)
+        import inspect
+        self.assertIn('status["fallback_previous"] + status["fallback_previous_stop"]', inspect.getsource(ssc_compare.main))
+
+    def test_ca_speed_cap_limits_only_the_increase(self):
+        import nuplan_replay as R
+        for a in (.01, -.01):
+            p = R.Predicted(0., 28., a, 0., 0., 4.5, 0.)
+            self.assertGreater(p.state(8.)[0], 28. * 8. - 1.)            # ~28 m/s either sign
+
+    def test_standing_l4_takes_a_feasible_fast_escape_between_relaunches(self):
+        from async_coupled_planner import CoupledAsyncHAE
+        p = CoupledAsyncHAE(MODEL)
+        p.mode, p.l4_wait = 4, 3
+        feasible = np.zeros((6, MODEL.N + 1))
+        def fast(scn, lon, t0, x6, mode, v):
+            return (feasible, False) if mode == 3 else (None, mode == 4)
+        with patch.object(p, "_fast_solve", side_effect=fast):
+            _, _, info = p._plan(Scenario("x", 0., 0., [], False), np.zeros(3), np.zeros(3), 0.)
+        self.assertEqual((info["status"], p.mode), ("escape_applied", 3))
+
+
 class FourteenthReviewFixes(unittest.TestCase):
     def test_slightly_negative_entry_speed_is_not_infeasible_by_construction(self):
         from coupled_planner import DirectCoupledOSQP, CoupledQP
@@ -1002,8 +1029,12 @@ class FourteenthReviewFixes(unittest.TestCase):
 
     def test_async_primary_does_not_prepare_a_backstop(self):
         from async_coupled_planner import CoupledAsyncHAE
-        p = CoupledAsyncHAE(MODEL)
-        self.assertIsNone(p.qp._bk)                       # never attached, never needed
+        import coupled_planner
+        with patch.object(coupled_planner.DirectCoupledOSQP, "_backstop_problem") as build:
+            CoupledAsyncHAE(MODEL)
+        # the oracle's QP prepares one; the primary's must not (vacuous before:
+        # _bk stays None after construction either way; sixteenth review)
+        self.assertEqual(build.call_count, 1)
 
 
 class ThirteenthReviewFixes(unittest.TestCase):

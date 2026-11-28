@@ -6,7 +6,7 @@ planner (hardened solve, comfort jerk), with Wilson 95% CIs.
   Table II  - escape-level ablation on the coupled planner (Nominal..L4).
   Table III - mixed-event per-planner success + HAE oracle level selection.
 
-Run:  python3 coupled_tables.py --n-mc 20 --n-per-level 10
+Run:  python3 coupled_tables.py --n-mc 50 --n-per-level 10
 Writes coupled_tables.json.
 """
 from __future__ import annotations
@@ -144,7 +144,7 @@ def plot_confusion(conf, path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--n-mc", type=int, default=20)
+    ap.add_argument("--n-mc", type=int, default=50)      # the paper's 50 episodes
     ap.add_argument("--n-per-level", type=int, default=10)
     ap.add_argument("--tables", type=int, nargs="+", default=[1, 2, 3],
                     help="which tables to (re)run, e.g. --tables 3 for mixed+oracle only")

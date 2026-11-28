@@ -84,8 +84,6 @@ def steering_caps(x0_6, ref_v, jl_nominal):
     planned at 6-8 m/s, where the steering allows 7-13 (full code review, finding
     7). The floor caps (QP: |a_l| <= 5.11, |j_l| <= 5.36; the L3 / L4 law takes min(3, .))
     and hold down to the floor speed; below it the heading bound limits v_l.
-    QP: |a_l| <= 5.11 (25 tan(0.52) / 2.8), |j_l| <= 5.36; the L3 / L4 lateral law
-    additionally takes min(A_LAT_STOP = 3, 5.11).
     """
     speed = STEER_V_FLOOR
     alat_cap = speed ** 2 * np.tan(STEER_MAX) / WHEELBASE

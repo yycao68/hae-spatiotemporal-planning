@@ -85,6 +85,8 @@ class CoupledAsyncHAE:
         self.mode = 0
         self.escape_left = 0
         self.pending_mode = None
+        self._braking = False
+        self.l4_wait = 0
         self.clear_cycles = 0
         self.cooldown = 0          # cycles in which a progress check may not relaunch
         self.last_lon = None
@@ -143,6 +145,9 @@ class CoupledAsyncHAE:
         return best[1] if best else None
 
     def _brake(self, X0_lon, X0_lat):
+        # provenance stored with the plan, not inferred from a status string: any
+        # path that executes the coupled brake marks this cycle (sixteenth review)
+        self._brake_cycle = getattr(self, "_cycle", 0)
         return coupled_brake(self.m, X0_lon, X0_lat)
 
     def _prev_still_safe(self, scn, t0, X0_lon, X0_lat):
@@ -174,18 +179,20 @@ class CoupledAsyncHAE:
         return (getattr(scn, "allow_lane_change", False)
                 and X[1, min(14, self.m.N)] < self._oracle.L2_RATIO * max(1.0, v_des))
 
-    BRAKE_STATUSES = ("hold_brake", "escape_brake", "hold_prev_brake")
-
     def plan(self, scn, X0_lon, X0_lat, t0):
         t_start = time.perf_counter()
+        self._cycle = getattr(self, "_cycle", 0) + 1
         lon, lat, info = self._plan(scn, X0_lon, X0_lat, t0)
         # a 'hold_prev' that replays a BRAKE plan (from hold_brake / escape_brake /
         # an L4 stop) is a brake-hold too: it was counted as a plan continuation
         # (hold_brake = False), so hold_brake_cycle_frac under-reported braking
-        # (fifteenth code review)
+        # (fifteenth code review). Whether the executed plan is a brake is tracked
+        # where the brake is computed (_brake), not from status names.
+        braked_now = getattr(self, "_brake_cycle", None) == self._cycle
         if info.get("status") == "hold_prev" and getattr(self, "_braking", False):
             info.update(status="hold_prev_brake", hold_brake=True)
-        self._braking = info.get("status") in self.BRAKE_STATUSES
+            braked_now = True
+        self._braking = braked_now
         info['latency_ms'] = (time.perf_counter() - t_start) * 1e3 - info.pop('background_ms', 0.0)
         return lon, lat, info
 
@@ -282,6 +289,18 @@ class CoupledAsyncHAE:
         standing_l4 = self.mode == 4 and float(X0_lon[1]) <= 0.0
         self.l4_wait = (self.l4_wait - 1) if standing_l4 and getattr(self, "l4_wait", 0) > 0 else 0
         if self.escape_left <= 0 and self.pending_mode is None and standing_l4 and self.l4_wait > 0:
+            # between oracle relaunches still try the fast L2 / L3 solves, so an
+            # opening adjacent lane or a changed prediction is taken at once (as the
+            # synchronous ladder does) rather than up to 4 cycles later (sixteenth
+            # code review); only if neither is feasible, keep braking
+            for mode in ((2, 3) if getattr(scn, "allow_lane_change", False) else (3,)):
+                Xm, bm = self._fast_solve(scn, X0_lon, t0, x6, mode, v_des)
+                if Xm is not None and not bm:
+                    self.mode, self.l4_wait = mode, 0
+                    lon, lat = _split(Xm)
+                    self.last_lon, self.last_lat = lon, lat
+                    info.update(status="escape_applied", mode=mode, escape_level=mode, escaped=True)
+                    return lon, lat, info
             lon, lat = self._brake(X0_lon, X0_lat)
             self.last_lon, self.last_lat = lon, lat
             info.update(status="hold_brake", escaped=True, escape_level=4, hold_brake=True)

@@ -64,11 +64,17 @@ def main():
         r = scenario_success(CountingSSC, fac, n_mc=50)
         status = episode_statuses()
         tot = sum(status.values())
-        r["fallback_previous_pct"] = 100.0 * status["fallback_previous"] / tot
+        # 'previous' = every replay of the previous plan, incl. replays of the
+        # fallback stop ('fallback_previous_stop' since b967e55, which fell into
+        # neither bucket: B / E printed 0 % instead of 48 %; sixteenth review);
+        # the replayed stops are also reported on their own
+        r["fallback_previous_pct"] = 100.0 * (status["fallback_previous"] + status["fallback_previous_stop"]) / tot
+        r["fallback_previous_stop_pct"] = 100.0 * status["fallback_previous_stop"] / tot
         r["fallback_stop_pct"] = 100.0 * status["fallback_stop"] / tot
         t1[tag] = r
         print(f"  {tag}: {r['rate']:5.1f}% [{r['ci'][0]:.0f}-{r['ci'][1]:.0f}] median peak jerk {r['median_jerk']:.2f}; "
-              f"cycles on fallback: previous {r['fallback_previous_pct']:.0f}%, stop {r['fallback_stop_pct']:.0f}%", flush=True)
+              f"cycles on fallback: previous {r['fallback_previous_pct']:.0f}% (of which replayed stop "
+              f"{r['fallback_previous_stop_pct']:.0f}%), stop {r['fallback_stop_pct']:.0f}%", flush=True)
     out["table1"] = t1
 
     print("=== mixed benchmark, SSC, 50 episodes (seed 2026) ===", flush=True)

@@ -441,8 +441,12 @@ class Predicted:
         if v0 * a < 0 and tau > -v0 / a:                 # stops
             ts = -v0 / a
             return self.s0 + v0 * ts + 0.5 * a * ts ** 2 - self.sh, l, 0.0
-        cap = np.copysign(self.V_CAP, a) if a else 0.0
-        if a and abs(v0 + a * tau) > self.V_CAP and (v0 + a * tau) * a > 0:
+        # the cap limits only the INCREASE: an agent already above V_CAP keeps its
+        # observed speed (it was predicted at exactly 25 m/s from tau = 0 when its
+        # fitted a had the sign of v0, but uncapped otherwise; sixteenth review)
+        vmax = max(self.V_CAP, abs(v0))
+        cap = np.copysign(vmax, a) if a else 0.0
+        if a and abs(v0 + a * tau) > vmax and (v0 + a * tau) * a > 0:
             tc = max(0.0, (cap - v0) / a)
             sc = v0 * tc + 0.5 * a * tc ** 2
             return self.s0 + sc + cap * (tau - tc) - self.sh, l, cap
