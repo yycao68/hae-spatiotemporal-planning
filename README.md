@@ -71,7 +71,7 @@ contracts are covered by the test suite.
 - The bicycle model feeds realized, tire-limited lateral acceleration back to the planner. Async HAE and SSC may reuse only the remaining rows of a previous plan; once those rows run out they cannot extend the hold. Free longitudinal corridor bounds move with the ego's station origin.
 - `python3 direct_osqp_proto.py` compares both backends with an interior-point (Clarabel) optimum of the same rows and exits nonzero if the direct backend's objective is more than 1e-4 (relative) from it. In the latest run the direct backend was within 8.3e-8, while the CVXPY-OSQP reference, which reports `optimal` after a few hundred iterations at its 5e-4 tolerance, was 10-22% off depending on its warm-start history. The earlier 7-9% "gap" between the two backends therefore measured the reference, not the direct path. Both accepted 300/300 timing inputs; median solve time was 7.87 ms for the reference and 1.19 ms for direct OSQP on this machine.
 - The decoupled baseline's AEB now brakes at the same -8 m/s^2 as every other stop law (`planners.A_EMERGENCY`; it was -7). In nuPlan windows without a map speed limit (11.9% of the 1,050), the desired speed is 1.05 x the ego's speed over the preceding second instead of the expert's maximum speed over the next 16 s. The bicycle replay no longer reports tire saturation for a brake held at rest, and the invariant checker exempts a step that ends at rest only if its entry speed can be removed within the step. `golden.py --nuplan-logs N` runs on real logs.
-- The full benchmark batch was rerun on `4816f0c` (`L2_RATIO` 0.80): all six nuPlan configurations cover 1,050 windows across 64 logs each, and the paper tables, figures, [comparison report](hae_vs_ssc.md), and English and Chinese manuscripts were updated. In adversarial event F the L2 trigger ratio of 0.65 adopted L2 at 2.2 s and HAE collided (minimum center gap 0.27 m; the event is outside the certified safe set, SSC avoids it by changing lanes); with 0.80 L2 is adopted at 2.0 s and there is no collision (gap 4.4 m). The change was chosen after seeing F, raises HAE's lane changes in the main nuPlan setting from 40 to 61 windows, and leaves the synthetic tables unchanged. G1 and G2 have no collisions.
+- The full benchmark batch was rerun on `04550e0` (`L2_RATIO` 0.80 and the low-speed brake scheduling of `fdb656a`): all six nuPlan configurations cover 1,050 windows across 64 logs each, and the paper tables, figures, [comparison report](hae_vs_ssc.md), and English and Chinese manuscripts were updated. In adversarial event F the L2 trigger ratio of 0.65 adopted L2 at 2.2 s and HAE collided (minimum center gap 0.27 m; the event is outside the certified safe set, SSC avoids it by changing lanes); with 0.80 L2 is adopted at 2.0 s and there is no collision (gap 4.4 m). The change was chosen after seeing F, raises HAE's lane changes in the main nuPlan setting from 40 to 61 windows, and leaves the synthetic tables unchanged. G1 and G2 have no collisions.
 - All 318 unit tests passed (2 skipped), as did all five skeleton checks. Historical results in the [review history](lane_change_rules_vs_apollo.md) record the eleven fixes following `175b544`; after integration with `d7a8944`, all 191 unit tests passed. The full benchmark rerun above is newer than that historical review.
 
 ## Code map (`sim/`)
@@ -101,16 +101,15 @@ contracts are covered by the test suite.
   uses a fixed 100 ms delay by default for reproducibility; in the nuPlan replay, `--escape-ms 0` selects
   measured wall-clock time. Run timing scripts serially.
 - In the latest async synthetic rerun (50 episodes per scenario), A--E success was 100/100/100/100/92 percent
-  and mixed success was 100 percent. The highest scenario p99 was 24.9 ms and the maximum cycle was 30.1 ms.
-  The separate 16-worker timing run in the [comparison report](hae_vs_ssc.md) measured async HAE at 7.7/43 ms
-  p50/p99. The saved full-replay analysis records 9.9/48.1/114.4 ms p50/p99/max; these are different timing
+  and mixed success was 100 percent. The highest scenario p99 was 25.1 ms and the maximum cycle was 30.1 ms.
+  The separate 16-worker timing run in the [comparison report](hae_vs_ssc.md) measured async HAE at 7.9/45 ms
+  p50/p99. The saved full-replay analysis records 10.1/50.0/136.0 ms p50/p99/max; these are different timing
   measurements, not real-time guarantees. A targeted L4 update now passes the reproduced low-speed case
   (`v_s=3`, `v_l=0.8`, `a_l=0`): the bicycle replay stayed within 0.363 rad steering, 0.6 rad/s steering rate,
   and 0.763 friction utilization, with 0.080 m maximum lateral tracking error and a 6.53 m stop. The joint
   braking search is gated to low speed, meaningful lateral velocity, and near-zero entry lateral acceleration
   to avoid the stopping-distance regressions found in broader cases. This does not resolve L4 feasibility
-  generally: other states and fallback paths are not steering-certified, and nuPlan/paper benchmarks have
-  not been rerun. The straight-line stopping certificate also does not cover braking during lateral motion
+  generally: other states and fallback paths are not steering-certified. The nuPlan and paper benchmarks were rerun with this update (`04550e0`): HAE, async HAE and SSC counts are unchanged, and only the decoupled baseline moved (main-setting at-fault windows 55 to 56, IDM 31 to 32). The straight-line stopping certificate also does not cover braking during lateral motion
   when lateral damping needs part of the acceleration budget.
 - `benchmark.rollout` executes the first planned state exactly (`X = lon_traj[0]`), so a planner must always plan
   from the state it is given; both the asynchronous planner and the SSC fallback check this.
