@@ -1015,23 +1015,66 @@ class CoupledSingleStageHAE(CoupledSingleStage):
 
 
 A_LAT_STOP = 3.0        # lateral deceleration authority of the L4 lateral stop [m/s^2]
+JOINT_BRAKE_MIN_LAT_SPEED = 0.5       # [m/s] meaningful low-speed lateral motion
+JOINT_BRAKE_MAX_ENTRY_LAT_ACCEL = 0.5  # [m/s^2] avoid extending stops already in a hard lateral ramp
 
 
-def _budget_brake(model, lon_state, a_lat):
+def _steering_trajectory_feasible(model, lon_state, lat_state, lon, lat):
+    """Check the steering angle and rate needed by a coupled trajectory."""
+    dt = float(model.dt)
+    sample_t = np.linspace(0.0, dt, 21)
+    lon0 = np.asarray(lon_state, float)
+    lat0 = np.asarray(lat_state, float)
+    lon = np.asarray(lon, float)
+    lat = np.asarray(lat, float)
+    lon_start = np.vstack((lon0, lon[:-1]))
+    lat_start = np.vstack((lat0, lat[:-1]))
+    lon_jerk = np.diff(np.r_[lon0[2], lon[:, 2]]) / dt
+    lat_jerk = np.diff(np.r_[lat0[2], lat[:, 2]]) / dt
+    t = sample_t[None, :]
+
+    active = ((np.abs(lat_start[:, 1]) > LAT_REST_TOL)
+              | (np.abs(lat_start[:, 2]) > LAT_REST_TOL)
+              | (np.abs(lat[:, 1]) > LAT_REST_TOL)
+              | (np.abs(lat[:, 2]) > LAT_REST_TOL))
+    for k in np.flatnonzero(active):
+        speed = (lon_start[k, 1] + lon_start[k, 2] * t
+                 + 0.5 * lon_jerk[k] * t ** 2)
+        a_lon = lon_start[k, 2] + lon_jerk[k] * t
+        a_lat = lat_start[k, 2] + lat_jerk[k] * t
+        if np.any(speed <= 1e-8):
+            return False
+
+        ratio = WHEELBASE * a_lat / speed ** 2
+        delta = np.arctan(ratio)
+        delta_rate = (WHEELBASE * (lat_jerk[k] / speed ** 2
+                                    - 2.0 * a_lat * a_lon / speed ** 3)
+                      / (1.0 + ratio ** 2))
+        if (np.max(np.abs(delta)) > STEER_MAX + 1e-9
+                or np.max(np.abs(delta_rate)) > STEER_RATE_MAX + 1e-9):
+            return False
+    return True
+
+
+def _budget_brake(model, lon_state, a_lat, brake_scale=1.0):
     """Longitudinal maximum braking that yields |a_l| of the shared budget.
     a_lat: (N,) lateral acceleration at the grid points k = 1..N. Constant jerk per
-    step (|j| <= 8), target -budget_room(a_l) (what the octagon leaves of the budget:
-    A_BUDGET - 0.414 |a_l| for |a_l| <= 5.66), exact stop at zero speed without
-    reversing. Returns (N, 3) or None if the entry state violates the budget."""
+    step (|j| <= 8), target -brake_scale * budget_room(a_l) (what the octagon leaves
+    of the budget: A_BUDGET - 0.414 |a_l| for |a_l| <= 5.66), exact stop at zero
+    speed without reversing. ``brake_scale`` may be a scalar or per-step values in
+    [0, 1]. Returns (N, 3) or None if the entry state violates the budget."""
     p, v, a = (float(x) for x in lon_state[:3])
     dt = model.dt
+    scale = np.broadcast_to(np.asarray(brake_scale, float), (model.N,))
+    if not np.all(np.isfinite(scale)) or np.any((scale < 0.0) | (scale > 1.0)):
+        raise ValueError("brake_scale must contain finite values in [0, 1]")
     out = np.zeros((model.N, 3))
     stopped = v <= 0.0
     for k in range(model.N):
         if stopped:
             out[k] = [p, 0.0, 0.0]
             continue
-        target = -float(budget_room(a_lat[k]))
+        target = -float(scale[k] * budget_room(a_lat[k]))
         a_next = float(np.clip(target, a - 8.0 * dt, a + 8.0 * dt))
         if float(budget_norm(a_next, a_lat[k])) > A_BUDGET + 1e-9:
             return None
@@ -1057,25 +1100,26 @@ def coupled_brake(model, lon_state, lat_state):
     """L4 minimum-risk stop of both axes from the entry state.
 
     Lateral at rest: the certified straight-line law (brake_primitive, a_min = -8,
-    jerk 8; Theorem 1). With lateral motion (2026-11-26, shared-budget law): the
-    lateral velocity is brought to rest by a two-segment constant-jerk ramp
-    (|a_l| <= min(A_LAT_STOP, steering cap), |j_l| <= the steering jerk cap) on the
-    planner grid, while the longitudinal axis keeps maximum braking and yields
-    only |a_l| of the shared budget: target -budget_room(a_l), jerk <= 8. Before,
-    both axes were ramped to rest together in a common time, which is not maximum
-    braking: at 16.7 m/s the stop took 36.7-40.1 m instead of 25.45 m even for
-    |v_l| = 0.1 m/s. Both accelerations are linear within a step, so the budget
-    holds between grid points too. The heading bound |v_l| <= HEADING_TAN * v_s
-    is checked over each constant-jerk interval; if no ramp meets the limits, brake along the
-    instantaneous heading (below). That branch can reset a normal acceleration at
-    entry; it does not certify jerk continuity across that reset.
+    jerk 8; Theorem 1). With lateral motion, it searches two-segment lateral
+    constant-jerk ramps. At or below the 5 m/s steering-envelope floor, when
+    |v_l| >= 0.5 m/s and |a_l| < 0.5 m/s^2 at entry, it also searches reduced
+    longitudinal braking while lateral motion remains active. Those candidates
+    must satisfy the shared budget, steering angle and rate limits, and (when the
+    entry state permits it) the heading bound. The least-distance feasible
+    candidate is selected, and full braking resumes after lateral settling.
+    Other states retain the maximum-braking law to avoid broad stopping-distance
+    penalties. Both accelerations are linear within a step, so the shared budget
+    holds between grid points too.
     Known limitation (2026-11-27): a lateral stop that outlasts maximum braking
     (e.g. entry a_l -2.2, v_l -0.88 at v_s 10.5) reaches that branch and a_l jumps
     in one step (nuPlan: once each for the decoupled baseline and SSC, never for
     HAE). Braking less -- to keep the heading, or until the lateral motion has
     ended -- was tried and reverted: it gave up stopping distance (up to +48 m in
     extreme lateral states). A jerk-limited blend of a_l towards braking along the
-    heading would remove the jump without that cost.
+    heading would remove the jump without that cost. For an entry already outside
+    the heading bound, the legacy continuous-lateral fallback is retained if no
+    steering-feasible candidate exists; that exceptional path is not certified
+    against the steering limits.
     """
     # lateral at rest up to solver residue: the certified straight-line law. An exact
     # "== 0.0" test sent SSC's lane-keeping Bezier output (|v_l| ~ 1e-12) into the
@@ -1085,40 +1129,58 @@ def coupled_brake(model, lon_state, lat_state):
         return brake_primitive(model, lon_state, A_EMERGENCY, 8.0), lat
     velocity = np.array([lon_state[1], lat_state[1]])
     accel = np.array([lon_state[2], lat_state[2]])
-    # L4's generated stop is replanned every cycle and uses the fixed 5 m/s
-    # steering envelope for the remainder of this stop primitive.
     alat_cap, jlat_cap = steering_caps(np.r_[lon_state, lat_state], 0.0, 8.0)
     a_lat_max = min(A_LAT_STOP, alat_cap)
+    beyond_heading = abs(velocity[1]) > HEADING_TAN * max(velocity[0], 0.0) + 1e-10
+    joint_schedule = (velocity[0] <= STEER_V_FLOOR
+                     and abs(velocity[1]) >= JOINT_BRAKE_MIN_LAT_SPEED
+                     and abs(accel[1]) < JOINT_BRAKE_MAX_ENTRY_LAT_ACCEL)
+    best = None
     for lat in lateral_stop_ramps(model, lat_state, a_lat_max, jlat_cap):
-        lon = _budget_brake(model, lon_state, lat[:, 2])
-        if lon is None:
-            continue
-        if np.any(np.abs(lat[:, 1]) > HEADING_TAN * lon[:, 1] + 1e-10):
-            continue
         prior_lat = np.vstack((lat_state, lat[:-1]))
-        moving = lon[:, 1] > 0.
-        if np.any(abs(prior_lat[~moving, 1:]) > 1e-10):
-            continue
-        prior_lon = np.vstack((lon_state, lon[:-1]))
-        # The middle Bernstein control of quadratic velocity is v0 + dt*a0/2.
-        control_lat = prior_lat[moving, 1] + model.dt / 2 * prior_lat[moving, 2]
-        control_lon = prior_lon[moving, 1] + model.dt / 2 * prior_lon[moving, 2]
-        if abs(velocity[1]) > HEADING_TAN * velocity[0] + 1e-10 or np.any(
-                abs(control_lat) > HEADING_TAN * control_lon + 1e-10):
-            continue
-        return lon, lat
+        active = ((np.abs(prior_lat[:, 1]) > LAT_REST_TOL)
+                  | (np.abs(prior_lat[:, 2]) > LAT_REST_TOL))
+        fractions = (1.0, 0.75, 0.5, 0.25, 0.0) if joint_schedule else (1.0,)
+        for fraction in fractions:
+            scale = np.where(active, fraction, 1.0)
+            lon = _budget_brake(model, lon_state, lat[:, 2], scale)
+            if lon is None:
+                continue
+            if joint_schedule and not _steering_trajectory_feasible(
+                    model, lon_state, lat_state, lon, lat):
+                continue
+            if not beyond_heading:
+                if np.any(np.abs(lat[:, 1]) > HEADING_TAN * lon[:, 1] + 1e-10):
+                    continue
+                moving = lon[:, 1] > 0.
+                if np.any(np.abs(prior_lat[~moving, 1:]) > 1e-10):
+                    continue
+                prior_lon = np.vstack((lon_state, lon[:-1]))
+                # The middle Bernstein control of quadratic velocity is v0 + dt*a0/2.
+                control_lat = prior_lat[moving, 1] + model.dt / 2 * prior_lat[moving, 2]
+                control_lon = prior_lon[moving, 1] + model.dt / 2 * prior_lon[moving, 2]
+                if abs(velocity[1]) > HEADING_TAN * velocity[0] + 1e-10 or np.any(
+                        abs(control_lat) > HEADING_TAN * control_lon + 1e-10):
+                    continue
+            if not joint_schedule:
+                return lon, lat
+            if best is None or lon[-1, 0] < best[0]:
+                best = (lon[-1, 0], lon, lat)
+    if best is not None:
+        return best[1], best[2]
 
-    # An entry heading already beyond the bound (|v_l| > HEADING_TAN * v_s, or v_s
-    # = 0 with lateral motion; SSC and the decoupled baseline have no heading
-    # bound) cannot be braked "along the heading" below without resetting v_l:
-    # before 2026-11-26 v_l jumped 1.0 -> 0.55 in one step (v_s = 2) or to 0 (v_s =
-    # 0). Keep the lateral state continuous instead: its ramp to rest under the
-    # shared budget, the heading bound left unenforced for this entry.
-    if abs(velocity[1]) > HEADING_TAN * max(velocity[0], 0.0) + 1e-10:
+    if beyond_heading:
+        # Preserve lateral-velocity continuity for states that already violate the
+        # heading bound, including standstill. This legacy fallback is not certified
+        # by the steering check above.
         for lat in lateral_stop_ramps(model, lat_state, a_lat_max, jlat_cap):
             lon = _budget_brake(model, lon_state, lat[:, 2])
             if lon is not None:
                 return lon, lat
+
+    # If the input state is already outside the bicycle steering envelope, a
+    # steering-feasible ramp may not exist; preserve the deterministic heading
+    # fallback rather than silently claiming such a trajectory is feasible.
     slope = np.clip(velocity[1] / velocity[0], -HEADING_TAN, HEADING_TAN) if velocity[0] > 0 else 0.0
     authority = A_BUDGET / float(budget_norm(1.0, slope))
     if slope:

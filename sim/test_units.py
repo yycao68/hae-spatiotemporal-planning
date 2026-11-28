@@ -242,6 +242,63 @@ class BrakeComponents(unittest.TestCase):
         self.assertLessEqual(jerks.max(), 5.36 + 1e-2)                  # realizable at 5 m/s too
         self.assertLessEqual(np.abs(lat[:, 2]).max(), 3. + 1e-9)
 
+    def test_low_speed_l4_jointly_relaxes_braking_for_steering_feasibility(self):
+        from coupled_planner import STEER_MAX, STEER_RATE_MAX, WHEELBASE, coupled_brake
+        lon0 = np.array([0., 3., 0.])
+        lat0 = np.array([0., .8, 0.])
+        lon, lat = coupled_brake(MODEL, lon0, lat0)
+        self.assertEqual(lon[-1, 1], 0.)
+        self.assertEqual(lat[-1, 1], 0.)
+        self.assertLess(lon[-1, 0], 7.)
+
+        lon_start = np.vstack((lon0, lon[:-1]))
+        lat_start = np.vstack((lat0, lat[:-1]))
+        samples = np.linspace(0., MODEL.dt, 21)
+        for k in range(MODEL.N):
+            if max(np.max(np.abs(lat_start[k, 1:])), np.max(np.abs(lat[k, 1:]))) < 1e-8:
+                continue
+            j_lon = (lon[k, 2] - lon_start[k, 2]) / MODEL.dt
+            j_lat = (lat[k, 2] - lat_start[k, 2]) / MODEL.dt
+            speed = (lon_start[k, 1] + lon_start[k, 2] * samples
+                     + .5 * j_lon * samples ** 2)
+            a_lon = lon_start[k, 2] + j_lon * samples
+            a_lat = lat_start[k, 2] + j_lat * samples
+            self.assertTrue(np.all(speed > 1e-8))
+            ratio = WHEELBASE * a_lat / speed ** 2
+            delta = np.arctan(ratio)
+            delta_rate = (WHEELBASE * (j_lat / speed ** 2
+                                       - 2. * a_lat * a_lon / speed ** 3)
+                          / (1. + ratio ** 2))
+            self.assertLessEqual(np.max(np.abs(delta)), STEER_MAX + 1e-8)
+            self.assertLessEqual(np.max(np.abs(delta_rate)), STEER_RATE_MAX + 1e-8)
+
+        from bicycle import BicyclePlant, DELTA_MAX, DELTA_RATE_MAX, LateralTracker
+        plant = BicyclePlant(v=float(np.hypot(lon0[1], lat0[1])),
+                             theta=float(np.arctan2(lat0[1], lon0[1])))
+        tracker = LateralTracker()
+        a_lon, a_lat = lon0[2], lat0[2]
+        substeps = 20
+        h = MODEL.dt / substeps
+        peak_rate = peak_friction = 0.
+        lateral_errors = []
+        for k in range(MODEL.N):
+            delta_cmd = tracker.steer(plant, lat[k, 0], lat[k, 1], lat[k, 2])
+            self.assertLessEqual(abs(delta_cmd), DELTA_MAX + 1e-8)
+            for j in range(substeps):
+                delta_start = plant.delta
+                fraction = (j + .5) / substeps
+                a_s = a_lon + fraction * (lon[k, 2] - a_lon)
+                a_l = a_lat + fraction * (lat[k, 2] - a_lat)
+                a_cmd = a_s * np.cos(plant.theta) + a_l * np.sin(plant.theta)
+                _, _, friction = plant.step(a_cmd, delta_cmd, h, substeps=1)
+                peak_rate = max(peak_rate, abs(plant.delta - delta_start) / h)
+                peak_friction = max(peak_friction, friction)
+            a_lon, a_lat = lon[k, 2], lat[k, 2]
+            lateral_errors.append(plant.y - lat[k, 0])
+        self.assertLessEqual(peak_rate, DELTA_RATE_MAX + 1e-8)
+        self.assertLessEqual(peak_friction, 1. + 1e-8)
+        self.assertLess(np.max(np.abs(lateral_errors)), .15)
+
     def test_baseline_failure_keeps_its_longitudinal_model(self):
         from planners import settle_or_brake, coast_trajectory
         lon0, lat0 = np.array([0., 2., -5.]), np.array([-1., .5, 0.])

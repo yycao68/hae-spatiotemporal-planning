@@ -269,12 +269,20 @@ def _lateral_stop_limits():
     return min(A_LAT_STOP, alat_cap), jlat_cap
 
 
-def lateral_settle(model, X0_lat, lon_traj=None, budget=A_BUDGET, heading_tan=0.3):
+def lateral_settle(model, X0_lat, lon_traj=None, budget=A_BUDGET, heading_tan=0.3,
+                   lon_state=None):
     """Lateral stop from the entry state under the L4 lateral law, preferring a ramp
     that keeps the budget against lon_traj, is at rest once the ego has stopped and
-    keeps the heading bound |v_l| <= heading_tan * v_s; None if no such ramp. Before
-    2026-11-26 it used fixed 3 / 8 and no heading bound (a second stop law)."""
+    keeps the heading bound |v_l| <= heading_tan * v_s; it also checks the required
+    steering angle and rate against the longitudinal speed. None if no such ramp.
+    Before 2026-11-26 it used fixed 3 / 8 and no heading bound (a second stop law)."""
     a_lat, j_lat = _lateral_stop_limits()
+    steering_feasible = None
+    if lon_traj is not None:
+        if lon_state is None:
+            raise ValueError("lon_state is required when checking a lateral ramp against lon_traj")
+        from coupled_planner import _steering_trajectory_feasible
+        steering_feasible = _steering_trajectory_feasible
     for lat in lateral_stop_ramps(model, X0_lat, a_lat, j_lat):
         if lon_traj is not None:
             if np.any(budget_norm(lat[:, 2], lon_traj[:, 2]) > budget + 1e-10):
@@ -284,6 +292,8 @@ def lateral_settle(model, X0_lat, lon_traj=None, budget=A_BUDGET, heading_tan=0.
                 continue
             if np.any(abs(lat[:, 1]) > heading_tan * lon_traj[:, 1] + 1e-10):
                 continue
+            if not steering_feasible(model, lon_state, X0_lat, lon_traj, lat):
+                continue
         return lat
     return None
 
@@ -292,18 +302,29 @@ def settle_or_brake(model, lon_state, lat_state, lon):
     """Lateral plan for a failure whose longitudinal plan is given (the baselines'
     held-acceleration coast, the decoupled lateral-QP failure): the compatible
     lateral stop, else the fastest ramp of the same law -- the longitudinal failure
-    model is kept. Before 2026-11-26 an incompatible case replaced it with
-    coupled_brake, i.e. an unlabelled maximum brake (-6.4 instead of the held -5)."""
-    lat = lateral_settle(model, lat_state, lon)
+    model is kept. If none of these best-effort ramps satisfies the steering limits,
+    retain the longitudinal plan rather than silently switching brake models.
+    Before 2026-11-26 an incompatible case replaced it with coupled_brake, i.e. an
+    unlabelled maximum brake (-6.4 instead of the held -5)."""
+    lat = lateral_settle(model, lat_state, lon, lon_state=lon_state)
     if lat is not None or lon is None:
         return lon, lat
     # else the fastest ramp that still keeps the shared budget against lon (the
     # stop-at-rest and heading preferences dropped); only if none does, both axes
-    # brake together
+    # brake together. This last-resort ramp preserves the existing failure model
+    # even when steering feasibility cannot be certified.
     a_lat, j_lat = _lateral_stop_limits()
+    from coupled_planner import _steering_trajectory_feasible
+    fallback = None
     for ramp in lateral_stop_ramps(model, lat_state, a_lat, j_lat):
-        if np.all(budget_norm(ramp[:, 2], lon[:, 2]) <= A_BUDGET + 1e-10):
+        if not np.all(budget_norm(ramp[:, 2], lon[:, 2]) <= A_BUDGET + 1e-10):
+            continue
+        if fallback is None:
+            fallback = ramp
+        if _steering_trajectory_feasible(model, lon_state, lat_state, lon, ramp):
             return lon, ramp
+    if fallback is not None:
+        return lon, fallback
     from coupled_planner import coupled_brake
     return coupled_brake(model, lon_state, lat_state)
 

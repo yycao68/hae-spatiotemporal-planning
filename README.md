@@ -104,8 +104,13 @@ contracts are covered by the test suite.
   and mixed success was 100 percent. The highest scenario p99 was 24.9 ms and the maximum cycle was 30.1 ms.
   The separate 16-worker timing run in the [comparison report](hae_vs_ssc.md) measured async HAE at 7.7/43 ms
   p50/p99. The saved full-replay analysis records 9.9/48.1/114.4 ms p50/p99/max; these are different timing
-  measurements, not real-time guarantees. The low-speed L4 steering-feasibility issue remains unresolved; no
-  safe fix has been validated. The straight-line stopping certificate also does not cover braking during
-  lateral motion when lateral damping needs part of the acceleration budget.
+  measurements, not real-time guarantees. A targeted L4 update now passes the reproduced low-speed case
+  (`v_s=3`, `v_l=0.8`, `a_l=0`): the bicycle replay stayed within 0.363 rad steering, 0.6 rad/s steering rate,
+  and 0.763 friction utilization, with 0.080 m maximum lateral tracking error and a 6.53 m stop. The joint
+  braking search is gated to low speed, meaningful lateral velocity, and near-zero entry lateral acceleration
+  to avoid the stopping-distance regressions found in broader cases. This does not resolve L4 feasibility
+  generally: other states and fallback paths are not steering-certified, and nuPlan/paper benchmarks have
+  not been rerun. The straight-line stopping certificate also does not cover braking during lateral motion
+  when lateral damping needs part of the acceleration budget.
 - `benchmark.rollout` executes the first planned state exactly (`X = lon_traj[0]`), so a planner must always plan
   from the state it is given; both the asynchronous planner and the SSC fallback check this.
