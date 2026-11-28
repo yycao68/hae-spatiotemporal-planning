@@ -10,8 +10,7 @@ single-process Python prototype and validate the algorithm, not a real-time depl
 
 ## Setup
 
-Older archived paper and replay results predate the latest solver and scoring corrections.
-Both coupled backends now enforce physical bounds through the terminal state and validate
+Both coupled backends enforce physical bounds through the terminal state and validate
 executed rollouts. Replay converts nuPlan rear-axle poses to Pacifica box centers and keeps
 oncoming traffic on its logged trajectory. Within-step brake scoring holds the physical stop
 position. SSC box durations must evenly divide the horizon; full-plan AxisQP timings are
@@ -45,7 +44,6 @@ host, its load and the solver versions; run one timing script at a time.
 | Batch dynamics vs recursive integration | `python3 -c "import verify_results as v; print(v.check_batch_dynamics())"` | stdout | seconds |
 | Figs. 4-5 (scenarios D, E) | `python3 make_scenario_figs.py` | `figs/scenario_D.png`, `figs/scenario_E.png` | ~1 min |
 | Fig. 2 (architecture) | `python3 make_architecture_fig.py` | `figs/architecture.png` | seconds |
-| Unfiltered peak jerk (Metrics paragraph) | `python3 jerk_unfiltered.py` | stdout | ~15 min |
 | L1 parts and lambda (Section III, L1) | `python3 l1_probe.py` | stdout | ~2 min |
 
 Table II uses episode seeds 0-49 and noise 0.20; the default mixed-event seed is 2026.
@@ -73,10 +71,10 @@ contracts are covered by the test suite.
 - The reported stopping boundary at zero epsilon is not itself certified: the worst-case stop must leave positive clearance. Both adversarial studies use the same membership test. An empty Monte Carlo group has no observed collision rate.
 - At a planner contact, nuPlan checks the logged expert against the same agent at the unrounded contact time. An expert overlap elsewhere in the window does not exclude that event. Backstop activation rates and duration samples both exclude the first (warm-up) cycle.
 - The bicycle model feeds realized, tire-limited lateral acceleration back to the planner. Async HAE and SSC may reuse only the remaining rows of a previous plan; once those rows run out they cannot extend the hold. Free longitudinal corridor bounds move with the ego's station origin.
-- `python3 direct_osqp_proto.py` compares both backends with an interior-point (Clarabel) optimum of the same rows and exits nonzero if the direct backend's objective is more than 1e-4 (relative) from it. In the latest run the direct backend was within 8.3e-8, while the CVXPY-OSQP reference, which reports `optimal` after a few hundred iterations at its 5e-4 tolerance, was 10-22% off depending on its warm-start history. The earlier 7-9% "gap" between the two backends therefore measured the reference, not the direct path. Both accepted 300/300 timing inputs; median solve time was 7.87 ms for the reference and 1.19 ms for direct OSQP on this machine.
-- The decoupled baseline's AEB now brakes at the same -8 m/s^2 as every other stop law (`planners.A_EMERGENCY`; it was -7). In nuPlan windows without a map speed limit (11.9% of the 1,050), the desired speed is 1.05 x the ego's speed over the preceding second instead of the expert's maximum speed over the next 16 s. The bicycle replay no longer reports tire saturation for a brake held at rest, and the invariant checker exempts a step that ends at rest only if its entry speed can be removed within the step. `golden.py --nuplan-logs N` runs on real logs.
+- `python3 direct_osqp_proto.py` compares both backends with an interior-point (Clarabel) optimum of the same rows and exits nonzero if the direct backend's objective is more than 1e-4 (relative) from it. The CVXPY-OSQP reference reports `optimal` after a few hundred iterations at its 5e-4 tolerance, so it can be tens of percent off the exact optimum; the comparison is made against the interior-point optimum, not against the reference.
+- The decoupled baseline's AEB brakes at the same -8 m/s^2 as every other stop law (`planners.A_EMERGENCY`). In nuPlan windows without a map speed limit (11.9% of the 1,050), the desired speed is 1.05 x the ego's speed over the preceding second. The invariant checker exempts a step that ends at rest only if its entry speed can be removed within the step.
 - The full benchmark batch was rerun on `04550e0` (`L2_RATIO` 0.80 and the low-speed brake scheduling of `fdb656a`): all six nuPlan configurations cover 1,050 windows across 64 logs each, and the paper tables, figures, [comparison report](hae_vs_ssc.md), and English and Chinese manuscripts were updated. In adversarial event F the L2 trigger ratio of 0.65 adopted L2 at 2.2 s and HAE collided (minimum center gap 0.27 m; the event is outside the certified safe set, SSC avoids it by changing lanes); with 0.80 L2 is adopted at 2.0 s and there is no collision (gap 4.4 m). The change was chosen after seeing F, raises HAE's lane changes in the main nuPlan setting from 40 to 61 windows, and leaves the synthetic tables unchanged. G1 and G2 have no collisions.
-- All 319 unit tests passed (none skipped), as did all five skeleton checks. Historical results in the [review history](review_history.md) record the eleven fixes following `175b544`; after integration with `d7a8944`, all 191 unit tests passed. The full benchmark rerun above is newer than that historical review.
+- All 318 unit tests passed (none skipped), as did all five skeleton checks. `sim/golden/baseline_395028b.json` is the regression baseline for `golden.py --compare`.
 
 ## Code map (`sim/`)
 
@@ -93,16 +91,17 @@ contracts are covered by the test suite.
 - `ssc_planner.py` — the SSC baseline (reimplementation of the core of Ding et al., RA-L 2019).
 - `reachability.py` — closed-form L4 stopping distance and the L4-policy robust safe set.
 - `benchmark.py` — the closed-loop `rollout` used by every evaluation; `mixed_benchmark.py` — the mixed-event sampler.
+- `nuplan_replay.py` — the nuPlan replay; it reads the lane cache written once by `nuplan_map_cache.py` (preprocessing, needs shapely and pyproj, writes `~/data/nuplan/derived/`). `golden.py` and `invariants.py` — the golden regression set and the per-step invariant checker.
 - Legacy, kept for reference: `verify_results.py` (except `check_batch_dynamics`), `baselines_ci.py`,
   `ablation.py`, `direct_osqp_proto.py`, `profile_latency.py`, and the `__main__` of `benchmark.py`
   exercise the earlier per-axis planners.
 
 ## Notes
 
-- Documents: [hae_vs_ssc.md](hae_vs_ssc.md) holds the current results and is the only place to take numbers from; [lane_change_rules_vs_apollo.md](lane_change_rules_vs_apollo.md) is the lane-change design reference; [review_history.md](review_history.md) is the frozen history of earlier analyses and review rounds; [world_model_joint_spatiotemporal_optimization.md](world_model_joint_spatiotemporal_optimization.md) is a research memo, not a result source.
+- Documents: [hae_vs_ssc.md](hae_vs_ssc.md) holds the current results and is the only place to take numbers from; [lane_change_rules_vs_apollo.md](lane_change_rules_vs_apollo.md) is the lane-change design reference; [review_history.md](review_history.md) is a condensed record of the review rounds and standing design decisions; [world_model_joint_spatiotemporal_optimization.md](world_model_joint_spatiotemporal_optimization.md) is a research memo, not a result source.
 
-- The comfort metric is the peak jerk of the executed acceleration after an 8 m/s^3 actuator rate limit
-  (`benchmark.rollout`, `J_ACT`); `jerk_unfiltered.py` reports it without the limit.
+- The comfort metric is the peak jerk of the executed acceleration, without a rate limit and excluding the step on which
+  the vehicle comes to rest (`common.peak_jerk`; the same definition in the synthetic, nuPlan and bicycle runs).
 - The primary OSQP solve is capped at 500 iterations, not at a wall-clock deadline. Async escape completion
   uses a fixed 100 ms delay by default for reproducibility; in the nuPlan replay, `--escape-ms 0` selects
   measured wall-clock time. Run timing scripts serially.

@@ -47,7 +47,7 @@ MAIN_LANE = ('async_rerun.py', 'async_latency.py', 'adversarial.py',
              f'robustness_map.py --workers {WORKERS} --ssc-boxes 0.2 0.4 1.0',
              f'threshold_sensitivity.py --workers {WORKERS}',
              'bicycle_closed_loop.py', 'verify_skeleton.py', 'make_scenario_figs.py',
-             'make_architecture_fig.py', 'jerk_unfiltered.py', 'l1_probe.py')
+             'make_architecture_fig.py', 'l1_probe.py')
 
 
 def status(message):

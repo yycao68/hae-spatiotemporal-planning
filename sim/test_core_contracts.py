@@ -881,25 +881,6 @@ class ReportingContracts(unittest.TestCase):
         self.assertEqual(seen, [(cls, 21.) for cls in (coupled.CoupledSingleStage, coupled.CoupledHAELevel3,
                                                        coupled.CoupledSingleStageHAE) for _ in range(2)])
 
-    def test_raw_jerk_study_distinguishes_commands_from_recorded_acceleration(self):
-        import jerk_unfiltered as study
-        from contextlib import ExitStack
-        def factory(model):
-            states = iter([2., -2.])
-            return SimpleNamespace(plan=lambda *args: (np.array([[0., 0., next(states)]]), None, {}))
-        def measure(planner, scenario):
-            planner.plan(); planner.plan()
-            return dict(max_jerk=8.)
-        with ExitStack() as stack, redirect_stdout(StringIO()) as output:
-            for name in ('DecoupledBaseline', 'CoupledSoftConstrained', 'CoupledSingleFallback', 'CoupledSingleStage',
-                         'SSCPlanner', 'CoupledSingleStageHAE'):
-                stack.enter_context(patch.object(study, name, factory))
-            stack.enter_context(patch.object(study, 'rollout', side_effect=measure))
-            study.main()
-        rows = [line.split() for line in output.getvalue().splitlines()[1:]]
-        self.assertEqual(len(rows), 30)
-        self.assertTrue(all(row[2:4] == ['8.00', '20.00'] for row in rows))
-
     def test_strict_verification_emits_consistent_artifacts_on_failed_claim(self):
         import sys
         import verify_results as checks
