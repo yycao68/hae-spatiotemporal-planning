@@ -9,9 +9,10 @@
         92.86499658256812,
         100.0
       ],
-      "median_jerk": 8.0,
-      "fallback_previous_pct": 2.96,
-      "fallback_stop_pct": 4.0
+      "median_jerk": 8.000000000000002,
+      "fallback_previous_pct": 11.6,
+      "fallback_previous_stop_pct": 11.6,
+      "fallback_stop_pct": 3.12
     },
     "B": {
       "rate": 100.0,
@@ -21,9 +22,10 @@
         92.86499658256812,
         100.0
       ],
-      "median_jerk": 8.000000000000002,
-      "fallback_previous_pct": 48.0,
-      "fallback_stop_pct": 4.0
+      "median_jerk": 8.000000000000007,
+      "fallback_previous_pct": 18.56,
+      "fallback_previous_stop_pct": 18.32,
+      "fallback_stop_pct": 5.28
     },
     "C": {
       "rate": 0.0,
@@ -33,33 +35,36 @@
         0.0,
         7.135003417431873
       ],
-      "median_jerk": 0.009656606338878384,
-      "fallback_previous_pct": 30.0,
+      "median_jerk": 0.007104646490166265,
+      "fallback_previous_pct": 15.0,
+      "fallback_previous_stop_pct": 0.0,
       "fallback_stop_pct": 0.0
     },
     "D": {
-      "rate": 100.0,
-      "k": 50,
+      "rate": 92.0,
+      "k": 46,
       "n": 50,
       "ci": [
-        92.86499658256812,
-        100.0
+        81.1614974549363,
+        96.84509967442094
       ],
-      "median_jerk": 4.99999999931762,
-      "fallback_previous_pct": 0.0,
-      "fallback_stop_pct": 0.0
+      "median_jerk": 4.999999998957776,
+      "fallback_previous_pct": 0.16,
+      "fallback_previous_stop_pct": 0.16,
+      "fallback_stop_pct": 0.32
     },
     "E": {
-      "rate": 100.0,
-      "k": 50,
+      "rate": 92.0,
+      "k": 46,
       "n": 50,
       "ci": [
-        92.86499658256812,
-        100.0
+        81.1614974549363,
+        96.84509967442094
       ],
-      "median_jerk": 8.000000000000002,
-      "fallback_previous_pct": 48.0,
-      "fallback_stop_pct": 4.0
+      "median_jerk": 8.000000000000007,
+      "fallback_previous_pct": 27.68,
+      "fallback_previous_stop_pct": 27.6,
+      "fallback_stop_pct": 17.12
     }
   },
   "mixed": {
@@ -79,17 +84,17 @@
   "adversarial": {
     "F": {
       "collided": false,
-      "min_gap": 14.730176646252787,
-      "final_v": 16.578042373598787
+      "min_gap": 15.660053493439527,
+      "final_v": 15.715271018542111
     },
     "G1": {
       "collided": false,
-      "min_gap": 8.817742807558943,
-      "final_v": 0.1774020362195906
+      "min_gap": 6.5433911160631055,
+      "final_v": 7.042189054118353e-11
     },
     "G2": {
       "collided": false,
-      "min_gap": 5.533699171088287,
+      "min_gap": 5.533814773276557,
       "final_v": 0.0
     },
     "mc": {
@@ -108,7 +113,7 @@
       "A": true,
       "B": true,
       "C": false,
-      "D": true,
+      "D": false,
       "E": true
     },
     "0.4": {
@@ -122,7 +127,7 @@
       "A": true,
       "B": true,
       "C": false,
-      "D": true,
+      "D": false,
       "E": true
     }
   }
