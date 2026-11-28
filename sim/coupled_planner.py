@@ -849,7 +849,7 @@ class CoupledSingleStage:
     CLEAR_LAT = 2.5        # clear-road test: obstacles laterally farther than this are ignored (m)
     L1_LAMBDA = 12.0       # L1 linear-cost weight lambda
     L1_VREF = 5.0          # L1 speed reference (m/s)
-    L2_RATIO = 0.65        # L2 trigger: planned speed at step 14 below this fraction of v_des
+    L2_RATIO = 0.80        # L2 trigger: planned speed at step 14 below this fraction of v_des
     L2_GAIN = 1.0          # L2 adoption: reconstructed plan must be this much faster at step 14 (m/s)
 
     def __init__(self, model, v_des=16.7):
