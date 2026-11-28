@@ -142,6 +142,15 @@ class VehicleContracts(unittest.TestCase):
         self.assertLessEqual(abs(plant.delta), bicycle.DELTA_RATE_MAX * .2)
         self.assertLessEqual(utilization, 1. + 1e-9)
 
+    def test_steering_rate_is_integrated_over_the_step(self):
+        plant = bicycle.BicyclePlant(v=10.)
+        dt = .2
+        plant.step(0., .5, dt)
+        delta_end = bicycle.DELTA_RATE_MAX * dt
+        expected_yaw = (10. / (plant.L * bicycle.DELTA_RATE_MAX)
+                        * -np.log(np.cos(delta_end)))
+        self.assertAlmostEqual(plant.theta, expected_yaw, places=8)
+
     def test_tracker_and_lane_change_boundary_conditions(self):
         plant = bicycle.BicyclePlant(x=0., y=0., theta=0., v=5.)
         tracker = bicycle.LateralTracker()

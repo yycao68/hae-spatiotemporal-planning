@@ -24,6 +24,10 @@ Claims checked:
                         one QP (the problem is not separable).
   Cut-in              : tightening s_max to an empty hard-zone box returns
                         infeasible (a real cut-in, i.e. an upper-bound wall).
+
+This is an independent structural prototype, not a regression test for the
+production QP in coupled_planner.py. Its smaller TOY_BUDGET makes the coupling
+demonstration bind; production solver contracts are tested separately.
 """
 
 from __future__ import annotations

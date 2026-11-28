@@ -50,6 +50,9 @@ host, its load and the solver versions; run one timing script at a time.
 
 Table II uses episode seeds 0-49 and noise 0.20; the default mixed-event seed is 2026.
 `baselines_ci.json` records the mixed-event `--seed` separately from the per-scenario episode sequence.
+`verify_skeleton.py` is an independent structural prototype (with a smaller toy budget to make its coupling
+demonstration bind), not a regression test for the production QP in `sim/coupled_planner.py`. Production solver
+contracts are covered by the test suite.
 
 ### Partial runs and provenance
 

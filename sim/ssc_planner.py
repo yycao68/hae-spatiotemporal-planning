@@ -198,7 +198,7 @@ class _AxisBezierQP:
         # the 1/h^3 jerk terms). l <= A c <= u as equalities where l == u, else two
         # one-sided rows.
         lp, up_ = l / self.rs, u / self.rs
-        eq = np.isclose(lp, up_)
+        eq = np.isclose(lp, up_, rtol=0.0, atol=1e-12)
         # The stacked matrix depends only on the equality mask (fixed except in
         # degenerate boxes): built once per mask, not on every call (full code
         # review 2026-11-27, finding 15; it inflated SSC's latency). Same data,

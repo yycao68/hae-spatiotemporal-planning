@@ -692,6 +692,19 @@ class SSCCorridor(unittest.TestCase):
                 first = int(round(t / H_SEG)) * nc
                 self.assertAlmostEqual(row[first], 1.0, msg=t)          # tau = 0 of the next segment
 
+    def test_narrow_corridor_feasibility_is_station_origin_invariant(self):
+        from ssc_planner import _AxisBezierQP, H_SEG
+        n_seg = int(round(8.0 / H_SEG))
+        qp = _AxisBezierQP(n_seg, H_SEG, MODEL.dt, MODEL.N, ("v", 5.0), 0.1,
+                           v_box=(0., 33.33), a_box=(-5., 3.), j_box=(-5., 5.))
+        for origin in (0.0, 10000.0):
+            with self.subTest(origin=origin):
+                initial = np.array([origin, 0.0, 0.0])
+                lo = np.full(n_seg, origin)
+                hi = np.full(n_seg, origin + 0.05)
+                controls = qp.solve(initial, lo, hi, 0.0)
+                self.assertIsNotNone(controls)
+
     def test_faster_own_lane_follower_does_not_force_a_stop(self):
         from ssc_planner import SSCPlanner
         follower = Obstacle(s0=-7., v=10., lane0=EGO_LANE)

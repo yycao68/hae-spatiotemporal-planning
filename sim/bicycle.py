@@ -48,9 +48,12 @@ class BicyclePlant:
         """Advance dt with rate-limited steering, friction-clamped accel.
 
         Returns realized (a_lon, a_lat, friction_util)."""
-        # steering-rate limit
-        ddelta = np.clip(delta_cmd - self.delta, -DELTA_RATE_MAX * dt, DELTA_RATE_MAX * dt)
-        self.delta = float(np.clip(self.delta + ddelta, -DELTA_MAX, DELTA_MAX))
+        # Steering follows a rate-limited ramp over the step, rather than jumping
+        # to its endpoint before the vehicle motion is integrated.
+        delta_start = self.delta
+        ddelta = np.clip(delta_cmd - delta_start, -DELTA_RATE_MAX * dt, DELTA_RATE_MAX * dt)
+        self.delta = float(np.clip(delta_start + ddelta, -DELTA_MAX, DELTA_MAX))
+        delta_rate = (self.delta - delta_start) / dt if dt > 0.0 else 0.0
 
         # Friction circle: longitudinal and lateral tire forces share one budget.
         # If steering asks for more lateral force than the tire can provide, use
@@ -61,32 +64,46 @@ class BicyclePlant:
         if self.v <= 0.0:
             a_lon = max(a_lon, 0.0)          # a held brake at rest applies no deceleration
         peak_speed = self.v + max(0.0, a_lon) * dt
-        a_lat_req = peak_speed ** 2 * np.tan(self.delta) / self.L
         a_lat_allow = np.sqrt(max(0.0, A_FRICTION ** 2 - a_lon ** 2))
-        a_lat_eff = float(np.clip(a_lat_req, -a_lat_allow, a_lat_allow))
         if peak_speed > 0.0:
-            delta_eff = float(np.arctan(a_lat_eff * self.L / peak_speed ** 2))
+            delta_cap = float(np.arctan(a_lat_allow * self.L / peak_speed ** 2))
         else:
-            delta_eff = self.delta
+            delta_cap = DELTA_MAX
+
+        def steering_at(time):
+            requested = delta_start + delta_rate * time
+            return float(np.clip(requested, -delta_cap, delta_cap))
+
         moving_time = min(dt, self.v / -a_lon) if a_lon < 0.0 else dt
         h = moving_time / substeps
         s = np.array([self.x, self.y, self.theta, self.v])
+        elapsed = 0.0
+        peak_lat = 0.0
+
+        def deriv(state, time):
+            nonlocal peak_lat
+            delta = steering_at(time)
+            peak_lat = max(peak_lat, abs(state[3] ** 2 * np.tan(delta) / self.L))
+            return self._deriv(state, a_lon, delta)
+
         for _ in range(substeps):
-            k1 = self._deriv(s, a_lon, delta_eff)
-            k2 = self._deriv(s + 0.5 * h * k1, a_lon, delta_eff)
-            k3 = self._deriv(s + 0.5 * h * k2, a_lon, delta_eff)
-            k4 = self._deriv(s + h * k3, a_lon, delta_eff)
+            k1 = deriv(s, elapsed)
+            k2 = deriv(s + 0.5 * h * k1, elapsed + 0.5 * h)
+            k3 = deriv(s + 0.5 * h * k2, elapsed + 0.5 * h)
+            k4 = deriv(s + h * k3, elapsed + h)
             s = s + (h / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)
             s[3] = max(0.0, s[3])            # no reverse
+            elapsed += h
         self.x, self.y, self.theta, self.v = s
         if a_lon < 0.0 and moving_time < dt:
             self.v = 0.0
-        a_lat_real = self.v ** 2 * np.tan(delta_eff) / self.L
+        delta_end = steering_at(moving_time)
+        a_lat_real = self.v ** 2 * np.tan(delta_end) / self.L
         self.lateral_acceleration = a_lat_real
         # friction use of the braking actually applied while moving; the returned
         # longitudinal acceleration is the step mean (dv / dt). Before 2026-11-26 a
         # stop inside the step returned a_lon = 0 and an understated utilization.
-        util = np.hypot(a_lon, a_lat_real) / A_FRICTION
+        util = np.hypot(a_lon, peak_lat) / A_FRICTION
         return a_lon * moving_time / dt, a_lat_real, util
 
 
