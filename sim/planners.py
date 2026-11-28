@@ -163,7 +163,6 @@ class AxisQP:
         if self.prob.status not in ("optimal", "optimal_inaccurate"):
             return None, self.prob.status, dt_solve
         traj = m.propagate(X0, self.J.value)
-        sig = np.asarray(self.sig.value)
         tol = 5e-3
         hard_n = 0 if allow_inner_slack else (self.k_soft if soft else N)
         if hard_n:

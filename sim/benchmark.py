@@ -56,7 +56,6 @@ def _nanmedian(values):
 
 def rollout(planner, scn):
     """One closed-loop episode. Returns metrics dict."""
-    m = planner.m
     if hasattr(planner, "reset"):          # per-episode planner state (async HAE)
         planner.reset()
     planner.stagnation = 0

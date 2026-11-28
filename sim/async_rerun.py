@@ -3,7 +3,7 @@ every reported number is the async method's. Baselines are unchanged comparators
 import os
 import numpy as np, copy, inspect, json; np.seterr(all="ignore")
 from common import TripleIntegrator
-from benchmark import rollout, aggregate
+from benchmark import rollout
 from baselines_ci import wilson
 from async_coupled_planner import CoupledAsyncHAE
 from mixed_benchmark import sample_mixed_case, _episode_success

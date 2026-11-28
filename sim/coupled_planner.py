@@ -27,8 +27,8 @@ import numpy as np
 import cvxpy as cp
 import scipy.sparse as sp
 
-from common import TripleIntegrator, LON_MARGIN, LANE_WIDTH, A_BUDGET, OCT_T, budget_norm, budget_room
-from scenarios import (enumerate_homotopies, build_homotopy, homotopy_builders,
+from common import TripleIntegrator, LON_MARGIN, A_BUDGET, OCT_T, budget_norm, budget_room  # noqa: F401 (LON_MARGIN: set_margin() in nuplan_replay.py writes it)
+from scenarios import (build_homotopy, homotopy_builders,
                        nearest_lane, corridor_lane, lane_clear_dist, reach_max,
                        EGO_LANE, ADJ_LANE)
 from planners import A_EMERGENCY, brake_primitive, coast_trajectory, lateral_stop_ramps, settle_or_brake

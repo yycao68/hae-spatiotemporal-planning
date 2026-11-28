@@ -80,7 +80,7 @@ from scipy.spatial import cKDTree
 
 import common
 from common import TripleIntegrator, CAR_LEN, LANE_WIDTH, peak_jerk, executed_samples, stopping_ramp
-from scenarios import Scenario, _in_lane
+from scenarios import Scenario
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB_DIR = os.path.expanduser("~/data/nuplan/data/cache/mini")
@@ -315,7 +315,6 @@ class Agent:
         self.final_vxy, self.ref, self.sgn = final_vxy, ref, sgn
         self.observed_yaw = yaw
         self.reactive = False
-        self.virtual = False
         self.sim = None                      # (s, v) of the IDM state
         self.hist = []                       # observed (t, s, l) up to now
         # observations before the window start (prediction history)

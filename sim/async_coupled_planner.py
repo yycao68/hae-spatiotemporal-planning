@@ -31,12 +31,10 @@ from __future__ import annotations
 import time
 import numpy as np
 
-import common
-from common import collision
 
 from coupled_planner import (make_qp, CoupledSingleStageHAE, _split, A_EMERGENCY, coupled_brake,
                              merge_topology, road_clear, solve_footprint_consistent)
-from scenarios import (ob_in_lanes, alongside_at, lateral_overlap, shifted_plan_if_safe, homotopy_builders, build_homotopy, nearest_lane, corridor_lane, reach_max,
+from scenarios import (shifted_plan_if_safe, homotopy_builders, build_homotopy, nearest_lane, corridor_lane, reach_max,
                        EGO_LANE, ADJ_LANE)
 
 class CoupledAsyncHAE:
@@ -317,7 +315,7 @@ class CoupledAsyncHAE:
             o = self._oracle
             o.stagnation, o.last_s, o.l1_active = 0, None, False
             te = time.perf_counter()
-            lon_e, lat_e, oinfo = o.plan(scn, X0_lon, X0_lat, t0)
+            _, _, oinfo = o.plan(scn, X0_lon, X0_lat, t0)
             escape_ms = (time.perf_counter() - te) * 1e3
             info['background_ms'] = escape_ms
             # the MEASURED off-loop solve time, kept for reporting (background_ms

@@ -103,7 +103,7 @@ class _AxisBezierQP:
             for order in range(4):
                 for j in range(nc):
                     self.S[order][k, i * nc + j] = _bern_deriv(DEG, j, tau, order)[0] / h ** order
-        Spos, Svel, Sacc, Sjerk = self.S
+        Spos, Svel, _, Sjerk = self.S
         self.Strack = Svel if w_track[0] == "v" else Spos
         self.w_track = w_track[1]
         P = 2.0 * (self.w_track * self.Strack.T @ self.Strack + w_jerk * Sjerk.T @ Sjerk)

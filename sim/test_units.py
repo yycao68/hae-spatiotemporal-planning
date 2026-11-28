@@ -1068,7 +1068,7 @@ class FifteenthReviewFixes(unittest.TestCase):
 
 class SixteenthReviewFixes(unittest.TestCase):
     def test_ssc_compare_counts_replayed_stops_as_previous(self):
-        import ssc_compare, collections
+        import ssc_compare
         with patch.object(ssc_compare, "INSTANCES", [["fallback_stop", "fallback_previous_stop", "optimal", "optimal"]]):
             status = ssc_compare.episode_statuses()
         self.assertEqual(status["fallback_previous_stop"], 1)
@@ -1140,7 +1140,6 @@ class ThirteenthReviewFixes(unittest.TestCase):
 
     def test_async_exit_cycle_executes_the_nominal_plan(self):
         from async_coupled_planner import CoupledAsyncHAE
-        import async_coupled_planner as A
         p = CoupledAsyncHAE(MODEL)
         p.mode, p.clear_cycles = 3, 0
         nominal = np.zeros((6, MODEL.N + 1)); nominal[1] = 10.

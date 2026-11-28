@@ -26,8 +26,7 @@ from benchmark import rollout
 from ablation import HAELevel1, HAELevel2, HAELevel3
 from common import TripleIntegrator
 from planners import SingleStage, SingleStageHAE
-from scenarios import (ADJ_LANE, EGO_LANE, Obstacle, Scenario,
-                       make_scenario_B, make_scenario_C, make_scenario_D,
+from scenarios import (Scenario, make_scenario_C, make_scenario_D,
                        make_scenario_E)
 
 

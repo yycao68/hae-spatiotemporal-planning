@@ -23,7 +23,7 @@ import numpy as np
 np.seterr(all="ignore")
 
 from common import TripleIntegrator, collision, executed_samples, hold_acceleration
-from scenarios import Scenario, Obstacle, EGO_LANE, ADJ_LANE, _in_lane
+from scenarios import Scenario, Obstacle, EGO_LANE, _in_lane
 from async_coupled_planner import CoupledAsyncHAE
 from reachability import certified_stop, g_star
 from benchmark import forward_gap

@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import numpy as np
 
-from common import TripleIntegrator
 from scenarios import (make_scenario_A, make_scenario_B, make_scenario_C,
                        make_scenario_D, make_scenario_E, enumerate_homotopies)
 import planners
