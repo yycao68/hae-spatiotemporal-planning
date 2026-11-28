@@ -2016,9 +2016,9 @@
   }
  },
  {
-  "label": "L2_RATIO=0.325",
+  "label": "L2_RATIO=0.4",
   "param": "L2_RATIO",
-  "value": 0.325,
+  "value": 0.4,
   "table2": {
    "A": {
     "rate": 100.0,
@@ -2033,7 +2033,7 @@
     "median_jerk": 5.0
    },
    "D": {
-    "rate": 0.0,
+    "rate": 12.0,
     "median_jerk": 5.0
    },
    "E": {
@@ -2088,81 +2088,9 @@
   }
  },
  {
-  "label": "L2_RATIO=0.455",
+  "label": "L2_RATIO=0.56",
   "param": "L2_RATIO",
-  "value": 0.455,
-  "table2": {
-   "A": {
-    "rate": 100.0,
-    "median_jerk": 5.0
-   },
-   "B": {
-    "rate": 100.0,
-    "median_jerk": 5.0
-   },
-   "C": {
-    "rate": 100.0,
-    "median_jerk": 5.0
-   },
-   "D": {
-    "rate": 50.0,
-    "median_jerk": 5.0
-   },
-   "E": {
-    "rate": 92.0,
-    "median_jerk": 8.0
-   }
-  },
-  "mixed": {
-   "rate": 92.0,
-   "confusion": [
-    [
-     11,
-     0,
-     0,
-     0,
-     0
-    ],
-    [
-     0,
-     10,
-     0,
-     0,
-     0
-    ],
-    [
-     0,
-     0,
-     6,
-     0,
-     0
-    ],
-    [
-     0,
-     0,
-     0,
-     9,
-     0
-    ],
-    [
-     0,
-     0,
-     0,
-     0,
-     10
-    ]
-   ],
-   "total_episodes": 50,
-   "unsolved": 4,
-   "exact": 92.0,
-   "under": 0.0,
-   "over": 0.0
-  }
- },
- {
-  "label": "L2_RATIO=0.845",
-  "param": "L2_RATIO",
-  "value": 0.845,
+  "value": 0.56,
   "table2": {
    "A": {
     "rate": 100.0,
@@ -2232,9 +2160,81 @@
   }
  },
  {
-  "label": "L2_RATIO=0.975",
+  "label": "L2_RATIO=1.04",
   "param": "L2_RATIO",
-  "value": 0.975,
+  "value": 1.04,
+  "table2": {
+   "A": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "B": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "C": {
+    "rate": 100.0,
+    "median_jerk": 5.0
+   },
+   "D": {
+    "rate": 100.0,
+    "median_jerk": 0.0
+   },
+   "E": {
+    "rate": 92.0,
+    "median_jerk": 8.0
+   }
+  },
+  "mixed": {
+   "rate": 100.0,
+   "confusion": [
+    [
+     11,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     10,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   ],
+   "total_episodes": 50,
+   "unsolved": 0,
+   "exact": 100.0,
+   "under": 0.0,
+   "over": 0.0
+  }
+ },
+ {
+  "label": "L2_RATIO=1.2",
+  "param": "L2_RATIO",
+  "value": 1.2,
   "table2": {
    "A": {
     "rate": 100.0,
