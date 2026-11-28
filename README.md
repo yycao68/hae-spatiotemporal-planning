@@ -10,7 +10,7 @@ single-process Python prototype and validate the algorithm, not a real-time depl
 
 ## Setup
 
-Archived paper and replay results predate the latest solver and scoring corrections.
+Older archived paper and replay results predate the latest solver and scoring corrections.
 Both coupled backends now enforce physical bounds through the terminal state and validate
 executed rollouts. Replay converts nuPlan rear-axle poses to Pacifica box centers and keeps
 oncoming traffic on its logged trajectory. Within-step brake scoring holds the physical stop
@@ -37,7 +37,7 @@ host, its load and the solver versions; run one timing script at a time.
 | Adversarial events F / G1 / G2 and the 24 randomized reveals | `python3 adversarial.py` | stdout | ~10 min |
 | Lemmas 1-2, Theorem 1 numbers, Fig. 3 (L4 stopping envelope and safe set) | `python3 reachability.py` | stdout, `figs/reach_combined.png` | seconds |
 | Robustness map of the cut-in family (1632 cells) and SSC box-duration check | First `python3 robustness_map.py --workers 9` to regenerate the grid and figure; then `python3 robustness_map.py --workers 9 --ssc-boxes 0.2 0.4 1.0` to check the saved grid | `robustness_map.json`, `figs/robustness_map.png` | ~35 min (9 workers) |
-| Threshold sensitivity (Section "Threshold sensitivity", 37 configurations) | `python3 threshold_sensitivity.py --workers 9` | `threshold_sensitivity.json` | ~5 h (9 workers, loaded host) |
+| Threshold sensitivity (Section "Threshold sensitivity", 36 configurations) | `python3 threshold_sensitivity.py --workers 9` | `threshold_sensitivity.json` | ~5 h (9 workers, loaded host) |
 | L3 cut-in severity sweep | `python3 l3_sweep.py --n-mc 12` | stdout | ~20 min |
 | Bicycle closed-loop replay | `python3 bicycle_closed_loop.py` | `bicycle_closed_loop.json` | minutes |
 | Lane-change steering / tire numbers | `python3 -c "from bicycle import run_lane_change; ..."` (see `bicycle.py`) | stdout | seconds |
@@ -70,9 +70,9 @@ contracts are covered by the test suite.
 - At a planner contact, nuPlan checks the logged expert against the same agent at the unrounded contact time. An expert overlap elsewhere in the window does not exclude that event. Backstop activation rates and duration samples both exclude the first (warm-up) cycle.
 - The bicycle model feeds realized, tire-limited lateral acceleration back to the planner. Async HAE and SSC may reuse only the remaining rows of a previous plan; once those rows run out they cannot extend the hold. Free longitudinal corridor bounds move with the ego's station origin.
 - `python3 direct_osqp_proto.py` compares both backends with an interior-point (Clarabel) optimum of the same rows and exits nonzero if the direct backend's objective is more than 1e-4 (relative) from it. In the latest run the direct backend was within 8.3e-8, while the CVXPY-OSQP reference, which reports `optimal` after a few hundred iterations at its 5e-4 tolerance, was 10-22% off depending on its warm-start history. The earlier 7-9% "gap" between the two backends therefore measured the reference, not the direct path. Both accepted 300/300 timing inputs; median solve time was 7.87 ms for the reference and 1.19 ms for direct OSQP on this machine.
-- The decoupled baseline's AEB now brakes at the same -8 m/s^2 as every other stop law (`planners.A_EMERGENCY`; it was -7). In nuPlan windows without a map speed limit (11.9% of the 1,050), the desired speed is 1.05 x the ego's speed over the preceding second instead of the expert's maximum speed over the next 16 s. The bicycle replay no longer reports tire saturation for a brake held at rest, and the invariant checker exempts a step that ends at rest only if its entry speed can be removed within the step. `golden.py --nuplan-logs N` runs on real logs. Archived replay, paper and bicycle results predate these changes.
-- All 250 unit tests and all five skeleton checks passed. The full nuPlan replay and paper benchmarks were not rerun; archived collision rates and latency figures are not measurements of the revised planners.
-- The [review history](lane_change_rules_vs_apollo.md) records the eleven fixes following `175b544`. After integration with `d7a8944`, all 191 unit tests passed. The full nuPlan replay and paper benchmarks were not rerun for these fixes; archived rates and timing figures describe earlier runs.
+- The decoupled baseline's AEB now brakes at the same -8 m/s^2 as every other stop law (`planners.A_EMERGENCY`; it was -7). In nuPlan windows without a map speed limit (11.9% of the 1,050), the desired speed is 1.05 x the ego's speed over the preceding second instead of the expert's maximum speed over the next 16 s. The bicycle replay no longer reports tire saturation for a brake held at rest, and the invariant checker exempts a step that ends at rest only if its entry speed can be removed within the step. `golden.py --nuplan-logs N` runs on real logs.
+- The full benchmark batch was rerun on `826fde3` and reported in `6ef7b3f`: all six nuPlan configurations cover 1,050 windows across 64 logs each, and the paper tables, figures, [comparison report](hae_vs_ssc.md), and English and Chinese manuscripts were updated. Adversarial event F collides for HAE (minimum center gap 0.27 m); it is outside the certified safe set and L2 is adopted after contact. SSC avoids F by changing lanes. G1 and G2 have no collisions.
+- All 318 unit tests passed (2 skipped), as did all five skeleton checks. Historical results in the [review history](lane_change_rules_vs_apollo.md) record the eleven fixes following `175b544`; after integration with `d7a8944`, all 191 unit tests passed. The full benchmark rerun above is newer than that historical review.
 
 ## Code map (`sim/`)
 
