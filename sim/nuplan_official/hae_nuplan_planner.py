@@ -105,6 +105,7 @@ def _planner_class(variant: str, qp_limits: Optional[dict] = None):
     L3 (the emergency solve). Before, the limits were put into QP_KW, i.e. into
     the one QP every level solves, so an L3 stop could ramp only at the comfort
     jerk (code review 2026-11-28)."""
+    import inspect
     from coupled_planner import CoupledSingleStage, CoupledSingleStageHAE, make_qp
     from async_coupled_planner import CoupledAsyncHAE
     from ssc_planner import SSCPlanner
@@ -119,9 +120,12 @@ def _planner_class(variant: str, qp_limits: Optional[dict] = None):
         cls.__init__(self, model, *args, **kwargs)
         self.qp_comfort = make_qp(model, **{**cls.QP_KW, **limits})
 
+    solve_signature = inspect.signature(cls._solve_candidates)
+
     def _solve_candidates(self, *args, **kwargs):
-        if a_min is not None and len(args) < 6:
-            kwargs.setdefault("amin", a_min)    # nominal and L1 braking bound; L3 keeps A_EMERGENCY
+        # nominal and L1 braking bound, unless the caller passed amin (by name or position)
+        if a_min is not None and "amin" not in solve_signature.bind(self, *args, **kwargs).arguments:
+            kwargs["amin"] = a_min
         full, self.qp = self.qp, self.qp_comfort
         try:
             return cls._solve_candidates(self, *args, **kwargs)
