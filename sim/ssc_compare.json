@@ -9,7 +9,7 @@
         92.86499658256812,
         100.0
       ],
-      "median_jerk": 8.000000000000002,
+      "median_jerk": 8.0,
       "fallback_previous_pct": 11.6,
       "fallback_previous_stop_pct": 11.6,
       "fallback_stop_pct": 3.12
@@ -22,7 +22,7 @@
         92.86499658256812,
         100.0
       ],
-      "median_jerk": 8.000000000000007,
+      "median_jerk": 8.000000000000002,
       "fallback_previous_pct": 18.56,
       "fallback_previous_stop_pct": 18.32,
       "fallback_stop_pct": 5.28
@@ -61,9 +61,9 @@
         81.1614974549363,
         96.84509967442094
       ],
-      "median_jerk": 8.000000000000007,
-      "fallback_previous_pct": 27.68,
-      "fallback_previous_stop_pct": 27.6,
+      "median_jerk": 8.000000000000002,
+      "fallback_previous_pct": 27.6,
+      "fallback_previous_stop_pct": 27.52,
       "fallback_stop_pct": 17.12
     }
   },
@@ -89,12 +89,12 @@
     },
     "G1": {
       "collided": false,
-      "min_gap": 6.5433911160631055,
-      "final_v": 7.042189054118353e-11
+      "min_gap": 6.543391116079604,
+      "final_v": 1.3430678791337414e-10
     },
     "G2": {
       "collided": false,
-      "min_gap": 5.533814773276557,
+      "min_gap": 5.533815333614996,
       "final_v": 0.0
     },
     "mc": {

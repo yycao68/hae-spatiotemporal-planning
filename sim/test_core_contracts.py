@@ -37,6 +37,21 @@ from async_coupled_planner import CoupledAsyncHAE
 
 
 class DynamicsContracts(unittest.TestCase):
+    def test_straight_brake_switches_at_exact_saturation(self):
+        model = common.TripleIntegrator()
+        times = model.dt * np.arange(1, model.N + 1)
+        for speed, accel in [(10., -7.96), (.1, -7.96), (.01, -7.96),
+                             (16.7, 0.), (10., 2.37), (10., -8.), (0., 0.)]:
+            with self.subTest(speed=speed, accel=accel):
+                lon, _ = coupled.coupled_brake(model, [3., speed, accel], [0., 0., 0.])
+                if speed == 10. and accel == -7.96:
+                    self.assertAlmostEqual(lon[0, 1], 8.4001, places=11)
+                stop, distance, _ = reach.l4_profile(speed, accel)
+                np.testing.assert_allclose(lon[:, 0], 3. + reach.l4_position(speed, accel, 0., times),
+                                           rtol=0., atol=1e-11)
+                np.testing.assert_allclose(lon[times >= stop, 0], 3. + distance, rtol=0., atol=1e-11)
+                np.testing.assert_array_equal(lon[times >= stop, 1:], 0.)
+
     def test_planned_stop_holds_station_before_wall(self):
         start, lateral = np.array([0., .2, -8.]), np.zeros(3)
         end = planners.brake_primitive(common.TripleIntegrator(), start, j_limit=8.)[0]
@@ -209,6 +224,36 @@ class VehicleContracts(unittest.TestCase):
 
 
 class PlanningContracts(unittest.TestCase):
+    def test_invalid_cohort_leaves_paper_archive_unchanged(self):
+        with TemporaryDirectory() as root:
+            directory = Path(root, 'nuplan_results')
+            directory.mkdir()
+            archive = directory / 'analysis.json'
+            archive.write_text('published')
+            for name, config in analysis.paper_replays():
+                (directory / name).write_text(json.dumps(dict(summary=dict(config=config), windows=[])))
+            with patch.object(analysis, 'HERE', root), patch('sys.argv', ['analysis']), self.assertRaises(ValueError):
+                analysis.main()
+            self.assertEqual(archive.read_text(), 'published')
+
+    def test_paper_replay_requires_identical_complete_cohorts(self):
+        configs = dict(analysis.paper_replays())
+        self.assertEqual(len(configs), 12)
+        baseline = 'official_baselines_cv_log_d01.66.json'
+        config = configs[baseline]
+        self.assertEqual(config['planners'], ['simple_planner', 'idm_planner'])
+        rows = [dict(log=str(index % 64), t0=1. + 20 * (index // 64), simple_planner={}, idm_planner={})
+                for index in range(1050)]
+        data = dict(summary=dict(config=config), windows=rows)
+        cohort = analysis.validate_paper_replay(baseline, data)
+        self.assertEqual(cohort, analysis.validate_paper_replay(baseline, dict(data, windows=rows[::-1]), cohort))
+        for changed in (rows[:-1], [rows[1], *rows[1:]], [dict(rows[0], t0=2.), *rows[1:]],
+                        [dict(rows[0], idm_planner=None), *rows[1:]], [dict(row, log='one') for row in rows]):
+            with self.assertRaises(ValueError):
+                analysis.validate_paper_replay(baseline, dict(data, windows=changed), cohort)
+        with self.assertRaisesRegex(ValueError, 'configuration'):
+            analysis.validate_paper_replay(baseline, dict(data, summary=dict(config=dict(config, d0=1.66))))
+
     def test_previous_plan_expires_after_its_last_real_row(self):
         model = common.TripleIntegrator()
         scene = scenarios.Scenario('empty', 0., 5., [], False)

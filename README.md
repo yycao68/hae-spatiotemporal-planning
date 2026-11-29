@@ -4,6 +4,8 @@ Code and manuscript for the paper *Time-Aware Spatiotemporal Corridor Planning w
 (Y. Cao). Everything is a point-mass / kinematic-bicycle **simulation**; the timings are from a
 single-process Python prototype and validate the algorithm, not a real-time deployment.
 
+Public repository: [yycao68/hae-spatiotemporal-planning](https://github.com/yycao68/hae-spatiotemporal-planning). The simulation and evaluation code is in [sim/](sim/). The nuPlan logs and maps are obtained separately.
+
 - `paper_rewritten_ieee.tex`, `paper_rewritten_ieee.pdf` — the manuscript (IEEEtran; `latexmk -pdf`).
 - `figures/` — Fig. 1 (failure modes of decoupled planning).
 - `sim/` — planners, scenarios, the evaluation scripts, their JSON outputs, and `sim/figs/` (the other figures).
@@ -38,7 +40,7 @@ host, its load and the solver versions; run one timing script at a time.
 | Robustness map of the cut-in family (1632 cells) and SSC box-duration check | First `python3 robustness_map.py --workers 9` to regenerate the grid and figure; then `python3 robustness_map.py --workers 9 --ssc-boxes 0.2 0.4 1.0` to check the saved grid | `robustness_map.json`, `figs/robustness_map.png` | ~35 min (9 workers) |
 | Threshold sensitivity (Section "Threshold sensitivity", 36 configurations) | `python3 threshold_sensitivity.py --workers 16` | `threshold_sensitivity.json` | ~20 min (16 workers, M5 Pro; ~5 h with 9 workers on a loaded older host) |
 | 100-episode benchmark at +-20 % and +-30 %, 100-episode mixed set with oracle, extended comfort metrics (RMS and lateral jerk, lateral acceleration, steering rate) | `python3 comfort_study.py --workers 9` | `comfort_study.json` | ~4 min (9 workers) |
-| nuPlan Section VI paired differences, contact counts, lane-change split (from the six replays) | `python3 nuplan_section6.py` | `nuplan_results/section6.json` | ~2 min |
+| nuPlan Section VI paired differences, affected windows, distinct at-fault events, and lane-change split (six settings, two replay files each) | `python3 nuplan_section6.py` | `nuplan_results/section6.json` | ~2 min |
 | L3 cut-in severity sweep | `python3 l3_sweep.py --n-mc 12` | stdout | ~20 min |
 | Bicycle closed-loop replay | `python3 bicycle_closed_loop.py` | `bicycle_closed_loop.json` | minutes |
 | Lane-change steering / tire numbers | `python3 -c "from bicycle import run_lane_change; ..."` (see `bicycle.py`) | stdout | seconds |
@@ -57,7 +59,9 @@ contracts are covered by the test suite.
 
 ### Full batch
 
-`run_batch.py` runs every script above in the order used for the reported results (six nuPlan replays, analysis and `nuplan_section6.py`, factorization experiment, the paper scripts including `comfort_study.py`, and the bicycle checks); `HAE_WORKERS` defaults to the 9 workers of the reported runs (the earlier batch took about 90 minutes with 16). The official nuPlan matrix (`sim/nuplan_official/run_matrix.sh`) needs the devkit environment and is run separately. Run it from a frozen copy so the tracked results are not overwritten: `D=$(mktemp -d) && git archive HEAD | tar -x -C "$D" && cd "$D" && python run_batch.py` (`HAE_WORKERS` sets the worker count, `--dry-run` prints the commands). Copy the regenerated JSON files and figures back after checking them against the paper tables.
+Run `python run_batch.py` from a frozen **repository root**, using the main Python environment. `HAE_WORKERS` defaults to 9. `NUPLAN_PY` selects the devkit Python (default `~/nuplan-env/bin/python`); its adapters are checked before the long runs. Each of six custom replay settings produces one project-planner file and one `official_baselines_` file with SimplePlanner and IDMPlanner. Both canonical reports require all twelve configurations and identical sets of 1,050 distinct `(log, t0)` pairs from 64 logs; file order does not matter. The batch also runs the synthetic benchmarks, factorization and bicycle checks. The official nuPlan simulation matrix is a different experiment and still runs separately.
+
+For a committed revision: `D=$(mktemp -d) && git archive HEAD | tar -x -C "$D" && cd "$D" && python run_batch.py`. To test uncommitted changes, snapshot the working files as well. `--dry-run` prints the commands without opening output files. Compare regenerated results against the paper before replacing any tracked artifacts.
 
 ### Official nuPlan protocol (`sim/nuplan_official/`)
 
@@ -113,12 +117,13 @@ Val14 is the tuPlan Garage `val14_split` (Dauner et al., CoRL 2023): a fixed lis
 ### Interpreting safety and replay results
 
 - The reported stopping boundary at zero epsilon is not itself certified: the worst-case stop must leave positive clearance. Both adversarial studies use the same membership test. An empty Monte Carlo group has no observed collision rate.
-- At a planner contact, nuPlan checks the logged expert against the same agent at the unrounded contact time. An expert overlap elsewhere in the window does not exclude that event. Backstop activation rates and duration samples both exclude the first (warm-up) cycle.
+- At a planner contact, nuPlan checks the logged expert against the same agent at the unrounded contact time. The paper's filtered rates and unfiltered counts both describe **windows**. `at_fault_events.all` and `at_fault_events.genuine` separately count distinct at-fault events; an older raw file without event lists yields `null`, not zero. Backstop activation rates and duration samples exclude the warm-up cycle for compiling planners.
 - The bicycle model feeds realized, tire-limited lateral acceleration back to the planner. Async HAE and SSC may reuse only the remaining rows of a previous plan; once those rows run out they cannot extend the hold. Free longitudinal corridor bounds move with the ego's station origin.
 - `python3 direct_osqp_proto.py` compares both backends with an interior-point (Clarabel) optimum of the same rows and exits nonzero if the direct backend's objective is more than 1e-4 (relative) from it. The CVXPY-OSQP reference reports `optimal` after a few hundred iterations at its 5e-4 tolerance, so it can be tens of percent off the exact optimum; the comparison is made against the interior-point optimum, not against the reference.
 - The decoupled baseline's AEB brakes at the same -8 m/s^2 as every other stop law (`planners.A_EMERGENCY`). In nuPlan windows without a map speed limit (11.9% of the 1,050), the desired speed is 1.05 x the ego's speed over the preceding second. The invariant checker exempts a step that ends at rest only if its entry speed can be removed within the step.
 - The full benchmark batch was rerun on `78f3458` (`L2_RATIO` 0.80, the low-speed brake scheduling of `fdb656a` and the reachability pre-check below): all six nuPlan configurations cover 1,050 windows across 64 logs each, and the paper tables, figures, [comparison report](hae_vs_ssc.md), and English and Chinese manuscripts were updated. In adversarial event F the L2 trigger ratio of 0.65 adopted L2 at 2.2 s and HAE collided (minimum center gap 0.27 m; the event is outside the certified safe set, SSC avoids it by changing lanes); with 0.80 L2 is adopted at 2.0 s and there is no collision (gap 4.4 m). The change was chosen after seeing F, raises HAE's lane changes in the main nuPlan setting from 40 to 61 windows (60 after the entry relaxation of 2026-11-29), and leaves the synthetic tables unchanged. G1 and G2 have no collisions.
-- All 323 unit tests pass in the main environment (the 11 devkit-dependent ones skip there and pass in `~/nuplan-env`), as did all five skeleton checks. `sim/golden/baseline_78f3458.json` is the regression baseline for `golden.py --compare`.
+- The repair verification ran 341 unit tests: 332 passed in the main environment and the nine skipped devkit tests passed in `~/nuplan-env`. `sim/golden/baseline_78f3458.json` remains the historical regression reference, not a new baseline for the repaired code.
+- A failed async solve can continue a checked previous plan. The immediate-stop certificate applies only when straight-line L4 is actually executed under its stated assumptions. The brake switches to constant acceleration at the exact saturation time, even between sample times. The benchmark tables attributed to earlier revisions are historical measurements, not measurements of this change.
 
 ## Code map (`sim/`)
 
