@@ -66,6 +66,12 @@ class BridgePlanner(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bridge.HaeBridgePlanner(planner=name, comfort_a_max=2.2, **IDM)
 
+    def test_replan_period_is_one_or_two_simulator_steps(self):
+        self.assertEqual(bridge.HaeBridgePlanner(planner="hae", **IDM)._period_us, 200_000)
+        self.assertEqual(bridge.HaeBridgePlanner(planner="hae", plan_period_s=0.1, **IDM)._period_us, 100_000)
+        with self.assertRaises(ValueError):
+            bridge.HaeBridgePlanner(planner="hae", plan_period_s=0.15, **IDM)
+
     def test_pickle_drops_solver_state(self):
         p = self.planner()
         p._engine = lambda: None          # a lambda cannot be pickled: it must be dropped

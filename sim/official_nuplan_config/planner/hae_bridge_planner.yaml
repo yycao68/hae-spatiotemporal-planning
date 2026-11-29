@@ -4,6 +4,8 @@ hae_bridge_planner:
   planner: hae                    # decoupled | no_hae | hae | async_hae | ssc
   pred: cv                        # past-only prediction: cv | ca
   comfort_a_max: null             # QP acceleration bound [m/s^2] (no_hae, hae); null = planner default 3.0
+  plan_period_s: 0.2              # re-plan every 0.2 s (the planners' step) or 0.1 (every simulator step)
+  wheelbase: null                 # [m] wheelbase of the steering caps; null = 2.8 (Pacifica: 3.089)
   comfort_j_max: null             # QP longitudinal jerk bound [m/s^3]; null = planner default 5.0
   # route path / starting-lane speed come from the devkit IDM planner; its values:
   target_velocity: 10

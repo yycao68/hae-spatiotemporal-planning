@@ -55,7 +55,6 @@ from common import TripleIntegrator  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-PLAN_PERIOD_US = 200_000      # planners' step (N = 40, dt = 0.2 s)
 HISTORY_S = 1.5               # seconds of object history kept
 AGENT_RADIUS = 120.0          # m around the ego: objects handed to the planner
 STOP_GAP = 0.5                # m between the ego front and a red-light stop line
@@ -90,7 +89,10 @@ class HaeBridgePlanner(IDMPlanner):
     """Devkit planner that runs one of our planners on the S-L problem of the IDM route path."""
 
     def __init__(self, planner: str, pred: str = "cv", comfort_a_max: Optional[float] = None,
-                 comfort_j_max: Optional[float] = None, **idm_kwargs):
+                 comfort_j_max: Optional[float] = None, plan_period_s: float = 0.2,
+                 wheelbase: Optional[float] = None, **idm_kwargs):
+        if plan_period_s not in (0.1, 0.2):
+            raise ValueError(f"plan_period_s must be 0.1 (every simulator step) or 0.2, got {plan_period_s!r}")
         if planner not in _PLANNERS:
             raise ValueError(f"planner must be one of {_PLANNERS}, got {planner!r}")
         if pred not in ("cv", "ca"):
@@ -99,6 +101,8 @@ class HaeBridgePlanner(IDMPlanner):
             raise ValueError(f"comfort limits are implemented for {_COMFORT_PLANNERS}, not {planner!r}")
         super().__init__(**idm_kwargs)
         self._name, self._pred = planner, pred
+        self._period_us = int(round(plan_period_s * 1e6))
+        self._wheelbase = None if wheelbase is None else float(wheelbase)
         self._qp_limits = {key: float(val) for key, val in
                            (("a_max", comfort_a_max), ("j_max", comfort_j_max)) if val is not None}
         self._reset()
@@ -144,7 +148,7 @@ class HaeBridgePlanner(IDMPlanner):
         if not self._started:
             self._start(ego_state, history)
         self._ingest(history, now_us)
-        if self._traj is not None and now_us - self._plan_us < PLAN_PERIOD_US - 1000:
+        if self._traj is not None and now_us - self._plan_us < self._period_us - 1000:
             return self._traj
         self._traj = self._plan(ego_state, current_input, now_us)
         self._plan_us = now_us
@@ -153,6 +157,9 @@ class HaeBridgePlanner(IDMPlanner):
     # ------------------------------------------------------------------ #
     def _start(self, ego_state: EgoState, history) -> None:
         _setup()
+        if self._wheelbase is not None:     # steering caps use the vehicle's wheelbase
+            import coupled_planner
+            coupled_planner.WHEELBASE = self._wheelbase
         self._initialize_ego_path(ego_state)
         pts = np.asarray(self._ego_path_linestring.coords, float)[:, :2]
         if len(pts) < 2:
