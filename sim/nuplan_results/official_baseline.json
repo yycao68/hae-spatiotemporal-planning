@@ -1,0 +1,1338 @@
+{
+ "idm_nr": {
+  "no_ego_at_fault_collisions": 0.9099378881987578,
+  "drivable_area_compliance": 0.9130434782608695,
+  "driving_direction_compliance": 0.9968944099378882,
+  "ego_is_making_progress": 0.9316770186335404,
+  "time_to_collision_within_bound": 0.8322981366459627,
+  "ego_progress_along_expert_route": 0.8245804340385594,
+  "speed_limit_compliance": 0.9648001461737208,
+  "ego_is_comfortable": 0.9316770186335404,
+  "score": 0.7747711244078669,
+  "n_scenarios": 161,
+  "scenarios_with_at_fault": 15,
+  "scenarios_with_at_fault_vehicle": 14
+ },
+ "idm_r": {
+  "no_ego_at_fault_collisions": 0.9192546583850931,
+  "drivable_area_compliance": 0.906832298136646,
+  "driving_direction_compliance": 0.9906832298136646,
+  "ego_is_making_progress": 0.9565217391304348,
+  "time_to_collision_within_bound": 0.8385093167701864,
+  "ego_progress_along_expert_route": 0.8326326372143046,
+  "speed_limit_compliance": 0.9624018465092413,
+  "ego_is_comfortable": 0.9316770186335404,
+  "score": 0.7716367558433845,
+  "n_scenarios": 161,
+  "scenarios_with_at_fault": 14,
+  "scenarios_with_at_fault_vehicle": 12
+ },
+ "log_replay_nr": {
+  "no_ego_at_fault_collisions": 0.968944099378882,
+  "drivable_area_compliance": 0.9751552795031055,
+  "driving_direction_compliance": 1.0,
+  "ego_is_making_progress": 1.0,
+  "time_to_collision_within_bound": 0.937888198757764,
+  "ego_progress_along_expert_route": 0.9885783344523872,
+  "speed_limit_compliance": 0.9735582403273977,
+  "ego_is_comfortable": 1.0,
+  "score": 0.9250080658525406,
+  "n_scenarios": 161,
+  "scenarios_with_at_fault": 6,
+  "scenarios_with_at_fault_vehicle": 4
+ },
+ "idm_at_fault_also_in_log_replay": {
+  "idm_nr": 4,
+  "idm_r": 3
+ },
+ "scenarios": [
+  {
+   "token": "22e67692675c56ae",
+   "log": "2021.06.09.17.37.09_veh-12_00404_00864",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "8ef19831a62a5b02",
+   "log": "2021.07.16.18.06.21_veh-38_04933_05307",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 0.5,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "012dfab8945b5da3",
+   "log": "2021.06.08.14.35.24_veh-26_02555_03004",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "6ba20301197e5005",
+   "log": "2021.10.11.02.57.41_veh-50_01522_02088",
+   "type": "waiting_for_pedestrian_to_cross",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 0.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "43848738021552cd",
+   "log": "2021.10.05.07.10.04_veh-52_01442_01802",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "af99b1ddd7d255ce",
+   "log": "2021.07.16.00.51.05_veh-17_01352_01901",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "a168e090171053c3",
+   "log": "2021.06.09.17.23.18_veh-38_02526_03027",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "1125be784b315d15",
+   "log": "2021.06.09.14.58.55_veh-35_01894_02311",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "d7c5e6f6ed945a62",
+   "log": "2021.07.09.17.06.37_veh-35_00258_00748",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "cb50a80b6e8c5c30",
+   "log": "2021.05.12.22.00.38_veh-35_01008_01518",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "aaa3cf3bbc065a82",
+   "log": "2021.06.09.14.03.17_veh-12_02584_02970",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 0.0,
+   "nc_log_replay": 0.0
+  },
+  {
+   "token": "05ef783070ba5f66",
+   "log": "2021.08.17.16.57.11_veh-08_01200_01636",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "cc1d013d22165431",
+   "log": "2021.07.16.00.51.05_veh-17_01352_01901",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "d476105b198e5209",
+   "log": "2021.05.12.22.28.35_veh-35_00620_01164",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "ecfd6214246a59f6",
+   "log": "2021.05.12.23.36.44_veh-35_00152_00504",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "d16e146abefc5e84",
+   "log": "2021.07.16.20.45.29_veh-35_00600_01084",
+   "type": "stationary_in_traffic",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "be48a74977d05dfb",
+   "log": "2021.05.12.23.36.44_veh-35_00152_00504",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "6bad8fbbac0a5b10",
+   "log": "2021.06.28.15.02.02_veh-38_02398_02848",
+   "type": "starting_right_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "842d75fab11b53c0",
+   "log": "2021.07.16.00.51.05_veh-17_01352_01901",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "b2a5c363d1dd5abe",
+   "log": "2021.06.09.14.58.55_veh-35_01894_02311",
+   "type": "changing_lane",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "35f24cd9b90d5799",
+   "log": "2021.10.01.19.16.42_veh-28_02011_02410",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "485e78d3d4035b52",
+   "log": "2021.06.07.12.54.00_veh-35_01843_02314",
+   "type": "following_lane_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "c3961f643e0b5639",
+   "log": "2021.06.03.13.55.17_veh-35_00073_00426",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "262a4b7a1f2c5ab6",
+   "log": "2021.05.12.22.00.38_veh-35_01008_01518",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "c8bceac22d79545b",
+   "log": "2021.08.30.14.54.34_veh-40_00439_00835",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "9bdc15b26c455633",
+   "log": "2021.06.03.12.02.06_veh-35_00233_00609",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "1d9827fbfe4b5638",
+   "log": "2021.06.14.19.22.11_veh-38_01480_01860",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "34bb9645c65d562b",
+   "log": "2021.06.28.16.29.11_veh-38_01415_01821",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "f6f9afda75e251ae",
+   "log": "2021.05.25.14.16.10_veh-35_01690_02183",
+   "type": "changing_lane",
+   "nc_idm_nr": 0.5,
+   "nc_idm_r": 0.5,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "740eda34a5e75ed8",
+   "log": "2021.06.28.16.57.59_veh-26_00016_00484",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "58ab829c5d245fac",
+   "log": "2021.06.14.19.22.11_veh-38_01480_01860",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "d9ca247489ed52ce",
+   "log": "2021.07.16.00.51.05_veh-17_01352_01901",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "79d3d6d781b35426",
+   "log": "2021.06.28.15.02.02_veh-38_02398_02848",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "69994ac5bb1e594b",
+   "log": "2021.06.08.14.35.24_veh-26_02555_03004",
+   "type": "starting_right_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "c20019827ef45783",
+   "log": "2021.06.08.12.54.54_veh-26_04262_04732",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "aebe843f07e855ef",
+   "log": "2021.06.07.12.54.00_veh-35_01843_02314",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "60f86b934a3e5449",
+   "log": "2021.07.09.17.06.37_veh-35_00258_00748",
+   "type": "stationary_in_traffic",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "c9149411ed325fcf",
+   "log": "2021.06.07.12.54.00_veh-35_01843_02314",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "18f3e93280975118",
+   "log": "2021.06.28.15.02.02_veh-38_02398_02848",
+   "type": "behind_long_vehicle",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "850050d6ef405220",
+   "log": "2021.07.24.20.37.45_veh-17_00015_00375",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "0d8eca229e8c5ba3",
+   "log": "2021.10.06.07.26.10_veh-52_00006_00398",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "40cf672c3aa559b0",
+   "log": "2021.06.09.12.39.51_veh-26_05620_06003",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 0.0,
+   "nc_log_replay": 0.0
+  },
+  {
+   "token": "55f64797d1765e8c",
+   "log": "2021.06.23.15.56.12_veh-16_00839_01285",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "36e4a0dda54a5dcb",
+   "log": "2021.06.28.16.57.59_veh-26_00016_00484",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "43ee23b4e8ce5a58",
+   "log": "2021.08.17.16.57.11_veh-08_01200_01636",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "a439b885a14d596c",
+   "log": "2021.05.12.23.36.44_veh-35_02035_02387",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "b481ff22bef15dc1",
+   "log": "2021.06.23.16.54.19_veh-35_00808_01256",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "136a2f54e24f5895",
+   "log": "2021.08.17.16.57.11_veh-08_01200_01636",
+   "type": "waiting_for_pedestrian_to_cross",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "d0b68e15688c58ad",
+   "log": "2021.05.12.23.36.44_veh-35_01133_01535",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "62c9177e05a45226",
+   "log": "2021.07.16.20.45.29_veh-35_01095_01486",
+   "type": "near_multiple_vehicles",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "9e3907c08a25535c",
+   "log": "2021.06.14.17.26.26_veh-38_04544_04920",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "e0bdb8ed41f35b8b",
+   "log": "2021.10.06.17.43.07_veh-28_00508_00877",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "26d92298ecff57df",
+   "log": "2021.07.24.20.37.45_veh-17_00015_00375",
+   "type": "starting_right_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "ad705175a7985426",
+   "log": "2021.09.16.15.12.03_veh-42_01037_01434",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "a3a4c3242d345082",
+   "log": "2021.05.25.14.16.10_veh-35_01690_02183",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "97e39a0466315ffd",
+   "log": "2021.05.25.14.16.10_veh-35_01690_02183",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "990ccd5fae7f5daa",
+   "log": "2021.06.14.16.48.02_veh-12_04057_04438",
+   "type": "near_multiple_vehicles",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "dddaa35074ed5f0f",
+   "log": "2021.10.05.07.10.04_veh-52_01442_01802",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "6d1811320c635e82",
+   "log": "2021.06.23.15.56.12_veh-16_00839_01285",
+   "type": "changing_lane",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "f91d1f064e6d5929",
+   "log": "2021.07.16.00.51.05_veh-17_01352_01901",
+   "type": "stationary_in_traffic",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "3cdfa2d0d60553fd",
+   "log": "2021.06.14.16.48.02_veh-12_04978_05337",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "20045109c52553e5",
+   "log": "2021.06.28.16.29.11_veh-38_03263_03766",
+   "type": "near_multiple_vehicles",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "ca305af92d2e5eeb",
+   "log": "2021.06.23.17.31.36_veh-16_00016_00377",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "b76f669dbc6d562d",
+   "log": "2021.06.09.17.23.18_veh-38_02526_03027",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "dd5ec86f9b2252a9",
+   "log": "2021.06.09.14.58.55_veh-35_01095_01484",
+   "type": "starting_right_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "fb3ec8fa431c5d83",
+   "log": "2021.09.16.15.12.03_veh-42_01037_01434",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "d83fa1b0401958aa",
+   "log": "2021.06.09.14.03.17_veh-12_02584_02970",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 0.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "672d872c54a95c6b",
+   "log": "2021.06.14.19.22.11_veh-38_01480_01860",
+   "type": "following_lane_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "876668f1fb2d59ce",
+   "log": "2021.10.06.17.43.07_veh-28_00508_00877",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "dcf3b046e11450e8",
+   "log": "2021.06.03.13.55.17_veh-35_00073_00426",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "e4eb6ff392715216",
+   "log": "2021.06.09.14.58.55_veh-35_01095_01484",
+   "type": "waiting_for_pedestrian_to_cross",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "f22e3b2ec3e45a77",
+   "log": "2021.08.17.18.54.02_veh-45_00665_01065",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "cad26fa10548500a",
+   "log": "2021.06.14.16.48.02_veh-12_04978_05337",
+   "type": "following_lane_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "1dd2674da9f050bf",
+   "log": "2021.06.23.16.54.19_veh-35_00808_01256",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "9e30155b8bb55fd9",
+   "log": "2021.08.17.16.57.11_veh-08_01200_01636",
+   "type": "changing_lane",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "29b3117a48615fc0",
+   "log": "2021.05.12.23.36.44_veh-35_02035_02387",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "923983b0409b5d92",
+   "log": "2021.10.01.19.16.42_veh-28_03307_03808",
+   "type": "starting_right_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "932a0ed5e6b356a3",
+   "log": "2021.05.12.22.28.35_veh-35_00620_01164",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "90bc345ab31b5e1e",
+   "log": "2021.07.16.18.06.21_veh-38_04933_05307",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "40b0e824b5b8525a",
+   "log": "2021.07.16.18.06.21_veh-38_04933_05307",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "84113bb9b3265d46",
+   "log": "2021.07.24.20.37.45_veh-17_00015_00375",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 0.0
+  },
+  {
+   "token": "d28fee2c567e5661",
+   "log": "2021.06.07.12.54.00_veh-35_01843_02314",
+   "type": "stationary_in_traffic",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "53e517ade2965c35",
+   "log": "2021.05.12.22.28.35_veh-35_00620_01164",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "6bd0988fce0f548b",
+   "log": "2021.07.16.18.06.21_veh-38_04933_05307",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "bad2b6f16c465763",
+   "log": "2021.06.28.16.29.11_veh-38_03263_03766",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "d91de0e196ed53b0",
+   "log": "2021.06.08.16.31.33_veh-38_01589_02072",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "8a0ddff328235505",
+   "log": "2021.08.17.17.17.01_veh-45_02314_02798",
+   "type": "starting_right_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "72c36fdda3cb5d97",
+   "log": "2021.08.30.14.54.34_veh-40_00439_00835",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "8046253a54205e67",
+   "log": "2021.08.17.17.17.01_veh-45_02314_02798",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "1f151e15c9cf5c81",
+   "log": "2021.06.08.14.35.24_veh-26_02555_03004",
+   "type": "near_multiple_vehicles",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "c0a458382dff5232",
+   "log": "2021.06.14.17.26.26_veh-38_04544_04920",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "bc84170ac586588f",
+   "log": "2021.08.30.14.54.34_veh-40_00439_00835",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "bc2de96e66595537",
+   "log": "2021.05.12.23.36.44_veh-35_02035_02387",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "c26079f2c9fc57da",
+   "log": "2021.06.09.17.23.18_veh-38_02526_03027",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "a1a9dae88e68574f",
+   "log": "2021.10.06.17.43.07_veh-28_00508_00877",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 0.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "4e835c779c645d4f",
+   "log": "2021.05.12.23.36.44_veh-35_02035_02387",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "69e109f6e2a85ab4",
+   "log": "2021.05.12.22.00.38_veh-35_01008_01518",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "7a7c9748226351a0",
+   "log": "2021.06.08.16.31.33_veh-38_01589_02072",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "524e8c63c26552c0",
+   "log": "2021.06.14.16.48.02_veh-12_04978_05337",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "59773929b1785c30",
+   "log": "2021.07.24.20.37.45_veh-17_00015_00375",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "0889f58a3e29538d",
+   "log": "2021.06.14.19.22.11_veh-38_01480_01860",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "9b88078c80e754c0",
+   "log": "2021.07.16.18.06.21_veh-38_04933_05307",
+   "type": "near_multiple_vehicles",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "d084a1ae05685589",
+   "log": "2021.06.07.12.54.00_veh-35_01843_02314",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "7b7da8f5908a5366",
+   "log": "2021.07.16.20.45.29_veh-35_01095_01486",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "7e078835d4ca5532",
+   "log": "2021.06.28.16.57.59_veh-26_00016_00484",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "b21dc1ec1b745f62",
+   "log": "2021.06.28.15.02.02_veh-38_02398_02848",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "d406914ed7f65a68",
+   "log": "2021.06.09.17.37.09_veh-12_00404_00864",
+   "type": "near_multiple_vehicles",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "046061c6955f5d76",
+   "log": "2021.10.01.19.16.42_veh-28_02011_02410",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "6cb25fc7cf9358c1",
+   "log": "2021.06.09.17.37.09_veh-12_00404_00864",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "13b93b0c326b5345",
+   "log": "2021.06.09.14.58.55_veh-35_01095_01484",
+   "type": "behind_long_vehicle",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "c1fe1ad1fe6f5a13",
+   "log": "2021.06.28.16.57.59_veh-26_00016_00484",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "1004149342b859c0",
+   "log": "2021.08.17.16.57.11_veh-08_01200_01636",
+   "type": "starting_right_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "407fed52d8265c05",
+   "log": "2021.06.28.15.02.02_veh-38_02398_02848",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "51e0cf68ea0657bc",
+   "log": "2021.06.09.12.39.51_veh-26_05620_06003",
+   "type": "near_multiple_vehicles",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "90bb73684d935128",
+   "log": "2021.09.16.15.12.03_veh-42_01037_01434",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "be3f27581d8b54df",
+   "log": "2021.08.17.18.54.02_veh-45_00665_01065",
+   "type": "starting_right_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "01bbb8130356558d",
+   "log": "2021.05.12.22.28.35_veh-35_00620_01164",
+   "type": "stationary_in_traffic",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "3389c65926b55790",
+   "log": "2021.06.23.16.54.19_veh-35_00808_01256",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "74c264a28b31523e",
+   "log": "2021.06.28.16.29.11_veh-38_03263_03766",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 0.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "e40da14bb45e55c5",
+   "log": "2021.10.11.02.57.41_veh-50_01522_02088",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "6124ba6a30305dc0",
+   "log": "2021.06.14.16.48.02_veh-12_04978_05337",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "c135fa4e24e55bfe",
+   "log": "2021.10.01.19.16.42_veh-28_03307_03808",
+   "type": "near_multiple_vehicles",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "10e80b2079e156a7",
+   "log": "2021.06.09.14.03.17_veh-12_02584_02970",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "d44209f4983a53ae",
+   "log": "2021.07.24.20.37.45_veh-17_00015_00375",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "2fec1febf5b3566f",
+   "log": "2021.06.08.16.31.33_veh-38_01589_02072",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "20e0824c41665833",
+   "log": "2021.05.25.14.16.10_veh-35_01690_02183",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 0.5
+  },
+  {
+   "token": "841ccd97c5f858b6",
+   "log": "2021.05.12.23.36.44_veh-35_02035_02387",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "615026eecb1d58cf",
+   "log": "2021.05.12.23.36.44_veh-35_00152_00504",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "3ecdce1667bc566b",
+   "log": "2021.07.24.23.50.16_veh-17_01696_02071",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "530defb3fc395ff3",
+   "log": "2021.05.12.22.28.35_veh-35_00620_01164",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "0be612fa35555229",
+   "log": "2021.05.12.22.28.35_veh-35_00620_01164",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "dcb6681014ba5f2f",
+   "log": "2021.10.06.07.26.10_veh-52_00006_00398",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "ca949cb6eec45dd8",
+   "log": "2021.07.16.18.06.21_veh-38_04933_05307",
+   "type": "waiting_for_pedestrian_to_cross",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 0.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "7c69fc519e7a5c61",
+   "log": "2021.06.09.17.23.18_veh-38_02526_03027",
+   "type": "near_multiple_vehicles",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "aa8237ebd54f5a0b",
+   "log": "2021.05.12.23.36.44_veh-35_01133_01535",
+   "type": "starting_right_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "3e467933ca1353f2",
+   "log": "2021.05.12.22.28.35_veh-35_00620_01164",
+   "type": "stopping_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "3f17fafb0017516a",
+   "log": "2021.06.28.15.02.02_veh-38_02398_02848",
+   "type": "behind_long_vehicle",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "3f7504e09ecf5cca",
+   "log": "2021.05.25.14.16.10_veh-35_01690_02183",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "913b063aa4e75f74",
+   "log": "2021.07.24.23.50.16_veh-17_01696_02071",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "f7a448ecf9e35a8f",
+   "log": "2021.06.28.16.29.11_veh-38_03263_03766",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "99af1b3bc02a53b0",
+   "log": "2021.10.01.19.16.42_veh-28_03307_03808",
+   "type": "near_multiple_vehicles",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "750c2dc14dd25c7f",
+   "log": "2021.06.23.16.54.19_veh-35_00808_01256",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "928770dcdf3f5f25",
+   "log": "2021.07.09.17.06.37_veh-35_00258_00748",
+   "type": "following_lane_with_lead",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "f3cf1dcd97055f86",
+   "log": "2021.09.16.15.12.03_veh-42_01037_01434",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 0.0
+  },
+  {
+   "token": "602ee5a87b475d33",
+   "log": "2021.07.16.18.06.21_veh-38_04933_05307",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 0.0,
+   "nc_log_replay": 0.5
+  },
+  {
+   "token": "191e5a8ff39b56eb",
+   "log": "2021.08.17.16.57.11_veh-08_01200_01636",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 0.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "471c1f5d75cb5799",
+   "log": "2021.05.12.22.00.38_veh-35_01008_01518",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "4483cddd67245f7d",
+   "log": "2021.08.17.16.57.11_veh-08_01200_01636",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 0.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "ccdca0ce28565318",
+   "log": "2021.06.28.15.02.02_veh-38_02398_02848",
+   "type": "behind_long_vehicle",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "7e40398299a05c97",
+   "log": "2021.06.09.14.03.17_veh-12_02584_02970",
+   "type": "near_multiple_vehicles",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "80a7b8b18982586e",
+   "log": "2021.07.16.18.06.21_veh-38_04471_04922",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 0.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "05f9092e219d59f2",
+   "log": "2021.08.30.14.54.34_veh-40_00439_00835",
+   "type": "changing_lane",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "a32d60d2b1c35288",
+   "log": "2021.07.16.00.51.05_veh-17_01352_01901",
+   "type": "starting_left_turn",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "78b4b5dbbbe25c40",
+   "log": "2021.07.16.20.45.29_veh-35_01095_01486",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "b23bd487675c52a1",
+   "log": "2021.05.12.23.36.44_veh-35_01133_01535",
+   "type": "traversing_pickup_dropoff",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "cc6784d0c5315520",
+   "log": "2021.09.16.15.12.03_veh-42_01037_01434",
+   "type": "high_lateral_acceleration",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "cda83f7976e65178",
+   "log": "2021.06.28.15.02.02_veh-38_02398_02848",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "86c767295efd521e",
+   "log": "2021.08.17.18.54.02_veh-45_00665_01065",
+   "type": "low_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 0.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "445ac7cf89be5bb7",
+   "log": "2021.06.14.19.22.11_veh-38_01480_01860",
+   "type": "high_magnitude_speed",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "9e66f18cc85d5260",
+   "log": "2021.08.17.17.17.01_veh-45_02314_02798",
+   "type": "near_multiple_vehicles",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 0.0,
+   "nc_log_replay": 1.0
+  },
+  {
+   "token": "8a629d783cba5b01",
+   "log": "2021.08.17.16.57.11_veh-08_01200_01636",
+   "type": "starting_straight_traffic_light_intersection_traversal",
+   "nc_idm_nr": 1.0,
+   "nc_idm_r": 1.0,
+   "nc_log_replay": 1.0
+  }
+ ]
+}
