@@ -14,10 +14,12 @@ object's observed past positions are projected onto the frame and the replay's
 ReplayScenario.view builds the planner's obstacles (past-only constant-velocity
 estimate over 0.6 s, observed-heading box extents, follower rules). Desired speed is
 the map speed limit at the ego (derived lane cache), else 1.05 x the ego's recent
-speed, clipped to [5, 22] m/s. A lane change is offered on one side, chosen at the
-first iteration from the map (a same-direction lane 3-4 m to the side over 95 % of
-the look-ahead), and allowed on a cycle only while that still holds ahead of the
-ego. Red traffic lights on the route become a stop line at the start of the red
+speed, clipped to [5, 22] m/s, and capped by a curvature speed limit. A lane change
+is offered on one side, chosen at the first iteration from the map's lane graph (the
+side whose route lanes have a neighbour lane, `adjacent_edges`, over the larger share
+of the look-ahead), and allowed on a cycle only while route lanes with a neighbour
+on that side cover 95 % of the look-ahead from the ego (lane connectors inside
+intersections have none, so no lane change is offered into turn pockets). Red traffic lights on the route become a stop line at the start of the red
 lane connector (the replay used the expert's stop points instead; here nothing
 from the future is used). Stop signs are not modelled (nor are they by PDM-Closed).
 
@@ -403,9 +405,11 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         scn.ref, scn.sgn = self._ref, self._sgn
         scn.home_lane, scn.home_since = self._home.lane, self._home.since
         tic = time.perf_counter()
+        t_view = tic
         try:
             view = scn.view(X_lon[0], X_lat[0], t_now)
             self._home.lane, self._home.since = scn.home_lane, scn.home_since
+            t_view = time.perf_counter()
             lon, lat, info = self._planner.plan(view, X_lon, X_lat, t_now)
             if lon is not None and not (np.all(np.isfinite(lon)) and np.all(np.isfinite(lat))):
                 raise FloatingPointError("non-finite plan")
@@ -415,7 +419,15 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             self.stats["failures"] = self.stats.get("failures", 0) + 1
             view, (lon, lat), info = scn, self._brake(X_lon, X_lat), {}
         self.stats["cycles"] += 1
-        self.stats["latency_ms"].append((time.perf_counter() - tic) * 1e3)
+        # primary-loop latency: building the view plus the planner's own cycle time,
+        # which for the asynchronous schedule excludes the off-loop escape solve
+        # (CoupledAsyncHAE subtracts it as background_ms, as in nuplan_replay.py).
+        # Timing the whole call counted that solve in the primary loop for async HAE
+        # (code review 2026-11-29); the whole call is kept as call_ms.
+        toc = time.perf_counter()
+        plan_ms = info.get("latency_ms", (toc - t_view) * 1e3)
+        self.stats["latency_ms"].append((t_view - tic) * 1e3 + float(plan_ms))
+        self.stats.setdefault("call_ms", []).append((toc - tic) * 1e3)
         self.stats["levels"].append(int(info.get("escape_level", 0)))
         ahead = [(float(o.state(t_now)[0]), float(o.state(t_now)[1]), type(o).__name__)
                  for o in view.obstacles if o.state(t_now)[0] >= X_lon[0]]

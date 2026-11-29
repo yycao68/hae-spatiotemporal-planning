@@ -67,12 +67,13 @@ def planner_stats(run):
     files = glob.glob(os.path.join(run, "simulation_log", "*", "*", "*", "*", "*.msgpack.xz"))
     if not files:                     # simulation logs disabled or removed
         return None
-    lat, cycles, any_level, levels, stitched, failures = [], 0, 0, {}, 0, 0
+    lat, call, cycles, any_level, levels, stitched, failures = [], [], 0, 0, {}, 0, 0
     for f in files:
         st = getattr(SimulationLog.load_data(Path(f)).planner, "stats", None)
         if not st:
             return None
         lat += st["latency_ms"]
+        call += st.get("call_ms", [])
         cycles += st["cycles"]
         failures += st.get("failures", 0)
         lv = set(st["levels"]) - {0}
@@ -82,15 +83,56 @@ def planner_stats(run):
         tr = st.get("trace", [])
         stitched += sum(r.get("stitched", False) for r in tr)
     lat = np.asarray(lat)
+    pct = lambda x: dict(p50=float(np.percentile(x, 50)), p99=float(np.percentile(x, 99)), max=float(np.max(x)))
+    # latency_ms: primary loop (for async HAE without the off-loop escape solve);
+    # call_ms: the whole planner call. Runs before the 2026-11-29 wrapper fix have no
+    # call_ms, and their latency_ms is the whole call (for async HAE: not a
+    # primary-loop latency).
     return dict(scenarios=len(files), cycles=cycles, plan_failures=failures,
-                latency_ms=dict(p50=float(np.percentile(lat, 50)), p99=float(np.percentile(lat, 99)),
-                                max=float(lat.max())),
+                latency_ms=pct(lat), call_ms=pct(call) if call else None,
                 scenarios_with_escape=any_level / max(1, len(files)),
                 scenarios_using_level={str(k): v / len(files) for k, v in sorted(levels.items())},
                 stitched_cycle_frac=stitched / max(1, cycles))
 
 
+PAIRS = [("hae_planner", "pdm_closed_planner"), ("hae_planner", "idm_planner"),
+         ("hae_planner", "no_hae_planner"), ("hae_planner", "ssc_planner"),
+         ("async_hae_planner", "no_hae_planner"), ("async_hae_planner", "ssc_planner"),
+         ("async_hae_planner", "hae_planner")]
+N_BOOT, SEED = 5000, 0
+
+
+def paired(runs):
+    """Mean per-scenario score difference and 95 % bootstrap interval over the
+    shared scenarios, for every pair in PAIRS and both challenges; each pair uses
+    its own generator seeded with SEED, so every interval is reproducible."""
+    import numpy as np
+    out = {}
+    for a, b in PAIRS:
+        for c in ("nr", "r"):
+            ra, rb = runs.get(f"{a}/{c}"), runs.get(f"{b}/{c}")
+            if not ra or not rb:
+                continue
+            keys = sorted(set(ra["scenario_scores"]) & set(rb["scenario_scores"]))
+            x = np.array([ra["scenario_scores"][k] - rb["scenario_scores"][k] for k in keys])
+            rng = np.random.default_rng(SEED)
+            boot = x[rng.integers(0, len(x), size=(N_BOOT, len(x)))].mean(1)
+            out[f"{a}-{b}/{c}"] = dict(n=len(x), mean=float(x.mean()), ci=[float(np.percentile(boot, 2.5)),
+                                                                          float(np.percentile(boot, 97.5))])
+    return out
+
+
 def main():
+    import sys
+    if "--paired-only" in sys.argv:          # add the paired intervals to an existing file
+        with open(OUT) as f:
+            out = json.load(f)
+        out["paired"] = paired(out["runs"])
+        with open(OUT, "w") as f:
+            json.dump(out, f, indent=1)
+        for k, v in out["paired"].items():
+            print(f"{k:45s} {v['mean']:+.4f} [{v['ci'][0]:+.4f}, {v['ci'][1]:+.4f}]")
+        return
     out = {"note": "official nuPlan CLS on the Val14 scenario types of the nuPlan mini logs", "runs": {}}
     for p, c in run_keys():
         d, run = load(f"off_{p}_{c}")
@@ -109,6 +151,7 @@ def main():
             scenario_scores={r.scenario: float(r.score) for r in sc.itertuples()})
         if not p.startswith(BASELINES):
             out["runs"][f"{p}/{c}"]["planner"] = planner_stats(run)
+    out["paired"] = paired(out["runs"])
     with open(OUT, "w") as f:
         json.dump(out, f, indent=1)
     rows = []

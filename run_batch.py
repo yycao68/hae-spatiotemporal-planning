@@ -4,7 +4,7 @@ Run it from a frozen copy so the tracked results of the working tree are not ove
 
     D=$(mktemp -d) && git archive HEAD | tar -x -C "$D" && cd "$D" && python run_batch.py
 
-Environment: HAE_WORKERS (default 16) sets the replay and sweep workers; --dry-run prints the commands.
+Environment: HAE_WORKERS (default 9, as in the reported runs) sets the replay and sweep workers; --dry-run prints the commands.
 Timing-sensitive scripts run in the main lane while the single-process, untimed synchronous scripts
 overlap with the replays in a side lane, as in the reported runs.
 """
@@ -15,7 +15,7 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-WORKERS = os.environ.get('HAE_WORKERS', '16')
+WORKERS = os.environ.get('HAE_WORKERS', '9')
 DRY_RUN = '--dry-run' in sys.argv
 
 root = Path(__file__).resolve().parent
@@ -46,6 +46,7 @@ MAIN_LANE = ('async_rerun.py', 'async_latency.py', 'adversarial.py',
              f'robustness_map.py --workers {WORKERS}',
              f'robustness_map.py --workers {WORKERS} --ssc-boxes 0.2 0.4 1.0',
              f'threshold_sensitivity.py --workers {WORKERS}',
+             f'comfort_study.py --workers {WORKERS}',
              'bicycle_closed_loop.py', 'verify_skeleton.py', 'make_scenario_figs.py',
              'make_architecture_fig.py', 'l1_probe.py')
 
@@ -116,6 +117,7 @@ if __name__ == '__main__':
     for item in REPLAYS:
         replay(*item)
     run('nuplan-analysis', 'nuplan_analysis.py')
+    run('nuplan-section6', 'nuplan_section6.py')
     run('factorization', 'nuplan_factorization.py', '--windows', '120')
     for command in MAIN_LANE:
         args = command.split()
