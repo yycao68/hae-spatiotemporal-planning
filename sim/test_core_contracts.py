@@ -172,6 +172,41 @@ class VehicleContracts(unittest.TestCase):
         self.assertTrue(np.all(np.diff(bounds) > 0.))
         self.assertEqual(bounds[1], reach.worst_stop_distance(10.) + reach.L_MARG + reach.EPS)
 
+    def test_lemma1_envelope_holds_for_switching_disturbances(self):
+        # Lemma 1 against bang-bang disturbances (the extremes are constant ones),
+        # from every corner of the entry uncertainty box (equation audit 2026-11-29)
+        def run(s, v, a, dist, dt=5e-3, horizon=6.):
+            out, t = [], 0.
+            while t < horizon:
+                s, v, a, h = reach._step(s, v, a, dist(t), dt)
+                t += h
+                out.append(s)
+            return np.array(out)
+        d = reach.DELTA
+        for v0, a0 in [(8., -2.), (16.7, 0.), (20., 3.)]:
+            upper = run(reach.E_S, v0 + reach.E_V, a0, lambda t: d)
+            lower = run(-reach.E_S, v0 - reach.E_V, a0, lambda t: -d)
+            for switch in (0.3, 1.0, 2.0):
+                for sign in (1., -1.):
+                    for es in (-reach.E_S, reach.E_S):
+                        for ev in (-reach.E_V, reach.E_V):
+                            x = run(es, v0 + ev, a0, lambda t: sign * d if t < switch else -sign * d)
+                            n = min(len(x), len(upper), len(lower))
+                            self.assertLessEqual(np.max(x[:n] - upper[:n]), 1e-9)
+                            self.assertLessEqual(np.max(lower[:n] - x[:n]), 1e-9)
+
+    def test_lemma2_monotone_and_corollary_window_bound(self):
+        grid = np.array([[reach.worst_stop_distance(v, a) for a in np.linspace(reach.A_MIN, 3., 12)]
+                         for v in np.linspace(0., 30., 16)])
+        self.assertTrue(np.all(np.diff(grid, axis=0) >= -1e-12) and np.all(np.diff(grid, axis=1) >= -1e-12))
+        a_max, d = 3., reach.DELTA
+        for window in (0.2, 1.0):
+            for v0 in np.linspace(0., 30., 7):
+                v_bar = v0 + reach.E_V + (a_max + d) * window
+                realised = (reach.E_S + (v0 + reach.E_V) * window + 0.5 * (a_max + d) * window ** 2
+                            + reach.l4_profile(v_bar, a_max, d)[1])
+                self.assertLessEqual(realised, v_bar * window + reach.worst_stop_distance(v_bar, a_max) + 1e-9)
+
 
 class PlanningContracts(unittest.TestCase):
     def test_previous_plan_expires_after_its_last_real_row(self):
