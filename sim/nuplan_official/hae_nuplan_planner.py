@@ -282,9 +282,14 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
 
     def _agents(self, current_input: PlannerInput, t_now: float, s_ego: float):
         tracks = {}
-        for obs in current_input.history.observations:
+        # time each observation by the simulation clock (the ego state stored with
+        # it), not by the object's metadata: the devkit's reactive IDM agents keep
+        # their initial metadata, so every sample of a track had the same time and
+        # the past-only velocity fit failed (all reactive runs, 2026-11-28)
+        hist = current_input.history
+        for ego_k, obs in zip(hist.ego_states, hist.observations):
+            tt = (ego_k.time_point.time_us - self._t0_us) * 1e-6
             for o in obs.tracked_objects.tracked_objects:
-                tt = (o.metadata.timestamp_us - self._t0_us) * 1e-6
                 rec = tracks.setdefault(o.track_token, dict(cat=_category(o), L=o.box.length,
                                                              W=o.box.width, r=[]))
                 rec["r"].append((tt, o.center.x, o.center.y, o.center.heading))
