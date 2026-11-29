@@ -162,6 +162,52 @@ def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=
     return floor, ceil, budget, lat
 
 
+LAT_ROAD_LO, LAT_ROAD_HI = ADJ_LANE - 1.0, EGO_LANE + 1.0   # hard lateral road rows (m)
+ENTRY_LAT_SCALE = 0.5         # fraction of the lateral caps the entry envelope assumes
+
+
+def lateral_entry_rows(x0_6, lat_cap, jlat_cap, dt, N):
+    """Bounds of the lateral road rows (lo, hi) and the heading-row allowance
+    (excess) for the predicted states k = 1..N, relaxed to what the entry state
+    can recover -- the lateral counterpart of accel_floor / budget_cap.
+
+    The road rows |l| inside [LAT_ROAD_LO, LAT_ROAD_HI] and the heading rows
+    |v_l| <= HEADING_TAN v_s bind every predicted state; an entry state moving
+    outward near the road edge, or with a heading outside the cone, made the QP
+    infeasible by construction (seen on the official nuPlan simulation, where a
+    tracking controller, not the plan, sets the entry state: a tracker overshoot
+    at a turn exit, l = 0.72 m moving out at 1.18 m/s, forced an L4 stop). Here the
+    bounds are relaxed to the extremal recovery trajectory that brakes the lateral
+    motion with ENTRY_LAT_SCALE of the lateral acceleration and jerk caps; with an
+    admissible entry (every state of an executed plan) the rows are unchanged
+    except where that envelope itself would leave them."""
+    x0 = np.asarray(x0_6, float)
+    l0, ld0, ldd0, vs0 = float(x0[3]), float(x0[4]), float(x0[5]), max(0.0, float(x0[1]))
+    A = ENTRY_LAT_SCALE * np.asarray(lat_cap, float) * np.ones(N + 1)
+    J = ENTRY_LAT_SCALE * float(jlat_cap)
+
+    def extremal(sign):
+        l, v, a = l0, ld0, ldd0
+        ls, vs = np.empty(N), np.empty(N)
+        for k in range(N):
+            j = float(np.clip((sign * A[k + 1] - a) / dt, -J, J))
+            l += v * dt + 0.5 * a * dt ** 2 + j * dt ** 3 / 6.0
+            v += a * dt + 0.5 * j * dt ** 2
+            a += j * dt
+            ls[k], vs[k] = l, v
+        return ls, vs
+
+    l_dn, v_dn = extremal(-1.0)
+    l_up, v_up = extremal(+1.0)
+    hi = np.maximum(LAT_ROAD_HI, l_dn + 1e-3)
+    lo = np.minimum(LAT_ROAD_LO, l_up - 1e-3)
+    excess = np.zeros(N)
+    if abs(ld0) > HEADING_TAN * vs0:
+        v_ext = v_dn if ld0 > 0 else -v_up            # outward lateral speed while braking it
+        excess = np.maximum(0.0, np.maximum(v_ext, 0.0) - HEADING_TAN * vs0) + 1e-3 * (v_ext > 0)
+    return lo, hi, excess
+
+
 def road_clear(scn, t0, ego_s, ego_l, clear_lat, clear_range):
     """Clear-road test of the L1 watchdog: no obstacle ahead within clear_range
     that is laterally closer than clear_lat (stop lines block every lane)."""
@@ -222,6 +268,9 @@ class CoupledQP:
         self.alat_abs_max = cp.Parameter(N + 1, nonneg=True)    # steering-angle feasibility cap per state
         self.s_min_tail = cp.Parameter(max(N - k_hard, 1))      # whole-horizon lower bound on the soft tail
         self.jl_abs_max = cp.Parameter(nonneg=True)      # steering-rate feasibility cap
+        self.lat_lo = cp.Parameter(N)                    # lateral road rows (lateral_entry_rows)
+        self.lat_hi = cp.Parameter(N)
+        self.head_ex = cp.Parameter(N, nonneg=True)      # heading-row allowance from the entry
 
         # speed limits on the PREDICTED states: X[1, 0] is the fixed entry, which a
         # plan accepted to ROLLOUT_TOL can leave at v = -3e-3; binding it made the
@@ -259,11 +308,12 @@ class CoupledQP:
                          self.X[0, k + 1] <= self.s_max[kk] + self.sig[j],
                          self.X[0, k + 1] >= self.s_min_tail[j]]     # Homotopy.s_lb_hard
             # keep lateral on the road (wide hard bound)
-            cons += [self.X[3, k + 1] >= ADJ_LANE - 1.0,
-                     self.X[3, k + 1] <= EGO_LANE + 1.0]
+            # (bounds relaxed to the entry's recovery envelope: lateral_entry_rows)
+            cons += [self.X[3, k + 1] >= self.lat_lo[k],
+                     self.X[3, k + 1] <= self.lat_hi[k]]
             # heading bound (no sideways sliding at low speed)
-            cons += [self.X[4, k + 1] <= HEADING_TAN * self.X[1, k + 1],
-                     -self.X[4, k + 1] <= HEADING_TAN * self.X[1, k + 1]]
+            cons += [self.X[4, k + 1] <= HEADING_TAN * self.X[1, k + 1] + self.head_ex[k],
+                     -self.X[4, k + 1] <= HEADING_TAN * self.X[1, k + 1] + self.head_ex[k]]
         cost += self.c_hae @ self.X[0, 1:N + 1]          # HAE linear-cost injection (predicted states)
 
         self.prob = cp.Problem(cp.Minimize(cost), cons)
@@ -371,6 +421,8 @@ class CoupledQP:
         self._bounds_true = dynamic_bounds(*args)
         self._bounds_tight = dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._bounds_true)
         self._set_bounds(self._bounds_tight)
+        self.lat_lo.value, self.lat_hi.value, self.head_ex.value = lateral_entry_rows(
+            x0_6, self._bounds_true[3], jlat_cap, self.m.dt, N)
 
         t0 = time.perf_counter()
         if not exact_only:
@@ -486,6 +538,7 @@ class DirectCoupledOSQP:
         self.r_lat_accel = []
         self.r_lat_jerk = []
         self.r_speed0 = r                     # k = 0 speed row (relaxed to the entry, solve())
+        self.r_lat_pos, self.r_head_p, self.r_head_n = [], [], []
         self.v_max = v_max
         for k in range(N + 1):
             add([(xi(k) + 1, 1.0)], 0.0, v_max)
@@ -500,10 +553,11 @@ class DirectCoupledOSQP:
                 break
             add([(ui(k) + 0, 1.0)], -j_max, j_max)
             self.r_lat_jerk.append(r); add([(ui(k) + 1, 1.0)], -jl_max, jl_max)
-            add([(xi(k + 1) + 3, 1.0)], ADJ_LANE - 1.0, EGO_LANE + 1.0)
-            # heading bound |v_l| <= HEADING_TAN * v_s (constant coefficients)
-            add([(xi(k + 1) + 4, 1.0), (xi(k + 1) + 1, -HEADING_TAN)], -np.inf, 0.0)
-            add([(xi(k + 1) + 4, -1.0), (xi(k + 1) + 1, -HEADING_TAN)], -np.inf, 0.0)
+            self.r_lat_pos.append(r); add([(xi(k + 1) + 3, 1.0)], LAT_ROAD_LO, LAT_ROAD_HI)
+            # heading bound |v_l| <= HEADING_TAN * v_s (constant coefficients; the
+            # upper bound carries the entry allowance of lateral_entry_rows)
+            self.r_head_p.append(r); add([(xi(k + 1) + 4, 1.0), (xi(k + 1) + 1, -HEADING_TAN)], -np.inf, 0.0)
+            self.r_head_n.append(r); add([(xi(k + 1) + 4, -1.0), (xi(k + 1) + 1, -HEADING_TAN)], -np.inf, 0.0)
         self.r_hard, self.r_lo, self.r_hi = [], [], []
         for k in range(N):
             if k < k_hard:
@@ -528,6 +582,8 @@ class DirectCoupledOSQP:
         self.r_budget = np.array(self.r_budget, int)
         self.r_lat_accel = np.array(self.r_lat_accel, int)
         self.r_lat_jerk = np.array(self.r_lat_jerk, int)
+        self.r_lat_pos = np.array(self.r_lat_pos, int)
+        self.r_head_p = np.array(self.r_head_p, int); self.r_head_n = np.array(self.r_head_n, int)
         self.r_hard = np.array(self.r_hard, int)
         self.r_lo = np.array(self.r_lo, int); self.r_hi = np.array(self.r_hi, int)
         self.r_tail = np.array(self.r_tail, int)
@@ -622,6 +678,9 @@ class DirectCoupledOSQP:
         args = (x0_6, amin, self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
         self._true_rows = dynamic_bounds(*args)          # the acceptance check's rows
         self._apply_rows(l, u, dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._true_rows))
+        lat_lo, lat_hi, head_ex = lateral_entry_rows(x0_6, self._true_rows[3], jlat_cap, self.m.dt, N)
+        l[self.r_lat_pos] = lat_lo; u[self.r_lat_pos] = lat_hi
+        u[self.r_head_p] = head_ex; u[self.r_head_n] = head_ex
         if kh:
             l[self.r_hard] = s_lb[:kh]; u[self.r_hard] = s_ub[:kh]
         l[self.r_lo] = s_lb[kh:N]; u[self.r_hi] = s_ub[kh:N]

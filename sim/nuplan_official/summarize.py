@@ -1,0 +1,101 @@
+"""Summarize the official-protocol matrix (run_matrix.sh) into official_results.json.
+
+For each planner and challenge (non-reactive 'nr', reactive 'r') it reads the
+devkit's aggregated metric file of the latest run of experiment off_<planner>_<c>
+and records: the number of scenarios, the final (CLS) score, the mean of every
+metric over scenarios, the per-scenario-type scores, and the share of scenarios
+zeroed by each multiplier metric. The scores are the official nuPlan closed-loop
+scores, computed on the Val14 scenario types drawn from the nuPlan MINI logs
+(not the Val14 split itself).
+
+Run with the devkit environment:  ~/nuplan-env/bin/python sim/nuplan_official/summarize.py
+"""
+from __future__ import annotations
+
+import glob
+import json
+import os
+
+import pandas as pd
+
+EXP = os.path.join(os.environ.get("NUPLAN_EXP_ROOT", os.path.expanduser("~/data/nuplan/exp")), "exp")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "official_results.json")
+PLANNERS = ["pdm_closed_planner", "idm_planner", "hae_planner", "async_hae_planner",
+            "no_hae_planner", "ssc_planner"]
+MULTIPLIERS = ["no_ego_at_fault_collisions", "drivable_area_compliance",
+               "driving_direction_compliance", "ego_is_making_progress"]
+METRICS = MULTIPLIERS + ["time_to_collision_within_bound", "ego_progress_along_expert_route",
+                         "speed_limit_compliance", "ego_is_comfortable"]
+
+
+def load(name):
+    runs = sorted(glob.glob(os.path.join(EXP, name, "*", "*", "")))
+    if not runs:
+        return None, None
+    files = glob.glob(os.path.join(runs[-1], "aggregator_metric", "*.parquet"))
+    if not files:
+        return None, runs[-1]
+    return pd.read_parquet(files[0]), runs[-1]
+
+
+def planner_stats(run):
+    """Escape levels, plan latency and wrapper events of the project's planners,
+    from the planner statistics stored in every scenario's simulation log."""
+    import numpy as np
+    from pathlib import Path
+    from nuplan.planning.simulation.simulation_log import SimulationLog
+    files = glob.glob(os.path.join(run, "simulation_log", "*", "*", "*", "*", "*.msgpack.xz"))
+    lat, cycles, any_level, levels, stitched = [], 0, 0, {}, 0
+    for f in files:
+        st = getattr(SimulationLog.load_data(Path(f)).planner, "stats", None)
+        if not st:
+            return None
+        lat += st["latency_ms"]
+        cycles += st["cycles"]
+        lv = set(st["levels"]) - {0}
+        any_level += bool(lv)
+        for v in lv:
+            levels[v] = levels.get(v, 0) + 1
+        tr = st.get("trace", [])
+        stitched += sum(r.get("stitched", False) for r in tr)
+    lat = np.asarray(lat)
+    return dict(scenarios=len(files), cycles=cycles,
+                latency_ms=dict(p50=float(np.percentile(lat, 50)), p99=float(np.percentile(lat, 99)),
+                                max=float(lat.max())),
+                scenarios_with_escape=any_level / max(1, len(files)),
+                scenarios_using_level={str(k): v / len(files) for k, v in sorted(levels.items())},
+                stitched_cycle_frac=stitched / max(1, cycles))
+
+
+def main():
+    out = {"note": "official nuPlan CLS on the Val14 scenario types of the nuPlan mini logs", "runs": {}}
+    for p in PLANNERS:
+        for c in ("nr", "r"):
+            d, run = load(f"off_{p}_{c}")
+            if d is None:
+                continue
+            sc = d[d.log_name.notna()]
+            final = d[d.scenario == "final_score"].iloc[0]
+            types = d[d.log_name.isna() & (d.scenario != "final_score")]
+            out["runs"][f"{p}/{c}"] = dict(
+                run=run, n=int(len(sc)), score=float(final.score),
+                mean_scenario_score=float(sc.score.mean()),
+                metrics={m: float(sc[m].mean()) for m in METRICS},
+                zeroed_by={m: float((sc[m] == 0).mean()) for m in MULTIPLIERS},
+                per_type={r.scenario_type: dict(n=int(r.num_scenarios), score=float(r.score))
+                          for r in types.itertuples()},
+                scenario_scores={r.scenario: float(r.score) for r in sc.itertuples()})
+            if p not in ("pdm_closed_planner", "idm_planner"):
+                out["runs"][f"{p}/{c}"]["planner"] = planner_stats(run)
+    with open(OUT, "w") as f:
+        json.dump(out, f, indent=1)
+    rows = []
+    for k, v in out["runs"].items():
+        rows.append(dict(run=k, n=v["n"], score=round(v["score"], 4),
+                         **{m[:14]: round(v["metrics"][m], 3) for m in METRICS}))
+    print(pd.DataFrame(rows).to_string(index=False))
+    print(f"wrote {OUT}")
+
+
+if __name__ == "__main__":
+    main()

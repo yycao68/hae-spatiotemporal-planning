@@ -446,6 +446,37 @@ class LegacySingleStage(unittest.TestCase):
 
 
 class QPBackends(unittest.TestCase):
+    def test_lateral_entry_rows_unchanged_for_admissible_entry(self):
+        from coupled_planner import lateral_entry_rows, LAT_ROAD_LO, LAT_ROAD_HI
+        lo, hi, ex = lateral_entry_rows(np.array([0., 10., 0., 0.2, 0.5, 0.]), np.full(41, 5.), 8., 0.2, 40)
+        np.testing.assert_array_equal(lo, np.full(40, LAT_ROAD_LO))
+        np.testing.assert_array_equal(hi, np.full(40, LAT_ROAD_HI))
+        np.testing.assert_array_equal(ex, np.zeros(40))
+
+    def test_lateral_entry_rows_relax_outward_entry_and_decay(self):
+        from coupled_planner import lateral_entry_rows, LAT_ROAD_HI
+        # a tracker overshoot at a turn exit (official nuPlan simulation): moving
+        # out at 1.18 m/s 0.28 m from the road row
+        lo, hi, ex = lateral_entry_rows(np.array([0., 6.8, 3.1, 0.72, 1.18, 0.]), np.full(41, 5.), 8., 0.2, 40)
+        self.assertGreater(hi.max(), LAT_ROAD_HI)
+        self.assertEqual(hi[-1], LAT_ROAD_HI)                       # back to the road row
+        lo, hi, ex = lateral_entry_rows(np.array([0., 3.2, 0., 0.36, -1.23, 0.]), np.full(41, 5.), 8., 0.2, 40)
+        self.assertGreater(ex[0], 0.)                               # heading outside the cone at entry
+        self.assertEqual(ex[-1], 0.)
+
+    def test_entry_outside_lateral_rows_is_feasible_on_both_backends(self):
+        from coupled_planner import CoupledQP, DirectCoupledOSQP
+        big = np.full(40, 1e4)
+        for x0 in ([16.6, 6.8, 3.1, 0.72, 1.18, 0.], [0.1, 3.2, -0.5, 0.36, -1.23, 0.78]):
+            plans = []
+            for cls in (DirectCoupledOSQP, CoupledQP):
+                with self.subTest(x0=x0, backend=cls.__name__):
+                    X, status, _ = cls(MODEL).solve(np.array(x0), -big, big, 0., 8.9)
+                    self.assertIsNotNone(X, status)                 # infeasible before the relaxation
+                    self.assertLess(abs(X[3, -1]), 0.05)            # and it returns to the target lane
+                    plans.append(X)
+            np.testing.assert_allclose(plans[0][3], plans[1][3], atol=0.05)
+
     def test_accel_floor_relaxes_only_below_comfort(self):
         from coupled_planner import accel_floor
         np.testing.assert_array_equal(accel_floor(-2., -5., 5., 0.2, 4), np.full(4, -5.))

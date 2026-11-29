@@ -1,0 +1,5 @@
+no_hae_planner:
+  _target_: nuplan_official.hae_nuplan_planner.HAENuPlanPlanner
+  _convert_: 'all'
+  variant: no_hae
+  map_radius: 50.0

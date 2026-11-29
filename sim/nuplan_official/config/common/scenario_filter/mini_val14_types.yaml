@@ -1,0 +1,37 @@
+# Val14's 14 scenario types (tuplan_garage val14_split.yaml), drawn from the nuPlan MINI logs
+# instead of the val split, which is not on disk. Same per-type cap and 15 s spacing as Val14.
+_target_: nuplan.planning.scenario_builder.scenario_filter.ScenarioFilter
+_convert_: 'all'
+
+scenario_types: # List of scenario types to include
+  - starting_left_turn
+  - starting_right_turn
+  - starting_straight_traffic_light_intersection_traversal
+  - stopping_with_lead
+  - high_lateral_acceleration
+  - high_magnitude_speed
+  - low_magnitude_speed
+  - traversing_pickup_dropoff
+  - waiting_for_pedestrian_to_cross
+  - behind_long_vehicle
+  - stationary_in_traffic
+  - near_multiple_vehicles
+  - changing_lane
+  - following_lane_with_lead
+
+scenario_tokens: null
+log_names: null
+map_names: null
+
+num_scenarios_per_type: 100
+limit_total_scenarios: null
+timestamp_threshold_s: 15
+ego_displacement_minimum_m: null
+
+expand_scenarios: false
+remove_invalid_goals: true
+shuffle: false
+
+ego_start_speed_threshold: null
+ego_stop_speed_threshold: null
+speed_noise_tolerance: null
