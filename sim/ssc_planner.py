@@ -5,21 +5,21 @@ simulator, for the TVT review's request for an integrated spatiotemporal baselin
 
 What is reproduced (the planner's core):
   * a corridor of axis-aligned (s, l) boxes, one per time segment of fixed
-    duration H_SEG, each free of every predicted obstacle over the WHOLE segment;
+    duration H_SEG, clipped against predicted body footprints at 11 sample times;
   * piecewise Bezier trajectories (degree 5) in s and in l, optimized as two
     independent QPs (one per axis, as in SSC), with every position control point
     inside its box -- by the convex-hull property the continuous-time trajectory
     then stays inside the corridor -- and the velocity / acceleration / jerk
-    control points inside the same comfort limits as the coupled planner;
+    control points inside per-axis comfort limits. The first step also gets a
+    sampled collision check; box containment does not certify obstacle clearance;
   * C2 continuity between segments, the initial state as equality constraints;
   * one candidate per lane behaviour (keep lane, change lane when allowed), the
     lane-change corridor spanning both lanes during the change and only the target
     lane after it; the feasible candidate with the lowest cost is used.
 
 What is NOT reproduced: the semantic elements beyond lanes and obstacles (traffic
-rules, speed limits), the seed-and-inflate cube construction (with one-dimensional
-lanes the obstacle-free interval that contains the ego is exactly what inflation
-returns), variable cube durations, and the upstream behaviour planner (EUDM in the
+rules, speed limits), the seed-and-inflate cube construction, variable cube
+durations, and the upstream behaviour planner (EUDM in the
 authors' EPSILON stack); here the behaviour is chosen by QP cost, as the coupled
 planner chooses its homotopy.
 
@@ -46,7 +46,7 @@ import numpy as np
 import clarabel
 import scipy.sparse as sp
 
-from common import LON_MARGIN, LANE_WIDTH
+from common import LON_MARGIN, LANE_WIDTH, held_step_collides, hold_width
 from coupled_planner import coupled_brake, axis_lateral_box
 import scenarios as S          # module access: the nuPlan harness rescales EGO_HALF_W
 from scenarios import EGO_LANE, ADJ_LANE, ob_in_lanes, nearest_lane
@@ -277,14 +277,21 @@ class SSCPlanner:
             for t in np.linspace(t0 + i * H_SEG, t0 + (i + 1) * H_SEG, 11):
                 for ob in scn.obstacles:
                     s_o, l_o, _ = S.ob_state(scn, ob, t)
-                    if not ob_in_lanes(ob, l_o, lanes):
+                    if id(ob) in skip:
+                        clearance = hold_width(ob)
+                        if l_o - max(l0, target) >= clearance:
+                            l_hi[-1] = min(l_hi[-1], l_o - clearance)
+                            continue
+                        if min(l0, target) - l_o >= clearance:
+                            l_lo[-1] = max(l_lo[-1], l_o + clearance)
+                            continue
+                    closest = min(max(l_o, l_lo[-1]), l_hi[-1])
+                    if not ob_in_lanes(ob, l_o, lanes) and not S.lateral_overlap(ob, l_o, closest):
                         continue
                     if station0[id(ob)] >= ego_s:
-                        closest = np.clip(l_o, min(l0, target), max(l0, target))
                         if id(ob) not in skip or S.lateral_overlap(ob, l_o, closest):
                             hi = min(hi, s_o - LON_MARGIN)
                     elif getattr(ob, "follows", True):
-                        closest = np.clip(l_o, min(l0, target), max(l0, target))
                         if id(ob) in skip and not S.lateral_overlap(ob, l_o, closest):
                             continue              # alongside, behind the ego's centre
                         # behind: only a follower sets a lower bound (same rule
@@ -311,6 +318,8 @@ class SSCPlanner:
         if cl is None:
             return None
         lon, lat = self.qp_s.sample(cs), self.qp_l.sample(cl)
+        if scn.obstacles and held_step_collides(scn.obstacles, t0, X0_lon, X0_lat, lon[0], lat[0], self.m.dt):
+            return None
         # the same weights as the axis QPs and the coupled QP, incl. the jerk term
         # w_j = 0.1 (left out before 2026-11-27, so the behaviour choice did not use
         # the objective the QPs optimised; thirteenth code review). Jerk sampled on
@@ -334,8 +343,7 @@ class SSCPlanner:
     def plan(self, scn, X0_lon, X0_lat, t0):
         t_start = time.perf_counter()
         v_ref = getattr(scn, "desired_speed", self.v_des)
-        targets = [EGO_LANE, ADJ_LANE] if scn.allow_lane_change else \
-            [nearest_lane(X0_lat[0])]
+        targets = S.candidate_lanes(scn, X0_lat[0])
         best = None
         for tgt in targets:
             r = self._candidate(scn, np.asarray(X0_lon, float), np.asarray(X0_lat, float), t0, tgt, v_ref)

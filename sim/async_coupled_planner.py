@@ -34,7 +34,7 @@ import numpy as np
 
 
 from coupled_planner import (make_qp, CoupledSingleStageHAE, _split, A_EMERGENCY, coupled_brake, set_centripetal,
-                             merge_topology, road_clear, solve_footprint_consistent)
+                             merge_topology, road_clear, solve_footprint_consistent, first_step_steering_ok)
 from scenarios import (shifted_plan_if_safe, homotopy_builders, build_homotopy, nearest_lane, corridor_lane, reach_max,
                        EGO_LANE, ADJ_LANE)
 
@@ -161,8 +161,12 @@ class CoupledAsyncHAE:
         for 0.6 s and the late brake could no longer avoid the contact."""
         # certified rows: the shifted hard window (QP steps >= k_hard are slacked)
         n_cert = getattr(self.qp, "k_hard", self.m.N) - 1
-        return shifted_plan_if_safe(scn, t0, X0_lon, X0_lat, self.last_lon, self.last_lat,
+        kept = shifted_plan_if_safe(scn, t0, X0_lon, X0_lat, self.last_lon, self.last_lat,
                                     self.m.dt, n_cert)
+        if kept is not None and not getattr(self, '_braking', False) and not first_step_steering_ok(
+                X0_lon, X0_lat, kept[0][0], kept[1][0], self.m.dt):
+            return None
+        return kept
 
     def _stalled(self, scn, X0_lon, X0_lat, t0, X):
         """Velocity-stagnation trigger (sigma_2): the planned trajectory stalls on
@@ -199,6 +203,11 @@ class CoupledAsyncHAE:
     def _plan(self, scn, X0_lon, X0_lat, t0):
         x6 = self._x6(X0_lon, X0_lat)
         v_des = getattr(scn, "desired_speed", self.v_des)
+        if not getattr(scn, "allow_lane_change", False):
+            if self.mode == 2:
+                self.mode, self.clear_cycles = 0, 0
+            if self.pending_mode == 2:
+                self.pending_mode, self.escape_left = None, 0
 
         # ---- PRIMARY: one fast solve in the current mode (never blocks) ----
         X, brake_flag = self._fast_solve(scn, X0_lon, t0, x6, self.mode, v_des)

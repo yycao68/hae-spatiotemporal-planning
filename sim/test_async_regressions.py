@@ -83,6 +83,26 @@ class ReplayRegressionTests(unittest.TestCase):
             forward.idm_step(0., .2, None, 0.)
         self.assertEqual(forward.sim, (10., 0.))
 
+    def test_first_detection_does_not_depend_on_future_frames(self):
+        for prediction in ('cv', 'ca'):
+            for traffic in ('log', 'idm'):
+                for later in ([], [19.], [5., 19.]):
+                    with self.subTest(prediction=prediction, traffic=traffic, later=later):
+                        stamps = np.array([1., *later])
+                        track = dict(t=stamps, xy=np.column_stack((8. + stamps, 0. * stamps)),
+                                     yaw=0. * stamps, vxy=np.ones((len(stamps), 2)), L=4., W=2., cat='vehicle')
+                        scene, _ = self.window({'lead': track}, prediction, traffic)
+                        agent, = scene.agents
+                        self.assertIsNone(agent.log_pose(-.01))
+                        self.assertIsNotNone(agent.log_state(.2))
+                        obstacle, = scene.view(0., 0., 0.).obstacles
+                        self.assertEqual(obstacle.state(0.)[2], 0.)
+                        self.assertAlmostEqual(obstacle.state(0.)[0] + obstacle.sh, 7.)
+                track['xy'][0, 1] = 30.
+                scene, _ = self.window({'lead': track}, prediction, traffic)
+                self.assertFalse(scene.view(0., 0., 0.).obstacles)
+                self.assertTrue(scene.view(0., 0., 4.).obstacles)
+
     def drive(self, scenario, meta, speed=4.):
         def plan(view, lon, lat, now):
             return np.array([[lon[0] + speed * replay.DT_EXEC, speed, 0.]]), np.array([lat]), {'latency_ms': 0.}
@@ -476,6 +496,17 @@ class AsyncRegressionTests(unittest.TestCase):
         k = int(np.argmax([drifting.state((i + 1) * .2)[1] < 2.5 for i in range(self.model.N)]))
         self.assertLess(homo.s_ub[k], 1e3)
 
+    def test_ssc_box_accounts_for_offset_ego_footprint(self):
+        from scenarios import Obstacle
+        obstacle = Obstacle(s0=4.9, v=0., lane0=-2.55)
+        scene = Scenario('offset', 0., 7., [obstacle], False, desired_speed=7.)
+        planner = SSCPlanner(self.model)
+        lon, lat = np.array([0., 7., 0.]), np.array([-.58, 0., 0.])
+        _, upper, _, _ = planner._corridor(scene, lon, lat[0], 0., 0.)
+        self.assertLess(upper[0], 0.)
+        self.assertIsNone(planner._candidate(scene, lon, lat, 0., 0., 7.))
+        self.assertEqual(planner.plan(scene, lon, lat, 0.)[2]['status'], 'fallback_stop')
+
     def test_ssc_recovers_from_fallback_deceleration(self):
         empty = Scenario("empty", 0., 10., [], False)
         for accel in (-6., -8.):
@@ -509,6 +540,32 @@ class AsyncRegressionTests(unittest.TestCase):
             states = X[axis]
             jerks = np.diff(np.r_[states[2, 0], states[2, 1:]]) / self.model.dt
             np.testing.assert_allclose(states[:, 1:].T, self.model.propagate(states[:, 0], jerks), atol=1e-9)
+
+    def test_active_l2_rechecks_lane_permission(self):
+        from scenarios import make_scenario_D, nearest_lane
+        scene = make_scenario_D()
+        planner = CoupledAsyncHAE(self.model)
+        lon, lat = np.array([scene.ego_s, scene.ego_v, 0.]), np.zeros(3)
+        for cycle in range(2):
+            track, side, info = planner.plan(scene, lon, lat, cycle * self.model.dt)
+            lon, lat = track[0], side[0]
+        self.assertEqual(info['escape_level'], 2)
+        scene.allow_lane_change = False
+        _, side, _ = planner.plan(scene, lon, lat, 2 * self.model.dt)
+        self.assertEqual(nearest_lane(side[-1, 0]), nearest_lane(lat[0]))
+
+    def test_closed_lane_discards_pending_crossing_but_keeps_occupied_lane(self):
+        from scenarios import ADJ_LANE, candidate_lanes, shifted_plan_if_safe
+        scene = Scenario('closed', 0., 10., [], False)
+        planner = CoupledAsyncHAE(self.model)
+        planner.pending_mode, planner.escape_left = 2, 1
+        lat = np.zeros(3)
+        track, side, info = planner.plan(scene, self.lon, lat, 0.)
+        self.assertNotEqual(info['escape_level'], 2)
+        self.assertIsNone(planner.pending_mode)
+        side[-1, 0] = ADJ_LANE
+        self.assertIsNone(shifted_plan_if_safe(scene, .2, track[0], side[0], track, side, .2, 9))
+        self.assertEqual(candidate_lanes(scene, -2.), (ADJ_LANE,))
 
     def test_failed_launch_tracks_checked_plan_or_brakes(self):
         scene = Scenario('clear', 0., 10., [], False)
@@ -565,7 +622,7 @@ class AsyncRegressionTests(unittest.TestCase):
 
         with patch.object(planner, '_fast_solve', side_effect=fast_solve) as solve, \
                 patch('async_coupled_planner.time.perf_counter', clock):
-            _, _, info = planner.plan(SimpleNamespace(), self.lon, self.lat, 0.)
+            _, _, info = planner.plan(SimpleNamespace(allow_lane_change=True), self.lon, self.lat, 0.)
         self.assertEqual([call.args[-2] for call in solve.call_args_list], [2, 0])
         self.assertAlmostEqual(info['latency_ms'], 10.)
         self.assertIsNone(planner.pending_mode)

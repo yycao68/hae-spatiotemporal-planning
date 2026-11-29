@@ -12,15 +12,20 @@ Run with the devkit environment:  ~/nuplan-env/bin/python sim/nuplan_official/su
 """
 from __future__ import annotations
 
+import argparse
 import glob
 import json
 import os
 import re
+import tempfile
+from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 EXP = os.path.join(os.environ.get("NUPLAN_EXP_ROOT", os.path.expanduser("~/data/nuplan/exp")), "exp")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "official_results.json")
+REFERENCE = OUT
 PLANNERS = ["pdm_closed_planner", "idm_planner", "log_future_planner", "hae_planner",
             "async_hae_planner", "no_hae_planner", "ssc_planner"]
 BASELINES = ("pdm_closed_planner", "idm_planner", "log_future_planner")   # devkit / tuplan_garage planners
@@ -42,23 +47,30 @@ def run_keys():
 
 
 def load(name):
-    """Aggregated metrics of the newest COMPLETE run of an experiment (one with an
-    aggregator parquet). An incomplete newest run (failed, interrupted, running)
-    used to drop the planner from the results silently; now the next older complete
-    run is used, with a warning."""
+    """Read only the newest run; require complete and matching runner and metric reports."""
     runs = sorted(glob.glob(os.path.join(EXP, name, "*", "*", "")))
-    for i, run in enumerate(reversed(runs)):
-        files = glob.glob(os.path.join(run, "aggregator_metric", "*.parquet"))
-        if files:
-            if i:
-                print(f"warning: {name}: newest run {runs[-1]} has no aggregated metrics; using {run}")
-            return pd.read_parquet(files[0]), run
-    if runs:
-        print(f"warning: {name}: no run with aggregated metrics")
-    return None, runs[-1] if runs else None
+    if not runs:
+        return None, None
+    run = runs[-1]
+    files = glob.glob(os.path.join(run, 'aggregator_metric', '*.parquet'))
+    report_file = Path(run) / 'runner_report.parquet'
+    if len(files) != 1 or not report_file.is_file():
+        raise ValueError(f'{name}: incomplete latest run: {run}')
+    report = pd.read_parquet(report_file)
+    data = pd.read_parquet(files[0])
+    scenarios = data[data.log_name.notna()]
+    ids = scenarios.scenario
+    if (ids.empty or ids.isna().any() or not ids.is_unique or not report.scenario_name.is_unique
+            or not report.succeeded.eq(True).fillna(False).all() or set(report.scenario_name) != set(ids)
+            or not np.isfinite(scenarios[['score', *METRICS]].to_numpy(dtype=float)).all()):
+        raise ValueError(f'{name}: failed, duplicate, unmatched or nonfinite scenario results')
+    final = data[data.scenario == 'final_score']
+    if len(final) != 1 or final.iloc[0].num_scenarios != len(ids) or not np.isfinite(final.iloc[0].score):
+        raise ValueError(f'{name}: invalid final score or scenario count')
+    return data, run
 
 
-def planner_stats(run):
+def planner_stats(run, expected_ids):
     """Escape levels, plan latency and wrapper events of the project's planners,
     from the planner statistics stored in every scenario's simulation log."""
     import numpy as np
@@ -67,13 +79,18 @@ def planner_stats(run):
     files = glob.glob(os.path.join(run, "simulation_log", "*", "*", "*", "*", "*.msgpack.xz"))
     if not files:                     # simulation logs disabled or removed
         return None
+    if len(files) != len(expected_ids) or {Path(filename).parent.name for filename in files} != expected_ids:
+        raise ValueError(f'{run}: partial or duplicate scenario timing logs')
     lat, call, cycles, any_level, levels, stitched, failures = [], [], 0, 0, {}, 0, 0
+    replanned, cached = [], []
     for f in files:
         st = getattr(SimulationLog.load_data(Path(f)).planner, "stats", None)
         if not st:
             return None
         lat += st["latency_ms"]
         call += st.get("call_ms", [])
+        replanned += st.get('callback_replan_ms', [])
+        cached += st.get('callback_cached_ms', [])
         cycles += st["cycles"]
         failures += st.get("failures", 0)
         lv = set(st["levels"]) - {0}
@@ -85,11 +102,16 @@ def planner_stats(run):
     lat = np.asarray(lat)
     pct = lambda x: dict(p50=float(np.percentile(x, 50)), p99=float(np.percentile(x, 99)), max=float(np.max(x)))
     # latency_ms: primary loop (for async HAE without the off-loop escape solve);
-    # call_ms: the whole planner call. Runs before the 2026-11-29 wrapper fix have no
-    # call_ms, and their latency_ms is the whole call (for async HAE: not a
-    # primary-loop latency).
+    # Historical call_ms covers view + inner plan, not the public devkit callback.
+    if (call and len(call) != cycles) or (replanned and len(replanned) != cycles):
+        raise ValueError(f'{run}: incomplete planner timing samples')
+    def timing(samples):
+        return dict(n=len(samples), **pct(samples)) if len(samples) else None
     return dict(scenarios=len(files), cycles=cycles, plan_failures=failures,
                 latency_ms=pct(lat), call_ms=pct(call) if call else None,
+                primary_inner_ms=timing(lat) if call else None, inner_including_escape_ms=timing(call or lat),
+                callback_replan_ms=timing(replanned), callback_cached_ms=timing(cached),
+                callback_all_ms=timing(replanned + cached),
                 scenarios_with_escape=any_level / max(1, len(files)),
                 scenarios_using_level={str(k): v / len(files) for k, v in sorted(levels.items())},
                 stitched_cycle_frac=stitched / max(1, cycles))
@@ -113,8 +135,12 @@ def paired(runs):
             ra, rb = runs.get(f"{a}/{c}"), runs.get(f"{b}/{c}")
             if not ra or not rb:
                 continue
-            keys = sorted(set(ra["scenario_scores"]) & set(rb["scenario_scores"]))
+            keys = sorted(ra['scenario_scores'])
+            if not keys or set(keys) != set(rb['scenario_scores']):
+                raise ValueError(f'{a}-{b}/{c}: different scenario IDs')
             x = np.array([ra["scenario_scores"][k] - rb["scenario_scores"][k] for k in keys])
+            if not np.isfinite(x).all():
+                raise ValueError(f'{a}-{b}/{c}: nonfinite paired scores')
             rng = np.random.default_rng(SEED)
             boot = x[rng.integers(0, len(x), size=(N_BOOT, len(x)))].mean(1)
             out[f"{a}-{b}/{c}"] = dict(n=len(x), mean=float(x.mean()), ci=[float(np.percentile(boot, 2.5)),
@@ -122,14 +148,49 @@ def paired(runs):
     return out
 
 
-def main():
-    import sys
-    if "--paired-only" in sys.argv:          # add the paired intervals to an existing file
-        with open(OUT) as f:
+def validate_runs(runs, expected):
+    required = {f'{planner}/{mode}' for planner in PLANNERS if planner != 'log_future_planner' for mode in ('nr', 'r')}
+    required.update(f'{key.rsplit("/", 1)[0]}/{mode}' for key in runs for mode in ('nr', 'r'))
+    missing = required - runs.keys()
+    if missing:
+        raise ValueError(f'Missing official runs: {sorted(missing)}')
+    if len(expected) != 435:
+        raise ValueError('Expected the canonical 435 mini scenario IDs')
+    for key, row in runs.items():
+        scores = row['scenario_scores']
+        if (row['n'] != len(expected) or set(scores) != expected or not np.isfinite(list(scores.values())).all()
+                or not np.isfinite(row['score'])):
+            raise ValueError(f'{key}: incorrect cohort or nonfinite scores')
+
+
+def write_report(destination, out):
+    if destination.exists():
+        previous = json.loads(destination.read_text())['runs']
+        missing = previous.keys() - out['runs'].keys()
+        if missing:
+            raise ValueError(f'Refusing to remove archived runs {sorted(missing)}; choose a new --out')
+    encoded = json.dumps(out, indent=1, allow_nan=False)
+    with tempfile.NamedTemporaryFile(mode='w', dir=destination.parent, delete=False) as pending:
+        try:
+            pending.write(encoded)
+            pending.close()
+            os.replace(pending.name, destination)
+        finally:
+            Path(pending.name).unlink(missing_ok=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', type=Path, default=Path(OUT))
+    parser.add_argument('--paired-only', action='store_true')
+    args = parser.parse_args(argv)
+    expected = set(json.loads(Path(REFERENCE).read_text())['runs']['pdm_closed_planner/nr']['scenario_scores'])
+    if args.paired_only:
+        with args.out.open() as f:
             out = json.load(f)
+        validate_runs(out['runs'], expected)
         out["paired"] = paired(out["runs"])
-        with open(OUT, "w") as f:
-            json.dump(out, f, indent=1)
+        write_report(args.out, out)
         for k, v in out["paired"].items():
             print(f"{k:45s} {v['mean']:+.4f} [{v['ci'][0]:+.4f}, {v['ci'][1]:+.4f}]")
         return
@@ -137,6 +198,8 @@ def main():
     for p, c in run_keys():
         d, run = load(f"off_{p}_{c}")
         if d is None:
+            if p != 'log_future_planner':
+                raise ValueError(f'Missing official run: {p}/{c}')
             continue
         sc = d[d.log_name.notna()]
         final = d[d.scenario == "final_score"].iloc[0]
@@ -150,16 +213,16 @@ def main():
                       for r in types.itertuples()},
             scenario_scores={r.scenario: float(r.score) for r in sc.itertuples()})
         if not p.startswith(BASELINES):
-            out["runs"][f"{p}/{c}"]["planner"] = planner_stats(run)
+            out["runs"][f"{p}/{c}"]["planner"] = planner_stats(run, set(sc.scenario))
+    validate_runs(out['runs'], expected)
     out["paired"] = paired(out["runs"])
-    with open(OUT, "w") as f:
-        json.dump(out, f, indent=1)
+    write_report(args.out, out)
     rows = []
     for k, v in out["runs"].items():
         rows.append(dict(run=k, n=v["n"], score=round(v["score"], 4),
                          **{m[:14]: round(v["metrics"][m], 3) for m in METRICS}))
     print(pd.DataFrame(rows).to_string(index=False))
-    print(f"wrote {OUT}")
+    print(f"wrote {args.out}")
 
 
 if __name__ == "__main__":

@@ -699,7 +699,7 @@ class AsyncTriggers(unittest.TestCase):
                 patch.object(self.p, '_slow_progress', return_value=False):
             modes = []
             for _ in range(5):
-                self.p.plan(scene([]), np.array([0., 16.7, 0.]), np.zeros(3), 0.)
+                self.p.plan(scene([], allow_lc=True), np.array([0., 16.7, 0.]), np.zeros(3), 0.)
                 modes.append(self.p.mode)
         self.assertEqual(modes, [2, 2, 2, 2, 0])
 
@@ -1339,6 +1339,8 @@ class GammaVsContact(unittest.TestCase):
         # a gap the NOMINAL stop clears is not "unavoidable" (3b8feea used D_wc)
         self.assertFalse(contact_unavoidable(nominal_stop_distance(10.) + LON_HALF + .1, 10.))
         self.assertTrue(contact_unavoidable(best_stop_distance(10.) + LON_HALF - .1, 10.))
+        self.assertAlmostEqual(best_stop_distance(.1), -.2)
+        self.assertFalse(contact_unavoidable(4.4, .1))
 
 
 class LatencyWarmup(unittest.TestCase):

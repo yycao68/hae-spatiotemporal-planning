@@ -37,6 +37,36 @@ from async_coupled_planner import CoupledAsyncHAE
 
 
 class DynamicsContracts(unittest.TestCase):
+    def test_braking_turn_checks_steering_rate_on_executed_step(self):
+        model = common.TripleIntegrator()
+        entry = np.array([0., 6.4, -4., 0., .35, -2.])
+        lon = model.propagate(entry[:3], np.full(model.N, 5.))[0]
+        lat = model.propagate(entry[3:], np.full(model.N, -5.357142857))[0]
+        self.assertFalse(coupled.first_step_steering_ok(entry[:3], entry[3:], lon, lat, model.dt))
+        free = np.full(model.N, 200.)
+        for backend in (coupled.DirectCoupledOSQP, coupled.CoupledQP):
+            with self.subTest(backend=backend.__name__):
+                states, _, _ = backend(model).solve(entry, -free, free, -3.5, 8.)
+                self.assertIsNotNone(states)
+                self.assertTrue(coupled.first_step_steering_ok(entry[:3], entry[3:], states[:3, 1], states[3:, 1], model.dt))
+
+    def test_octagon_entry_recovery_is_jerk_reachable(self):
+        model = common.TripleIntegrator()
+        entry = np.array([0., 15., -8., 0., 0., 0.])
+        free = np.full(model.N, 150.)
+        for backend in (coupled.DirectCoupledOSQP, coupled.CoupledQP):
+            qp = backend(model)
+            for offsets in (np.full(model.N + 1, 6.), np.linspace(6., 0., model.N + 1)):
+                with self.subTest(backend=backend.__name__, second_offset=offsets[1]):
+                    qp.alat_offset = offsets
+                    states, status, _ = qp.solve(entry, -free, free, 0., 15., amin=-8.)
+                    self.assertIsNotNone(states, status)
+                    _, jerk = coupled.steering_caps(entry, 15., 8., amin=-8., j_max=5., dt=model.dt)
+                    caps = coupled.budget_cap(-8., 0., 5., jerk, model.dt, len(offsets), offsets=offsets)
+                    self.assertAlmostEqual(caps[1], common.budget_norm(7., offsets[1] - model.dt * jerk))
+                    self.assertTrue(np.all(common.budget_norm(states[2], states[5] + offsets) <= caps + coupled.ROLLOUT_TOL))
+                    np.testing.assert_array_equal(caps[2:], common.A_BUDGET)
+
     def test_straight_brake_switches_at_exact_saturation(self):
         model = common.TripleIntegrator()
         times = model.dt * np.arange(1, model.N + 1)
@@ -1151,18 +1181,28 @@ class ReportingContracts(unittest.TestCase):
 
     def test_factorization_modes_preserve_accepted_trajectory(self):
         with patch.object(osqp.OSQP, 'setup', osqp.OSQP.setup):
-            replay_mode = runpy.run_path(str(Path(replay.__file__).with_name('nuplan_factorization.py')))['replay_mode']
+            import nuplan_factorization as experiment
             arguments = (np.array([0., 8., 0., 0., 0., 0.]), np.full(40, -50.), np.full(40, 100.), 0., 8.)
+            solver = coupled.DirectCoupledOSQP(common.TripleIntegrator())
+            attempts = []
+            experiment.record_attempts(solver, attempts)
+            for offset in (.4, -.7):
+                solver.alat_offset[:] = offset
+                solver.solve(*arguments)
+            self.assertEqual([attempt.offsets[0] for attempt in attempts], [.4, -.7])
             reference = None
             for mode in ('reuse', 'numeric', 'fresh_cold', 'fresh_warm_x', 'fresh_warm_xy'):
                 with self.subTest(mode=mode):
-                    rows = replay_mode([[arguments, arguments]], mode)
+                    rows = experiment.replay_mode([attempts], mode)
                     self.assertEqual(len(rows), 2)
                     for row in rows:
                         self.assertTrue(row['ok'])
                         if reference is None:
                             reference = row['X']
                         np.testing.assert_allclose(row['X'], reference, atol=.01)
+            attempts[0].offsets[:] = 0.
+            with self.assertRaisesRegex(ValueError, 'vectors differ'):
+                experiment.replay_mode([attempts], 'reuse')
 
     def test_seeded_scenario_aggregators_agree_on_clear_road(self):
         def factory(rng=None, noise=0.):

@@ -261,6 +261,9 @@ def shifted_plan_if_safe(scn, t0, X0_lon, X0_lat, prev_lon, prev_lat, dt, n_cert
     if not (np.allclose(lon[0], X0_lon, atol=1e-6, rtol=0) and np.allclose(lat[0], X0_lat, atol=1e-6, rtol=0)):
         return None
     lon, lat = lon[1:], lat[1:]
+    occupied = nearest_lane(float(X0_lat[0]))
+    if not getattr(scn, "allow_lane_change", True) and any(nearest_lane(offset) != occupied for offset in lat[:, 0]):
+        return None
     if held_step_collides(scn.obstacles, t0, X0_lon, X0_lat, lon[0], lat[0], dt):
         return None
     # the alongside exemption is the corridor's rule for a plan that STAYS in the
@@ -310,6 +313,10 @@ def ob_in_lanes(ob, l_o: float, lanes) -> bool:
 
 def nearest_lane(l: float) -> float:
     return EGO_LANE if abs(l - EGO_LANE) <= abs(l - ADJ_LANE) else ADJ_LANE
+
+
+def candidate_lanes(scn, ego_l):
+    return (EGO_LANE, ADJ_LANE) if scn.allow_lane_change else (nearest_lane(ego_l),)
 
 
 def corridor_lane(ego_l: float, target: float) -> float:
@@ -525,9 +532,7 @@ def enumerate_homotopies(scn: Scenario, ego_s: float, t0: float, model,
     """Candidate lanes. The corridor of every candidate also respects every lane
     the ego currently overlaps (corridor_lane); ego_l=None keeps the old
     behaviour (current lane = EGO_LANE)."""
-    lanes = [EGO_LANE]
-    if scn.allow_lane_change:
-        lanes.append(ADJ_LANE)
+    lanes = candidate_lanes(scn, EGO_LANE if ego_l is None else ego_l)
     # ego_l also reaches build_homotopy, so the alongside rule and (with rear) the
     # own-lane follower cap apply here too (they did not before 2026-11-26)
     return [build_homotopy(scn, ego_s, t0, L, model,
@@ -541,9 +546,7 @@ def homotopy_builders(scn: Scenario, ego_s: float, t0: float, model,
     """The candidates of enumerate_homotopies as (l_target, build) pairs, where
     build(ego_l_path) returns the corridor for a given planned lateral path (None:
     lane membership only). Used with solve_footprint_consistent."""
-    lanes = [EGO_LANE]
-    if scn.allow_lane_change:
-        lanes.append(ADJ_LANE)
+    lanes = candidate_lanes(scn, ego_l)
     return [(L, (lambda path, L=L: build_homotopy(
                 scn, ego_s, t0, L, model, current_lane=corridor_lane(ego_l, L),
                 rear=rear, ego_l_path=path)))

@@ -109,9 +109,8 @@ def g_star(v0, a0=0.0):
 
 
 def best_stop_distance(v0, a0=0.0):
-    """Best-case forward travel under L4: the lower envelope (d = -delta, entry
-    offsets -e_s, -e_v), the counterpart of worst_stop_distance."""
-    return max(0.0, l4_profile(max(v0 - E_V, 0.0), a0, -DELTA)[1] - E_S)
+    """Best terminal station relative to the estimated origin, including the entry error."""
+    return l4_profile(max(v0 - E_V, 0.0), a0, -DELTA)[1] - E_S
 
 
 def contact_unavoidable(gap, speed, accel=0.0):
