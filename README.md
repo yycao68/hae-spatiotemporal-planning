@@ -69,6 +69,36 @@ contracts are covered by the test suite.
 - Measured planners in the per-scenario benchmark and baseline CI start without an unrelated solver warm start. Their timing series includes the first measured solve. In the synthetic benchmark and adversarial runner, a no-plan step is scored along the same brake-and-hold path used for execution.
 - Run `python3 -m unittest discover -s sim -q` from the repository root. Passing tests validate the contracts above; they do not regenerate paper results or establish new collision rates.
 
+### Running the Val14 benchmark
+
+Val14 is the tuPlan Garage `val14_split` (Dauner et al., CoRL 2023): a fixed list of scenario tokens from the nuPlan **val** logs, 14 scenario types, `num_scenarios_per_type: 100`, `timestamp_threshold_s: 15`, no shuffling. The tuPlan Garage README lists the devkit IDM at 77 / 76 (CLS-NR / CLS-R) on it. The 161-scenario runs of report section 9 use the mini logs and a different filter, so they are not Val14. The steps below follow the tuPlan Garage README and the devkit docs; Val14 itself has not been run in this repository.
+
+1. **Download** (account and terms at nuscenes.org/nuplan#download): the maps archive (`nuplan-maps-v1.0`) and the val split database archive (`.db` files). Sensor blobs, the test split and the mini split are not needed for planning evaluation. The devkit docs say to download all archives for the full dataset; check the archive names on the download page.
+2. **Layout.** `scenario_builder=nuplan` reads `$NUPLAN_DATA_ROOT/nuplan-v1.1/trainval`, so put the val `.db` files (or train and val together) there; the maps go under `$NUPLAN_MAPS_ROOT` with `nuplan-maps-v1.0.json` and one folder per map.
+
+   ```
+   export NUPLAN_DATA_ROOT=~/data/nuplan/official     # has nuplan-v1.1/trainval/*.db
+   export NUPLAN_MAPS_ROOT=~/data/nuplan/maps
+   export NUPLAN_EXP_ROOT=~/data/nuplan/official/exp
+   export NUPLAN_DEVKIT_ROOT=~/nuplan-devkit
+   ```
+
+3. **Install** `nuplan-devkit` (here: `~/nuplan-env`, Python 3.9), then `git clone https://github.com/autonomousvision/tuplan_garage && cd tuplan_garage && pip install -e .` in the same environment.
+4. **Run** (planner `pdm_closed_planner` as in the tuPlan Garage example; use `idm_planner` for the IDM baseline and `closed_loop_reactive_agents` for CLS-R):
+
+   ```
+   python $NUPLAN_DEVKIT_ROOT/nuplan/planning/script/run_simulation.py \
+     +simulation=closed_loop_nonreactive_agents \
+     planner=pdm_closed_planner \
+     scenario_filter=val14_split \
+     scenario_builder=nuplan \
+     hydra.searchpath="[pkg://tuplan_garage.planning.script.config.common, pkg://tuplan_garage.planning.script.config.simulation, pkg://nuplan.planning.script.config.common, pkg://nuplan.planning.script.experiments]"
+   ```
+
+   Add `worker=ray_distributed worker.threads_per_node=16` to run in parallel, and `scenario_filter.limit_total_scenarios=10` for a quick check first.
+
+Our planners on Val14 (not tried): the bridge is `sim/official_nuplan_planner.py` with its config in `sim/official_nuplan_config/planner/`. Passing that directory through `hydra.searchpath` failed on this machine (`Missing mandatory value: job_name`), which is why `official_nuplan_run.sh` symlinks `hae_bridge_planner.yaml` into the devkit's `planner/` config directory; the same link should work next to the tuPlan Garage search path. The bridge also reads the lane cache `~/data/nuplan/derived/<map>.npz` (`nuplan_map_cache.py`), which exists for the four nuPlan maps (Las Vegas, Boston, Pittsburgh, Singapore), so it should also cover the val logs; for a map without a cache the bridge turns lane changes off.
+
 ### Interpreting safety and replay results
 
 - The reported stopping boundary at zero epsilon is not itself certified: the worst-case stop must leave positive clearance. Both adversarial studies use the same membership test. An empty Monte Carlo group has no observed collision rate.
