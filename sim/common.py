@@ -94,6 +94,27 @@ class TripleIntegrator:
         a = self.Ma_free @ X0 + self.Ma_u @ U
         return np.stack([p, v, a], axis=1)
 
+    def reach_envelope(self, x0, a_floor, a_ceil, j_max):
+        """(N,) lowest and highest station at steps 1..N of any plan from x0 = (p, v, a)
+        with |jerk| <= j_max, a_k within [a_floor_k, a_ceil_k] (N+1 entries, k = 0 the
+        entry) and v >= 0 at the grid states. Both extremes are the greedy jerk
+        sequences pushed through the frozen batch maps (two matvecs, no solve). The
+        speed limit is ignored, so the upper envelope is a bound, not tight; after the
+        braking plan stops, the lower envelope is the last pre-stop station less
+        0.15 m (a grid-state plan may drift back slightly at standstill)."""
+        x0 = np.asarray(x0, float).reshape(3)
+        k = np.arange(self.N + 1)
+        step = j_max * self.dt * k
+        u_up = np.diff(np.minimum(x0[2] + step, a_ceil)) / self.dt
+        u_dn = np.diff(np.maximum(x0[2] - step, a_floor)) / self.dt
+        hi = self.Mp_free @ x0 + self.Mp_u @ u_up
+        lo = self.Mp_free @ x0 + self.Mp_u @ u_dn
+        stopped = np.flatnonzero(self.Mv_free @ x0 + self.Mv_u @ u_dn <= 0.0)
+        if stopped.size:
+            k0 = stopped[0]
+            lo[k0:] = (lo[k0 - 1] if k0 else x0[0]) - 0.15
+        return lo, hi
+
 
 # --------------------------------------------------------------------------- #
 #  Vehicle / world geometry

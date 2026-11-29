@@ -1607,6 +1607,57 @@ class Reachability(unittest.TestCase):
         self.assertAlmostEqual(R.nominal_stop_distance(16.7), 25.45, delta=0.01)
 
 
+class ReachEnvelope(unittest.TestCase):
+    """TripleIntegrator.reach_envelope and the solve-time pre-check built on it."""
+
+    def test_envelope_brackets_every_feasible_plan(self):
+        from coupled_planner import accel_floor, accel_ceiling
+        rng = np.random.default_rng(0)
+        dt, N, J = MODEL.dt, MODEL.N, 5.0
+        checked = 0
+        for _ in range(300):
+            x0 = np.array([0., rng.uniform(0., 25.), rng.uniform(-6., 3.)])
+            amin = rng.choice([-5., -8.])
+            floor, ceil = accel_floor(x0[2], amin, J, dt, N + 1), accel_ceiling(x0[2], 3., J, dt, N + 1)
+            lo, hi = MODEL.reach_envelope(x0, floor, ceil, J)
+            for _ in range(20):
+                a, v, U = x0[2], x0[1], np.empty(N)
+                ok = True
+                for k in range(N):
+                    a_next = float(np.clip(a + rng.uniform(-J, J) * dt, floor[k + 1], ceil[k + 1]))
+                    U[k] = (a_next - a) / dt
+                    v += a * dt + 0.5 * U[k] * dt ** 2
+                    ok &= v >= 0.0
+                    a = a_next
+                if ok:
+                    p = MODEL.propagate(x0, U)[:, 0]
+                    self.assertTrue(np.all(p >= lo - 1e-9) and np.all(p <= hi + 1e-9))
+                    checked += 1
+        self.assertGreater(checked, 500)
+
+    def test_unreachable_corridor_skips_the_solver(self):
+        from coupled_planner import DirectCoupledOSQP
+        qp = DirectCoupledOSQP(MODEL, prepare_backstop=False)
+        x6 = np.array([0., 15., 0., 0., 0., 0.])
+        free = np.full(MODEL.N, 1e4)
+        ub = free.copy(); ub[:qp.k_hard] = 5.0          # a wall 5 m ahead at 15 m/s: no braking law stops in time
+        with patch.object(qp.prob, "solve", side_effect=AssertionError("solver must not run")):
+            X, status, _ = qp.solve(x6, -free, ub, 0., 15., backstop=False)
+        self.assertIsNone(X)
+        self.assertEqual(status, "infeasible_fast")
+        self.assertEqual(qp.obj_val, np.inf)
+
+    def test_reachable_corridor_still_solves(self):
+        from coupled_planner import DirectCoupledOSQP
+        qp = DirectCoupledOSQP(MODEL, prepare_backstop=False)
+        x6 = np.array([0., 15., 0., 0., 0., 0.])
+        free = np.full(MODEL.N, 1e4)
+        ub = free.copy(); ub[:qp.k_hard] = 60.0         # 60 m ahead: stoppable (nominal stop ~ 22 m)
+        X, status, _ = qp.solve(x6, -free, ub, 0., 10., backstop=False)
+        self.assertIsNotNone(X)
+        self.assertEqual(status, "optimal")
+
+
 class ReplayHelpers(unittest.TestCase):
     def test_noncanonical_replay_requires_output(self):
         from unittest.mock import patch

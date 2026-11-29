@@ -374,6 +374,9 @@ class CoupledQP:
 
         t0 = time.perf_counter()
         if not exact_only:
+            if corridor_unreachable(self.m, x0_6, self._bounds_true, self.j_max, s_lb, s_ub, tail, self.k_hard):
+                self.obj_val = np.inf
+                return None, "infeasible_fast", time.perf_counter() - t0
             # First-order OSQP: fast path, with tight infeasibility tolerances so it
             # is reluctant to declare a false-infeasible, and accept-by-residual
             # (trust the validated trajectory, not the status flag).
@@ -627,8 +630,10 @@ class DirectCoupledOSQP:
         # An inverted hard corridor (s_lb > s_ub) is infeasible for every solver:
         # the exact backstop has the same hard rows. Before 2026-11-26 it was still
         # handed to the backstop (CVXPY OSQP + SCS, up to 20000 iterations), which
-        # only inflated the synchronous latency tail and the backstop share.
-        if np.any(l > u):
+        # only inflated the synchronous latency tail and the backstop share. A corridor
+        # the frozen model cannot reach (corridor_unreachable) is skipped the same way.
+        if np.any(l > u) or corridor_unreachable(
+                self.m, x0_6, self._true_rows, self.j_max, s_lb, s_ub, l[self.r_tail], kh):
             self.obj_val = np.inf
             return None, "infeasible_fast", time.perf_counter() - t0
         self.prob.update(q=q, l=l, u=u)
@@ -727,6 +732,19 @@ def hard_tail(s_lb_hard, s0, k_hard, N):
     if s_lb_hard is None:
         return floor
     return np.maximum(np.asarray(s_lb_hard, float)[k_hard:N], floor)
+
+
+def corridor_unreachable(model, x0_6, true_rows, j_max, s_lb, s_ub, tail, k_hard):
+    """No plan of the frozen model can meet the hard corridor rows (the hard window and
+    the whole-horizon tail bound) within the acceptance tolerance, whatever the solver
+    does: the QP would only spend its iteration cap (and the exact backstop) to say
+    infeasible. Uses the true dynamic limits, which are looser than the solved rows,
+    so it never rejects a corridor the QP could satisfy."""
+    lo, hi = model.reach_envelope(np.asarray(x0_6, float)[:3], true_rows[0], true_rows[1], j_max)
+    if k_hard and (np.any(s_lb[:k_hard] > hi[:k_hard] + ROLLOUT_TOL)
+                   or np.any(s_ub[:k_hard] < lo[:k_hard] - ROLLOUT_TOL)):
+        return True
+    return bool(np.any(tail > hi[k_hard:] + ROLLOUT_TOL))
 
 
 def corridor_satisfied(qp, X, homo, tol=5e-3):
