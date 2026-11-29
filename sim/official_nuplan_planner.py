@@ -38,7 +38,6 @@ import sys
 from typing import Dict, List, Optional
 
 import numpy as np
-from shapely.geometry import Point
 
 from nuplan.common.actor_state.ego_state import EgoState
 from nuplan.common.actor_state.state_representation import StateSE2, StateVector2D, TimePoint
@@ -299,7 +298,7 @@ class HaeBridgePlanner(IDMPlanner):
                                for p in getattr(g, "coords", [])], float)
             if len(coords) == 0:
                 continue
-            s_line = float(ref_s(self._ref, coords[:, :2]).min())
+            s_line = float(self._ref.project(coords[:, :2])[0].min())
             bound = s_line - 0.5 * nr.EGO_L - STOP_GAP         # ego-centre limit
             if bound < s_e - 0.5:                              # already past the line
                 continue
@@ -346,8 +345,3 @@ class HaeBridgePlanner(IDMPlanner):
                 time_point=TimePoint(now_us + int(round((k + 1) * 0.2 * 1e6))),
                 vehicle_parameters=params))
         return InterpolatedTrajectory(states)
-
-
-def ref_s(ref: nr.RefLine, xy: np.ndarray) -> np.ndarray:
-    """Station of world points on the reference line."""
-    return ref.project(xy)[0]
