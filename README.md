@@ -46,6 +46,7 @@ host, its load and the solver versions; run one timing script at a time.
 | Figs. 4-5 (scenarios D, E) | `python3 make_scenario_figs.py` | `figs/scenario_D.png`, `figs/scenario_E.png` | ~1 min |
 | Fig. 2 (architecture) | `python3 make_architecture_fig.py` | `figs/architecture.png` | seconds |
 | L1 parts and lambda (Section III, L1) | `python3 l1_probe.py` | stdout | ~2 min |
+| Official nuPlan devkit IDM and log replay, and our five planners as devkit planners (`official_nuplan_planner.py`), on the same mini logs (report section 9); needs the devkit in its own Python 3.9 environment, so it is not part of `run_batch.py` | `./official_nuplan_run.sh [baselines\|ours\|comfort\|all]`, then `~/nuplan-env/bin/python official_nuplan_summary.py` | `nuplan_results/official_baseline.json` | ~15 min (baselines), ~25 min (ours) |
 
 Table II uses episode seeds 0-49 and noise 0.20; the default mixed-event seed is 2026.
 `baselines_ci.json` records the mixed-event `--seed` separately from the per-scenario episode sequence.
@@ -71,12 +72,43 @@ The planners also run inside the devkit's own closed-loop simulation (`run_simul
 - A partial nuPlan replay needs its own output, e.g. `python3 nuplan_replay.py --logs 1 --out /tmp/replay-smoke.json`. Analyse it with `python3 nuplan_analysis.py /tmp/replay-smoke.json`; add `--out /tmp/analysis-smoke.json` to save that summary. Running analysis without input arguments updates the canonical report.
 - The official SimplePlanner and IDMPlanner can be added to this same replay and scoring protocol with `~/nuplan-env/bin/python sim/nuplan_replay.py --logs 1 --planners simple_planner,idm_planner --out /tmp/official-baselines-smoke.json`. The devkit IDMPlanner uses the window's expert reference path because these replay windows do not include route roadblock IDs; it retains the official IDM policy, occupancy-map lead selection and trajectory generation. Its target speed is the replay's map-derived speed limit, with the devkit IDM defaults for gap, headway, acceleration and deceleration; output uses the replay's 0.2 s / 8 s grid. This remains the project's custom protocol, not an official nuPlan challenge score. `--planners idm_planner` selects IDM for the ego; `--agents idm` instead switches the surrounding traffic to reactive IDM agents.
 - The full six-setting comparison is archived in `sim/nuplan_results/analysis.json` under `official_baselines_*`; each baseline run uses the same 1,050 windows and 64 logs as the existing planners. In the main CV/log setting, genuine at-fault rates are 17.24% for SimplePlanner and 0.76% for IDMPlanner (HAE: 0.38%, SSC: 0.76%). These are custom-protocol results, not official nuPlan benchmark scores. The IDM adapter follows the expert reference path and does not choose lane changes.
+- To watch an official run per scenario (map, ego, agents, our planned trajectory, metrics): `sim/official_nuplan_nuboard.sh hae_nonreactive idm_nonreactive` starts the devkit's nuBoard on those experiments (one or several, to compare them) at http://localhost:5006. The runs of `official_nuplan_run.sh` already save what it needs. The own replay (`nuplan_replay.py`) has no viewer.
 - Omit `--d0` for the default 1.662 m margin. Its archive name rounds to `d01.66`; an explicit `--d0 1.66` is a different experiment and requires a separate `--out` path.
 - `coupled_tables.py --tables 3` updates only the mixed table and its `n_per_level`. `table_n_mc` records the episode counts for `table1` and `table2`; the legacy `n_mc` field is `null` when their counts differ. Old archives are migrated from their recorded count, not independently revalidated.
 - `bicycle_closed_loop.py --only A D` writes `bicycle_closed_loop_AD.json`. Omit `--only` to regenerate the full `bicycle_closed_loop.json`.
 - Legacy renderers write `figs/legacy_scenario_*.png` and `figs/legacy_mixed_level_confusion.png`. Use the coupled commands above for the paper figures.
 - Measured planners in the per-scenario benchmark and baseline CI start without an unrelated solver warm start. Their timing series includes the first measured solve. In the synthetic benchmark and adversarial runner, a no-plan step is scored along the same brake-and-hold path used for execution.
 - Run `python3 -m unittest discover -s sim -q` from the repository root. Passing tests validate the contracts above; they do not regenerate paper results or establish new collision rates.
+
+### Running the Val14 benchmark
+
+Val14 is the tuPlan Garage `val14_split` (Dauner et al., CoRL 2023): a fixed list of scenario tokens from the nuPlan **val** logs, 14 scenario types, `num_scenarios_per_type: 100`, `timestamp_threshold_s: 15`, no shuffling. The tuPlan Garage README lists the devkit IDM at 77 / 76 (CLS-NR / CLS-R) on it. The 161-scenario runs of report section 9 use the mini logs and a different filter, so they are not Val14. The steps below follow the tuPlan Garage README and the devkit docs; Val14 itself has not been run in this repository.
+
+1. **Download** (account and terms at nuscenes.org/nuplan#download): the maps archive (`nuplan-maps-v1.0`) and the val split database archive (`.db` files). Sensor blobs, the test split and the mini split are not needed for planning evaluation. The devkit docs say to download all archives for the full dataset; check the archive names on the download page.
+2. **Layout.** `scenario_builder=nuplan` reads `$NUPLAN_DATA_ROOT/nuplan-v1.1/trainval`, so put the val `.db` files (or train and val together) there; the maps go under `$NUPLAN_MAPS_ROOT` with `nuplan-maps-v1.0.json` and one folder per map.
+
+   ```
+   export NUPLAN_DATA_ROOT=~/data/nuplan/official     # has nuplan-v1.1/trainval/*.db
+   export NUPLAN_MAPS_ROOT=~/data/nuplan/maps
+   export NUPLAN_EXP_ROOT=~/data/nuplan/official/exp
+   export NUPLAN_DEVKIT_ROOT=~/nuplan-devkit
+   ```
+
+3. **Install** `nuplan-devkit` (here: `~/nuplan-env`, Python 3.9), then `git clone https://github.com/autonomousvision/tuplan_garage && cd tuplan_garage && pip install -e .` in the same environment.
+4. **Run** (planner `pdm_closed_planner` as in the tuPlan Garage example; use `idm_planner` for the IDM baseline and `closed_loop_reactive_agents` for CLS-R):
+
+   ```
+   python $NUPLAN_DEVKIT_ROOT/nuplan/planning/script/run_simulation.py \
+     +simulation=closed_loop_nonreactive_agents \
+     planner=pdm_closed_planner \
+     scenario_filter=val14_split \
+     scenario_builder=nuplan \
+     hydra.searchpath="[pkg://tuplan_garage.planning.script.config.common, pkg://tuplan_garage.planning.script.config.simulation, pkg://nuplan.planning.script.config.common, pkg://nuplan.planning.script.experiments]"
+   ```
+
+   Add `worker=ray_distributed worker.threads_per_node=16` to run in parallel, and `scenario_filter.limit_total_scenarios=10` for a quick check first.
+
+Our planners on Val14 (not tried): the bridge is `sim/official_nuplan_planner.py` with its config in `sim/official_nuplan_config/planner/`. Passing that directory through `hydra.searchpath` failed on this machine (`Missing mandatory value: job_name`), which is why `official_nuplan_run.sh` symlinks `hae_bridge_planner.yaml` into the devkit's `planner/` config directory; the same link should work next to the tuPlan Garage search path. The bridge also reads the lane cache `~/data/nuplan/derived/<map>.npz` (`nuplan_map_cache.py`), which exists for the four nuPlan maps (Las Vegas, Boston, Pittsburgh, Singapore), so it should also cover the val logs; for a map without a cache the bridge turns lane changes off.
 
 ### Interpreting safety and replay results
 

@@ -210,13 +210,13 @@ class LaneMap:
         d = np.linalg.norm(self.pts[idx] - p, axis=1)
         return float(self.vlim[self.lane_id[idx[np.argmin(d)]]])
 
-    def adjacent_coverage(self, ref, s_need):
+    def adjacent_coverage(self, ref, s_need, s_start=0.0):
         """Fraction of [0, s_need] along the reference line that has a
         same-direction lane centreline at |l| in [ADJ_LO, ADJ_HI] (left/right).
         The planners put the adjacent lane at exactly LANE_WIDTH = 3.5 m, so the
         band is kept within +-0.5 m of that (it was 2.6-4.4 m before 2026-11-22,
         which let the ego drive 0.9 m off the real lane centre)."""
-        ss = np.arange(0.0, s_need, 2.0)
+        ss = s_start + np.arange(0.0, s_need, 2.0)
         cov = {+1: 0, -1: 0}
         on_centre = 0
         for s in ss:
