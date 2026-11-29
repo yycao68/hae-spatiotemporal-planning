@@ -44,6 +44,7 @@ host, its load and the solver versions; run one timing script at a time.
 | L3 cut-in severity sweep | `python3 l3_sweep.py --n-mc 12` | stdout | ~20 min |
 | Bicycle closed-loop replay | `python3 bicycle_closed_loop.py` | `bicycle_closed_loop.json` | minutes |
 | Lane-change steering / tire numbers | `python3 -c "from bicycle import run_lane_change; ..."` (see `bicycle.py`) | stdout | seconds |
+| Fig. 1 failure-mode diagram | `cd .. && python3 figures/make_fig1_failure_modes.py` | `figures/fig1_failure_modes.png` | seconds |
 | Fixed skeleton, coupling, Hessian unchanged by the HAE term | `python3 verify_skeleton.py` | stdout; exits nonzero if any check fails, including warm core p99 at or above 1 ms | ~1 min |
 | Batch dynamics vs recursive integration | `python3 -c "import verify_results as v; print(v.check_batch_dynamics())"` | stdout | seconds |
 | Figs. 4-5 (scenarios D, E) | `python3 make_scenario_figs.py` | `figs/scenario_D.png`, `figs/scenario_E.png` | ~1 min |

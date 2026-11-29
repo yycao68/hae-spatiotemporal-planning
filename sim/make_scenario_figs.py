@@ -36,7 +36,10 @@ def main():
     os.makedirs(FIG, exist_ok=True)
     for factory, tag, title in [(make_scenario_D, "D", "Scenario D: Topology Reconstruction"),
                                 (make_scenario_E, "E", "Scenario E: Minimum-Risk Stop")]:
-        fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(15, 4.2))
+        double_column = tag == "D"
+        fig, (ax1, ax2, ax3) = plt.subplots(
+            1, 3, figsize=(7.0, 2.7) if double_column else (15, 4.2)
+        )
         for cls, label, color in PLANNERS:
             r = rollout(cls(model), factory())
             ts = (np.arange(len(r["s_hist"])) + 1) * DT_EXEC
@@ -49,15 +52,27 @@ def main():
         ts = (np.arange(int(scn.sim_T / DT_EXEC)) + 1) * DT_EXEC
         for ob in scn.obstacles:
             ax1.plot(ts, [ob.state(t)[0] for t in ts], "k--", lw=1, alpha=0.6)
-        ax1.set_xlabel("t (s)"); ax1.set_ylabel("station s (m)"); ax1.set_title(f"{title}: S-T")
+        font = 8.5 if double_column else None
+        title_font = 9 if double_column else None
+        tick_font = 8 if double_column else None
+        ax1.set_xlabel("t (s)", fontsize=font); ax1.set_ylabel("station s (m)", fontsize=font)
+        ax1.set_title(f"{title}: S-T" if not double_column else "Scenario D: S-T",
+                      fontsize=title_font)
         ax1.legend(fontsize=8); ax1.grid(alpha=0.3)
-        ax2.set_xlabel("t (s)"); ax2.set_ylabel("speed (m/s)"); ax2.set_title("Ego speed"); ax2.grid(alpha=0.3)
-        ax3.set_xlabel("t (s)"); ax3.set_ylabel("lateral offset (m)"); ax3.set_title("Ego lateral position")
+        ax2.set_xlabel("t (s)", fontsize=font); ax2.set_ylabel("speed (m/s)", fontsize=font)
+        ax2.set_title("Ego speed", fontsize=title_font); ax2.grid(alpha=0.3)
+        ax3.set_xlabel("t (s)", fontsize=font); ax3.set_ylabel("lateral offset (m)", fontsize=font)
+        ax3.set_title("Ego lateral position", fontsize=title_font)
         ax3.axhline(EGO_LANE, color="0.6", ls=":", lw=1); ax3.axhline(ADJ_LANE, color="0.6", ls=":", lw=1)
         ax3.grid(alpha=0.3)
-        fig.tight_layout()
+        if double_column:
+            for ax in (ax1, ax2, ax3):
+                ax.tick_params(labelsize=tick_font)
+            fig.tight_layout(pad=0.5, w_pad=0.9)
+        else:
+            fig.tight_layout()
         out = os.path.join(FIG, f"scenario_{tag}.png")
-        fig.savefig(out, dpi=130); plt.close(fig)
+        fig.savefig(out, dpi=300 if double_column else 130); plt.close(fig)
         print(f"wrote {out}")
 
 
