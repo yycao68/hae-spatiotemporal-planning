@@ -45,7 +45,7 @@ host, its load and the solver versions; run one timing script at a time.
 | Figs. 4-5 (scenarios D, E) | `python3 make_scenario_figs.py` | `figs/scenario_D.png`, `figs/scenario_E.png` | ~1 min |
 | Fig. 2 (architecture) | `python3 make_architecture_fig.py` | `figs/architecture.png` | seconds |
 | L1 parts and lambda (Section III, L1) | `python3 l1_probe.py` | stdout | ~2 min |
-| Official nuPlan devkit IDM and log replay on the same mini logs (report section 9); needs the devkit in its own Python 3.9 environment, so it is not part of `run_batch.py` | `./official_nuplan_run.sh`, then `~/nuplan-env/bin/python official_nuplan_summary.py` | `nuplan_results/official_baseline.json` | ~10 min |
+| Official nuPlan devkit IDM and log replay, and our five planners as devkit planners (`official_nuplan_planner.py`), on the same mini logs (report section 9); needs the devkit in its own Python 3.9 environment, so it is not part of `run_batch.py` | `./official_nuplan_run.sh [baselines\|ours\|all]`, then `~/nuplan-env/bin/python official_nuplan_summary.py` | `nuplan_results/official_baseline.json` | ~15 min (baselines), ~25 min (ours) |
 
 Table II uses episode seeds 0-49 and noise 0.20; the default mixed-event seed is 2026.
 `baselines_ci.json` records the mixed-event `--seed` separately from the per-scenario episode sequence.

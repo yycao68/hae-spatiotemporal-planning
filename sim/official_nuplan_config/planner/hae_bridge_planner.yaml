@@ -1,0 +1,14 @@
+hae_bridge_planner:
+  _target_: official_nuplan_planner.HaeBridgePlanner
+  _convert_: 'all'
+  planner: hae                    # decoupled | no_hae | hae | async_hae | ssc
+  pred: cv                        # past-only prediction: cv | ca
+  # route path / starting-lane speed come from the devkit IDM planner; its values:
+  target_velocity: 10
+  min_gap_to_lead_agent: 1.0
+  headway_time: 1.5
+  accel_max: 1.0
+  decel_max: 3.0
+  planned_trajectory_samples: 16
+  planned_trajectory_sample_interval: 0.5
+  occupancy_map_radius: 40

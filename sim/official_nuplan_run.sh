@@ -10,16 +10,33 @@ export NUPLAN_DATA_ROOT=${NUPLAN_DATA_ROOT:-$HOME/data/nuplan/official} NUPLAN_M
 export NUPLAN_EXP_ROOT=${NUPLAN_EXP_ROOT:-$HOME/data/nuplan/official/exp} NUPLAN_DEVKIT_ROOT=${NUPLAN_DEVKIT_ROOT:-$HOME/nuplan-devkit}
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 RAY_DISABLE_IMPORT_WARNING=1
 PY=${NUPLAN_PYTHON:-$HOME/nuplan-env/bin/python}
+HERE=${0:A:h}
+# our planners (official_nuplan_planner.py): the devkit finds its Hydra config through a symlink into its planner
+# config group, and the Ray workers import the module through PYTHONPATH
+export PYTHONPATH=$HERE${PYTHONPATH:+:$PYTHONPATH}
+ln -sf $HERE/official_nuplan_config/planner/hae_bridge_planner.yaml \
+  $NUPLAN_DEVKIT_ROOT/nuplan/planning/script/config/simulation/planner/hae_bridge_planner.yaml
 cd $NUPLAN_DEVKIT_ROOT
-run() {  # name mode planner
+run() {  # name mode planner [extra hydra overrides]
+  local name=$1 mode=$2 planner=$3; shift 3
   PYTHONWARNINGS=ignore $PY nuplan/planning/script/run_simulation.py \
-    +simulation=closed_loop_$2_agents planner=$3 \
+    +simulation=closed_loop_${mode}_agents planner=$planner "$@" \
     scenario_filter=nuplan_challenge_scenarios \
     scenario_filter.num_scenarios_per_type=20 scenario_filter.timestamp_threshold_s=15 \
     scenario_filter.ego_displacement_minimum_m=1 \
     scenario_builder=nuplan_mini worker=ray_distributed worker.threads_per_node=${HAE_WORKERS:-16} \
-    experiment_name=$1 hydra.run.dir=$NUPLAN_EXP_ROOT/$1 > /tmp/nuplan_$1.log 2>&1
+    experiment_name=$name hydra.run.dir=$NUPLAN_EXP_ROOT/$name > /tmp/nuplan_$name.log 2>&1
 }
-run idm_nonreactive nonreactive idm_planner
-run idm_reactive reactive idm_planner
-run logreplay_nonreactive nonreactive log_future_planner
+what=${1:-all}     # baselines | ours | all
+if [[ $what != ours ]]; then
+  run idm_nonreactive nonreactive idm_planner
+  run idm_reactive reactive idm_planner
+  run logreplay_nonreactive nonreactive log_future_planner
+fi
+if [[ $what != baselines ]]; then
+  for mode in nonreactive reactive; do
+    for p in ${=HAE_PLANNERS:-decoupled no_hae hae async_hae ssc}; do
+      run ${p}_$mode $mode hae_bridge_planner planner.hae_bridge_planner.planner=$p
+    done
+  done
+fi
