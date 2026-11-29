@@ -10,6 +10,12 @@ Public repository: [yycao68/hae-spatiotemporal-planning](https://github.com/yyca
 - `figures/` — Fig. 1 (failure modes of decoupled planning).
 - `sim/` — planners, scenarios, the evaluation scripts, their JSON outputs, and `sim/figs/` (the other figures).
 
+## Current results
+
+The synthetic and **custom nuPlan replay** results are from the completed 2026-11-29 batch using the simulation sources at `e669530`. All 12 replay files share 1,050 distinct windows across 64 logs; window and event totals were independently checked for all 40 planner/setting records. In the main CV/log setting, sync and async HAE each had 4 filtered at-fault windows, versus 8 for SSC and 8 without HAE. Before filtering, sync HAE had **8 events in 7 windows**, and SSC had **13 events in 12 windows**. With CA prediction, no HAE had 23 filtered windows versus 9 for sync HAE. See [the full replay reports](sim/nuplan_results/section6.json) and [the comparison](hae_vs_ssc.md).
+
+The **official mini benchmark** is separate: the default and comfort-limit results in [the official archive](sim/nuplan_official/official_results.json) came from `f6d3e91`, not from that custom batch. The later margin-event audit records when and with which agent a minimum occurred; those extra fields were not present in the `e669530` raw replays.
+
 ## Setup
 
 Both coupled backends enforce physical bounds through the terminal state and validate
@@ -47,6 +53,7 @@ host, its load and the solver versions; run one timing script at a time.
 | Fig. 1 failure-mode diagram | `cd .. && python3 figures/make_fig1_failure_modes.py` | `figures/fig1_failure_modes.png` | seconds |
 | Fixed skeleton, coupling, Hessian unchanged by the HAE term | `python3 verify_skeleton.py` | stdout; exits nonzero if any check fails, including warm core p99 at or above 1 ms | ~1 min |
 | Batch dynamics vs recursive integration | `python3 -c "import verify_results as v; print(v.check_batch_dynamics())"` | stdout | seconds |
+| Warm start versus numerical re-factorization (101 windows; 6,136 OSQP solves per mode) | `python3 nuplan_factorization.py --windows 120` | [nuplan_results/factorization.json](sim/nuplan_results/factorization.json) | ~6 min in the reported batch |
 | Figs. 4-5 (scenarios D, E) | `python3 make_scenario_figs.py` | `figs/scenario_D.png`, `figs/scenario_E.png` | ~1 min |
 | Fig. 2 (architecture) | `python3 make_architecture_fig.py` | `figs/architecture.png` | seconds |
 | L1 parts and lambda (Section III, L1) | `python3 l1_probe.py` | stdout | ~2 min |
@@ -76,7 +83,7 @@ The planners also run inside the devkit's own closed-loop simulation (`run_simul
 - Viewer: `sim/nuplan_official/nuboard.sh off_hae_planner_nr off_idm_planner_nr` starts the devkit's nuBoard on those experiments (one or several, to compare them) at http://localhost:5006: per scenario the map, ego, agents, our planned trajectory and the metrics, frame by frame. The runs already save what it needs. The own replay (`nuplan_replay.py`) has no viewer.
 - History: an earlier standalone bridge (`sim/official_nuplan_planner.py`, the devkit IDM's route path as reference, 161 scenarios of the challenge filter, Python 3.9) was merged into this wrapper and removed; its results stay in `sim/nuplan_results/official_161_standalone.json` and report section 9, produced before `lateral_entry_rows` (rerunning it once on the planner code after `lateral_entry_rows` gave HAE 20 at-fault scenarios (11 before) and no HAE 17 (15), one run each).
 
-- Results (2026-11-28, `official_results.json`, paper Section VI-E): official CLS-NR / CLS-R over 435 scenarios: PDM-Closed 0.942 / 0.935, async HAE 0.830 / 0.842, HAE 0.825 / 0.832, SSC 0.833 / 0.829, coupled without HAE 0.826 / 0.831, devkit IDM 0.795 / 0.805 (rerun 2026-11-29 after the code-review fixes). Our planners differ from each other by about 0.01 (bootstrap intervals include 0); the gap to PDM-Closed is mostly comfort (HAE's limits exceed nuPlan's thresholds) and drivable area in sharp turns.
+- Official CLS-NR / CLS-R over the same 435 mini scenarios (archive at `f6d3e91`): PDM-Closed 0.942 / 0.935, async HAE 0.831 / 0.842, sync HAE 0.826 / 0.831, SSC 0.833 / 0.829, no HAE 0.826 / 0.831, devkit IDM 0.794 / 0.805. With nominal comfort limits of +2.4/-4.05 m/s² and 4.13 m/s³, sync HAE scored 0.837 / 0.841 and no HAE 0.845 / 0.842. These are separate configurations, not Val14 scores or custom replay rates.
 
 ### Partial runs and provenance
 
@@ -124,7 +131,7 @@ Val14 is the tuPlan Garage `val14_split` (Dauner et al., CoRL 2023): a fixed lis
 - The decoupled baseline's AEB brakes at the same -8 m/s^2 as every other stop law (`planners.A_EMERGENCY`). In nuPlan windows without a map speed limit (11.9% of the 1,050), the desired speed is 1.05 x the ego's speed over the preceding second. The invariant checker exempts a step that ends at rest only if its entry speed can be removed within the step.
 - The full benchmark batch was rerun on `78f3458` (`L2_RATIO` 0.80, the low-speed brake scheduling of `fdb656a` and the reachability pre-check below): all six nuPlan configurations cover 1,050 windows across 64 logs each, and the paper tables, figures, [comparison report](hae_vs_ssc.md), and English and Chinese manuscripts were updated. In adversarial event F the L2 trigger ratio of 0.65 adopted L2 at 2.2 s and HAE collided (minimum center gap 0.27 m; the event is outside the certified safe set, SSC avoids it by changing lanes); with 0.80 L2 is adopted at 2.0 s and there is no collision (gap 4.4 m). The change was chosen after seeing F, raises HAE's lane changes in the main nuPlan setting from 40 to 61 windows (60 after the entry relaxation of 2026-11-29), and leaves the synthetic tables unchanged. G1 and G2 have no collisions.
 - The repair verification ran 341 unit tests: 332 passed in the main environment and the nine skipped devkit tests passed in `~/nuplan-env`. `sim/golden/baseline_78f3458.json` remains the historical regression reference, not a new baseline for the repaired code.
-- A failed async solve can continue a checked previous plan. The immediate-stop certificate applies only when straight-line L4 is actually executed under its stated assumptions. The brake switches to constant acceleration at the exact saturation time, even between sample times. The benchmark tables attributed to earlier revisions are historical measurements, not measurements of this change.
+- A failed async solve can continue a checked previous plan. The immediate-stop certificate applies only when straight-line L4 is actually executed under its stated assumptions. The brake switches to constant acceleration at the exact saturation time, even between sample times. The `e669530` batch includes that repair; older explicitly dated comparisons remain historical.
 
 ## Code map (`sim/`)
 
@@ -156,14 +163,14 @@ Val14 is the tuPlan Garage `val14_split` (Dauner et al., CoRL 2023): a fixed lis
   uses a fixed 100 ms delay by default for reproducibility; in the nuPlan replay, `--escape-ms 0` selects
   measured wall-clock time. Run timing scripts serially.
 - In the latest async synthetic rerun (50 episodes per scenario), A--E success was 100/100/100/100/92 percent
-  and mixed success was 100 percent. The highest scenario p99 was 21.5 ms and the maximum cycle was 32.0 ms.
-  The full-replay rerun on `714a3fb` (nine workers) measured async HAE at 9.6/52/180 ms p50/p99/max in the main setting (`analysis.json`); these are measurements on a loaded host, not real-time guarantees. A targeted L4 update now passes the reproduced low-speed case
+  and mixed success was 100 percent. The highest scenario p99 was 22.2 ms and the maximum cycle was 31.6 ms.
+  The `e669530` replay (nine workers) measured async HAE at 6.6/42/97 ms p50/p99/max in the main setting (`analysis.json`); these are host-dependent measurements, not real-time guarantees. A targeted L4 update passes the reproduced low-speed case
   (`v_s=3`, `v_l=0.8`, `a_l=0`): the bicycle replay stayed within 0.363 rad steering, 0.6 rad/s steering rate,
   and 0.763 friction utilization, with 0.080 m maximum lateral tracking error and a 6.53 m stop. The joint
   braking search is gated to low speed, meaningful lateral velocity, and near-zero entry lateral acceleration
   to avoid the stopping-distance regressions found in broader cases. This does not resolve L4 feasibility
   generally: other states and fallback paths are not steering-certified.  The straight-line stopping certificate also does not cover braking during lateral motion
   when lateral damping needs part of the acceleration budget.
-- A solve-time reachability pre-check (`TripleIntegrator.reach_envelope`, `corridor_unreachable`) returns `infeasible_fast` for a hard corridor that no plan of the frozen model can meet, instead of spending OSQP's iteration cap and the exact backstop. On the golden set it never rejected a corridor OSQP could have solved (0 of 1,679 hits). Skipping those solves changes OSQP's adaptive-rho and warm-start history, so results are not bit-identical to the earlier `04550e0` run: the exact-solve share fell from 12-14% to about 2% of the synchronous cycles, and in the main nuPlan setting only async HAE's all-contact count (7 to 8) and margin rate (6.0% to 5.8%) moved. The reported nuPlan numbers now come from the rerun on `714a3fb` (2026-11-29), where async HAE has 7 contacts again.
+- A solve-time reachability pre-check (`TripleIntegrator.reach_envelope`, `corridor_unreachable`) returns `infeasible_fast` for a hard corridor that no plan of the frozen model can meet. In the earlier golden check none of 1,679 rejected corridors was solvable by OSQP. Skipping those solves changes OSQP's adaptive-rho and warm-start history, so results need not be bit-identical between revisions. In the current main replay, 2.0% of no-HAE cycles and 2.2% of sync HAE cycles used the exact backstop.
 - `benchmark.rollout` executes the first planned state exactly (`X = lon_traj[0]`), so a planner must always plan
   from the state it is given; both the asynchronous planner and the SSC fallback check this.
