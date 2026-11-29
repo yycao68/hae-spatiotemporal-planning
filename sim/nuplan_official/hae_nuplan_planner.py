@@ -113,19 +113,22 @@ def _planner_class(variant: str, qp_limits: Optional[dict] = None):
     if not qp_limits:
         return cls
     limits = dict(qp_limits)
+    a_min = limits.pop("a_min", None)     # a solve argument, not a QP constructor one
 
     def __init__(self, model, *args, **kwargs):
         cls.__init__(self, model, *args, **kwargs)
         self.qp_comfort = make_qp(model, **{**cls.QP_KW, **limits})
 
     def _solve_candidates(self, *args, **kwargs):
+        if a_min is not None and len(args) < 6:
+            kwargs.setdefault("amin", a_min)    # nominal and L1 braking bound; L3 keeps A_EMERGENCY
         full, self.qp = self.qp, self.qp_comfort
         try:
             return cls._solve_candidates(self, *args, **kwargs)
         finally:
             self.qp = full
 
-    return type(cls.__name__ + "Comfort", (cls,), {"__init__": __init__, "COMFORT_LIMITS": limits,
+    return type(cls.__name__ + "Comfort", (cls,), {"__init__": __init__, "COMFORT_LIMITS": dict(qp_limits),
                                                    "_solve_candidates": _solve_candidates})
 
 
@@ -140,16 +143,18 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
 
     def __init__(self, variant: str = "hae", map_radius: float = 50.0,
                  d0: float = R.DEFAULT_D0, escape_ms: float = R.ESCAPE_MS_DEFAULT,
-                 comfort_a_max: Optional[float] = None, comfort_j_max: Optional[float] = None):
+                 comfort_a_max: Optional[float] = None, comfort_j_max: Optional[float] = None,
+                 comfort_a_min: Optional[float] = None):
         super().__init__(map_radius)
         if variant not in _VARIANTS:
             raise ValueError(f"variant must be one of {_VARIANTS}, got {variant!r}")
-        if (comfort_a_max, comfort_j_max) != (None, None) and variant not in _COMFORT_VARIANTS:
+        if (comfort_a_max, comfort_j_max, comfort_a_min) != (None, None, None) and variant not in _COMFORT_VARIANTS:
             raise ValueError(f"comfort limits are implemented for {_COMFORT_VARIANTS}, not {variant!r}")
         self._variant = variant
         self._d0, self._escape_ms = d0, escape_ms
         self._qp_limits = {key: float(val) for key, val in
-                           (("a_max", comfort_a_max), ("j_max", comfort_j_max)) if val is not None}
+                           (("a_max", comfort_a_max), ("j_max", comfort_j_max), ("a_min", comfort_a_min))
+                           if val is not None}
 
     def __getstate__(self):
         """The simulation log pickles the planner; solver objects (OSQP, Clarabel)
@@ -221,10 +226,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                               self._end_heading(xy_fwd, first=False))
         # signed curvature of the reference line (left turn > 0), lightly smoothed:
         # the Frenet conversion below needs it
-        psi = np.unwrap(np.arctan2(self._ref.T[:, 1], self._ref.T[:, 0]))
-        kappa = np.gradient(psi, self._ref.s)
-        w = 5
-        self._kappa = np.convolve(np.pad(kappa, w, mode="edge"), np.ones(2 * w + 1) / (2 * w + 1), "valid")
+        self._kappa = R.ref_curvature(self._ref)
         # red lights: start station of every lane connector on the centerline
         self._connector_s = {}
         for ln, k in lanes:
@@ -403,6 +405,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                                allow_lane_change=self._allow_lc(X_lon[0], v_des),
                                sim_T=R.SIM_T, desired_speed=v_des, min_avg_speed=0.0)
         scn.ref, scn.sgn = self._ref, self._sgn
+        scn.curvature = R.curvature_function(self._ref, self._sgn)   # centripetal term of the budget
         scn.home_lane, scn.home_since = self._home.lane, self._home.since
         tic = time.perf_counter()
         t_view = tic

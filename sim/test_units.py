@@ -481,6 +481,34 @@ class QPBackends(unittest.TestCase):
                     plans.append(X)
             np.testing.assert_allclose(plans[0][3], plans[1][3], atol=0.05)
 
+    def test_centripetal_offset_shifts_bounds_only_and_binds_the_budget(self):
+        from types import SimpleNamespace
+        from coupled_planner import CoupledQP, DirectCoupledOSQP, centripetal_offsets, A_BUDGET, CENTRIPETAL_MAX
+        from common import budget_norm
+        x0 = np.array([0., 15., 0., 0., 0., 0.])
+        self.assertTrue(np.all(centripetal_offsets(SimpleNamespace(), x0[:3], MODEL) == 0.))
+        scn = SimpleNamespace(curvature=lambda s: np.full_like(s, 0.03))       # 33 m radius
+        c = centripetal_offsets(scn, x0[:3], MODEL)
+        self.assertEqual(c[0], CENTRIPETAL_MAX)                               # 6.75 capped at 6
+        # a corridor that forces hard braking: the budget binds on a_s together with c
+        ub = np.full(40, 1e4); ub[:10] = 24.0                                 # just feasible from 15 m/s
+        lb = np.full(40, -1e4)
+        plans = []
+        for cls in (DirectCoupledOSQP, CoupledQP):
+            with self.subTest(backend=cls.__name__):
+                qp = cls(MODEL)
+                X0, _, _ = qp.solve(x0, lb, ub, 0., 15., amin=-8.)
+                self.assertGreater(np.max(budget_norm(X0[2], X0[5] + c)), A_BUDGET + 0.05)   # old rows: violated
+                matrix = qp.A.copy() if isinstance(qp, DirectCoupledOSQP) else None
+                qp.alat_offset = c
+                X, status, _ = qp.solve(x0, lb, ub, 0., 15., amin=-8.)
+                self.assertIsNotNone(X, status)
+                if matrix is not None:                                         # only vectors change
+                    self.assertEqual((qp.A != matrix).nnz, 0)
+                self.assertTrue(np.all(budget_norm(X[2], X[5] + c) <= A_BUDGET + 5e-3))
+                plans.append(X)
+        np.testing.assert_allclose(plans[0][0], plans[1][0], atol=0.1)
+
     def test_accel_floor_relaxes_only_below_comfort(self):
         from coupled_planner import accel_floor
         np.testing.assert_array_equal(accel_floor(-2., -5., 5., 0.2, 4), np.full(4, -5.))

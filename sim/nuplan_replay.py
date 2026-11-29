@@ -285,6 +285,22 @@ class RefLine:
 # --------------------------------------------------------------------------- #
 #  Agents
 # --------------------------------------------------------------------------- #
+def ref_curvature(ref, half_window=5):
+    """Signed curvature of a RefLine (left turns > 0) per grid point, from the
+    tangent angle, lightly smoothed (moving average over 2 * half_window + 1 points).
+    The planners take it in their own lateral convention (multiplied by sgn)."""
+    psi = np.unwrap(np.arctan2(ref.T[:, 1], ref.T[:, 0]))
+    kappa = np.gradient(psi, ref.s)
+    w = half_window
+    return np.convolve(np.pad(kappa, w, mode="edge"), np.ones(2 * w + 1) / (2 * w + 1), "valid")
+
+
+def curvature_function(ref, sgn):
+    """Station -> curvature in the planner frame, for coupled_planner.centripetal_offsets."""
+    kappa = sgn * ref_curvature(ref)
+    return lambda s: np.interp(np.asarray(s, float), ref.s, kappa)
+
+
 def sl_extent(L, W, dpsi):
     """Half extents (along s, along l) of an L x W box rotated by dpsi relative
     to the reference line. A turning or angled long vehicle reaches much further
@@ -706,6 +722,8 @@ def build_window(log, t0, lmap, agents_mode, pred):
                          allow_lane_change=bool(allow_lc), sim_T=SIM_T, desired_speed=v_des,
                          min_avg_speed=8.0 if allow_lc else 0.0)
     scn.ref, scn.sgn = ref, sgn
+    # centripetal term of the shared budget (coupled planners; reference-line curvature)
+    scn.curvature = curvature_function(ref, sgn)
     tk = np.arange(1, int(SIM_T / DT_EXEC) + 1) * DT_EXEC
     yaw_u = np.unwrap(yaw)
     meta = dict(t0=t0, turn_deg=float(turn), n_agents=len(agents), virtual_stops=len(stops),

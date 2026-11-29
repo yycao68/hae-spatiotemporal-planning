@@ -5,3 +5,4 @@ hae_planner:
   map_radius: 50.0
   comfort_a_max: null   # nominal QP acceleration bound [m/s^2]; null = 3.0 (nuPlan comfort limit 2.4)
   comfort_j_max: null   # nominal QP longitudinal jerk bound [m/s^3]; null = 5.0 (nuPlan comfort limit 4.13)
+  comfort_a_min: null   # nominal QP braking bound [m/s^2]; null = -5.0 (nuPlan comfort limit -4.05)

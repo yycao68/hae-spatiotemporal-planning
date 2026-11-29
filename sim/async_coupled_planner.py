@@ -32,7 +32,7 @@ import time
 import numpy as np
 
 
-from coupled_planner import (make_qp, CoupledSingleStageHAE, _split, A_EMERGENCY, coupled_brake,
+from coupled_planner import (make_qp, CoupledSingleStageHAE, _split, A_EMERGENCY, coupled_brake, set_centripetal,
                              merge_topology, road_clear, solve_footprint_consistent)
 from scenarios import (shifted_plan_if_safe, homotopy_builders, build_homotopy, nearest_lane, corridor_lane, reach_max,
                        EGO_LANE, ADJ_LANE)
@@ -179,6 +179,7 @@ class CoupledAsyncHAE:
 
     def plan(self, scn, X0_lon, X0_lat, t0):
         t_start = time.perf_counter()
+        set_centripetal(self, scn, X0_lon)
         self._cycle = getattr(self, "_cycle", 0) + 1
         lon, lat, info = self._plan(scn, X0_lon, X0_lat, t0)
         # a 'hold_prev' that replays a BRAKE plan (from hold_brake / escape_brake /

@@ -30,7 +30,7 @@ METRICS = MULTIPLIERS + ["time_to_collision_within_bound", "ego_progress_along_e
                          "speed_limit_compliance", "ego_is_comfortable"]
 
 
-ABLATION = re.compile(r"off_((?:no_)?hae_planner_c[\d.]+_[\d.]+)_(nr|r)")
+ABLATION = re.compile(r"off_((?:no_)?hae_planner_c[\d.]+_[\d.]+(?:_m[\d.]+)?)_(nr|r)")   # c<a_max>_<j_max>[_m<|a_min|>]
 
 
 def run_keys():

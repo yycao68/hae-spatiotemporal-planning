@@ -5,7 +5,8 @@
 #              async_hae_planner | no_hae_planner | ssc_planner
 #   challenge: closed_loop_nonreactive_agents | closed_loop_reactive_agents
 # Comfort-limit ablation: append planner.hae_planner.comfort_a_max=2.2 planner.hae_planner.comfort_j_max=4.0
-# (hae_planner and no_hae_planner only), experiment name off_hae_planner_c2.2_4.0_nr.
+# (hae_planner and no_hae_planner only), experiment name off_hae_planner_c2.2_4.0_nr; with
+# planner.hae_planner.comfort_a_min=-4.05 as well: off_hae_planner_c2.4_4.13_m4.05_nr (nuPlan's comfort thresholds).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PLANNER="$1"; CHALLENGE="$2"; NAME="$3"; shift 3

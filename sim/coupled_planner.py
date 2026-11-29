@@ -137,7 +137,7 @@ def axis_lateral_box(a_lon_floor=5.0):
     return min(float(budget_room(a_lon_floor)), steering_caps(np.zeros(6), 0.0, 8.0)[0])
 
 
-def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=0.0, true=None):
+def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=0.0, true=None, c0=0.0):
     """(floor, ceiling, budget, lateral cap) per state k = 0..N1-1. With margin > 0
     the nominal limits are moved inward by margin for k >= 1, inside the same
     jerk-limited entry envelopes (still reachable from x0); k = 0 (the fixed entry
@@ -150,13 +150,14 @@ def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=
     k = np.arange(N1)
     floor = accel_floor(a0, amin + margin, j_max, dt, N1)
     ceil = accel_ceiling(a0, a_max - margin, j_max, dt, N1)
-    budget = budget_cap(a0, al0, j_max, jlat_cap, dt, N1, A_BUDGET - margin)
+    # c0: centripetal offset at the entry (centripetal_offsets), part of the true lateral acceleration
+    budget = budget_cap(a0, al0 + c0, j_max, jlat_cap, dt, N1, A_BUDGET - margin)
     lat = np.maximum(np.maximum(alat_cap - margin, 0.0), abs(al0) - jlat_cap * dt * k)
     if margin:
         # true: the caller's already computed true bounds (each solve computes
         # them for the acceptance check; recomputing them here was a third pass)
         if true is None:
-            true = dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1)
+            true = dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, c0=c0)
         for tight, base in zip((floor, ceil, budget, lat), true):
             tight[0] = base[0]
     return floor, ceil, budget, lat
@@ -224,6 +225,41 @@ def lateral_entry_rows(x0_6, lat_cap, jlat_cap, dt, N, floor=None, j_max=5.0):
     return lo, hi, excess
 
 
+CENTRIPETAL_MAX = 6.0         # m/s^2: cap of |c_k| (below A_BUDGET, so the budget rows stay feasible)
+
+
+def centripetal_offsets(scn, X0_lon, model):
+    """(N+1,) centripetal lateral acceleration c_k = kappa(s_k) v_k^2 along the
+    constant-speed extrapolation of the current state (s_k = s0 + v0 k dt, v_k = v0),
+    for a scenario that provides `curvature` (signed reference-line curvature as a
+    function of station, in the planner's lateral convention); zeros otherwise.
+
+    The shared budget of eq. (coupledqp) bounds the Frenet accelerations; on a
+    curved reference the vehicle's lateral acceleration is about l'' + kappa s'^2.
+    Adding c_k to the lateral acceleration of the budget rows shifts only their
+    bounds (the matrix is unchanged). The current speed is used for every step, so
+    a plan that slows for the curve is held to the entry speed's centripetal demand
+    (conservative); |c_k| is capped at CENTRIPETAL_MAX so that the rows stay
+    feasible when the entry speed is too high for the curve (the desired speed's
+    curvature limit is what slows the ego there)."""
+    kappa = getattr(scn, "curvature", None)
+    N, dt = model.N, model.dt
+    if kappa is None:
+        return np.zeros(N + 1)
+    s0, v0 = float(X0_lon[0]), max(0.0, float(X0_lon[1]))
+    stations = s0 + v0 * dt * np.arange(N + 1)
+    c = np.asarray(kappa(stations), float) * v0 ** 2
+    return np.clip(c, -CENTRIPETAL_MAX, CENTRIPETAL_MAX)
+
+
+def set_centripetal(planner, scn, X0_lon):
+    """Set the centripetal offsets of every QP the planner solves this cycle."""
+    c = centripetal_offsets(scn, X0_lon, planner.m)
+    for qp in (getattr(planner, "qp", None), getattr(planner, "qp_comfort", None)):
+        if qp is not None and hasattr(qp, "alat_offset"):
+            qp.alat_offset = c
+
+
 def road_clear(scn, t0, ego_s, ego_l, clear_lat, clear_range):
     """Clear-road test of the L1 watchdog: no obstacle ahead within clear_range
     that is laterally closer than clear_lat (stop lines block every lane)."""
@@ -280,6 +316,8 @@ class CoupledQP:
         self.amin = cp.Parameter(N + 1, nonpos=True)
         self.amax = cp.Parameter(N + 1, nonneg=True)
         self.budget = cp.Parameter(N + 1, nonneg=True)
+        self.alat_off = cp.Parameter(N + 1)             # centripetal offset of a_l (set_centripetal)
+        self.alat_offset = np.zeros(N + 1)
         self.c_hae = cp.Parameter(N)                    # HAE linear cost on station
         self.alat_abs_max = cp.Parameter(N + 1, nonneg=True)    # steering-angle feasibility cap per state
         self.s_min_tail = cp.Parameter(max(N - k_hard, 1))      # whole-horizon lower bound on the soft tail
@@ -297,8 +335,9 @@ class CoupledQP:
             self.X[2] >= self.amin, self.X[2] <= self.amax,
             cp.abs(self.X[5]) <= self.alat_abs_max,
             # shared budget: regular octagon inscribed in the friction circle
-            cp.abs(self.X[2]) + OCT_T * cp.abs(self.X[5]) <= self.budget,
-            OCT_T * cp.abs(self.X[2]) + cp.abs(self.X[5]) <= self.budget]
+            # on the true lateral acceleration a_l + kappa v^2 (centripetal_offsets)
+            cp.abs(self.X[2]) + OCT_T * cp.abs(self.X[5] + self.alat_off) <= self.budget,
+            OCT_T * cp.abs(self.X[2]) + cp.abs(self.X[5] + self.alat_off) <= self.budget]
         cost = 0
         for k in range(N):
             # DPP-safe tracking: square(var) - 2*param*var (drop param^2 constant).
@@ -434,8 +473,10 @@ class CoupledQP:
             j_max=self.j_max, dt=self.m.dt)
         self.jl_abs_max.value = jlat_cap
         args = (x0_6, amin, self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
-        self._bounds_true = dynamic_bounds(*args)
-        self._bounds_tight = dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._bounds_true)
+        c0 = float(self.alat_offset[0])
+        self.alat_off.value = np.asarray(self.alat_offset, float)
+        self._bounds_true = dynamic_bounds(*args, c0=c0)
+        self._bounds_tight = dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._bounds_true, c0=c0)
         self._set_bounds(self._bounds_tight)
         self.lat_lo.value, self.lat_hi.value, self.head_ex.value = lateral_entry_rows(
             x0_6, self._bounds_true[3], jlat_cap, self.m.dt, N,
@@ -552,6 +593,8 @@ class DirectCoupledOSQP:
                 add(co, 0.0, 0.0)
         self.r_accel = []
         self.r_budget = []                    # 8 octagon rows per step (budget_norm <= budget)
+        self.budget_lcoef = []                # each budget row's coefficient on a_l (centripetal shift)
+        self.alat_offset = np.zeros(N + 1)    # centripetal offset per state (set_centripetal)
         self.r_lat_accel = []
         self.r_lat_jerk = []
         self.r_speed0 = r                     # k = 0 speed row (relaxed to the entry, solve())
@@ -566,6 +609,7 @@ class DirectCoupledOSQP:
                 for sl in (1.0, -1.0):
                     add([(xi(k) + 2, sa), (xi(k) + 5, OCT_T * sl)], -np.inf, A_BUDGET)
                     add([(xi(k) + 2, OCT_T * sa), (xi(k) + 5, sl)], -np.inf, A_BUDGET)
+                    self.budget_lcoef += [OCT_T * sl, sl]
             if k == N:
                 break
             add([(ui(k) + 0, 1.0)], -j_max, j_max)
@@ -597,6 +641,7 @@ class DirectCoupledOSQP:
         self.u[np.isposinf(self.u)] = self.OSQP_INF
         self.r_accel = np.array(self.r_accel, int)
         self.r_budget = np.array(self.r_budget, int)
+        self.budget_lcoef = np.array(self.budget_lcoef, float)
         self.r_lat_accel = np.array(self.r_lat_accel, int)
         self.r_lat_jerk = np.array(self.r_lat_jerk, int)
         self.r_lat_pos = np.array(self.r_lat_pos, int)
@@ -634,7 +679,8 @@ class DirectCoupledOSQP:
     def _apply_rows(self, l, u, bounds):
         floor, ceil, budget, lat = bounds
         l[self.r_accel] = floor; u[self.r_accel] = ceil
-        u[self.r_budget] = np.repeat(budget, 8)
+        # budget rows on the true lateral acceleration a_l + c_k: a bound shift only
+        u[self.r_budget] = np.repeat(budget, 8) - self.budget_lcoef * np.repeat(self.alat_offset, 8)
         l[self.r_lat_accel] = -lat; u[self.r_lat_accel] = lat
 
     def _residual_ok(self, X, s_lb, s_ub, xr=None):
@@ -693,8 +739,9 @@ class DirectCoupledOSQP:
             x0_6, ref_v, self.jl_nominal, amin=amin, j_max=self.j_max, dt=self.m.dt)
         l[self.r_lat_jerk] = -jlat_cap; u[self.r_lat_jerk] = jlat_cap
         args = (x0_6, amin, self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
-        self._true_rows = dynamic_bounds(*args)          # the acceptance check's rows
-        self._apply_rows(l, u, dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._true_rows))
+        c0 = float(self.alat_offset[0])
+        self._true_rows = dynamic_bounds(*args, c0=c0)   # the acceptance check's rows
+        self._apply_rows(l, u, dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._true_rows, c0=c0))
         lat_lo, lat_hi, head_ex = lateral_entry_rows(x0_6, self._true_rows[3], jlat_cap, self.m.dt, N,
                                                      floor=self._true_rows[0], j_max=self.j_max)
         l[self.r_lat_pos] = lat_lo; u[self.r_lat_pos] = lat_hi
@@ -783,6 +830,7 @@ class DirectCoupledOSQP:
             self._bk = bk
         # straight to the exact solver: the CVXPY-OSQP stage re-ran the QP the
         # direct OSQP fast path had just failed (fourteenth code review)
+        self._bk.alat_offset = self.alat_offset       # the same centripetal offsets
         Xb, st, _ = self._bk.solve(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, s_lb_hard,
                                    exact_only=True)
         self.obj_val = self._bk.obj_val
@@ -977,6 +1025,7 @@ class CoupledSingleStage:
     def plan(self, scn, X0_lon, X0_lat, t0):
         t_start = time.perf_counter()
         ego_s = X0_lon[0]
+        set_centripetal(self, scn, X0_lon)
         x6 = self._x6(X0_lon, X0_lat)
         # L1 only RAISES a stale (too low) speed intent to L1_VREF; it never caps a
         # valid one (before 2026-11-22 an L1 activation pinned v_des at 5 m/s for
