@@ -421,6 +421,8 @@ class Predicted:
 
     def __init__(self, s, v, a, l, ldot, L, t_now, W=2.0, dpsi=0.0, ahead=True):
         self.s0, self.v0, self.a0, self.l0, self.ldot = s, v, a, l, ldot
+        self.L, self.W = L, W
+        self.dpsi = dpsi
         hl, self.half_w = sl_extent(L, W, dpsi)
         self.hold_length = EGO_L / 2 + hl
         self.sh = _shift(2 * hl, ahead)
@@ -457,6 +459,8 @@ class OraclePred:
     def __init__(self, agent, dpsi=0.0, ahead=True, t_now=0.0):
         self.a = agent
         self.t_now = t_now
+        self.L, self.W = agent.L, agent.W
+        self.dpsi = dpsi
         self.reactive_state = agent.sim if agent.reactive else None
         hl, self.half_w = sl_extent(agent.L, agent.W, dpsi)
         self.hold_length = EGO_L / 2 + hl
@@ -1040,8 +1044,10 @@ def make_planners(names):
     from async_coupled_planner import CoupledAsyncHAE
     from ssc_planner import SSCPlanner
     from planners import DecoupledBaseline
+    from nuplan_official_baselines import IDMPlannerAdapter, SimplePlannerAdapter
     allp = {"decoupled": DecoupledBaseline, "no_hae": CoupledSingleStage,
-            "hae": CoupledSingleStageHAE, "async_hae": CoupledAsyncHAE, "ssc": SSCPlanner}
+            "hae": CoupledSingleStageHAE, "async_hae": CoupledAsyncHAE, "ssc": SSCPlanner,
+            "simple_planner": SimplePlannerAdapter, "idm_planner": IDMPlannerAdapter}
     return {k: allp[k] for k in names}
 
 

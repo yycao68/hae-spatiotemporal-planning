@@ -1659,6 +1659,44 @@ class ReachEnvelope(unittest.TestCase):
 
 
 class ReplayHelpers(unittest.TestCase):
+    def test_official_nuplan_baselines_are_selectable(self):
+        import nuplan_replay as replay
+        from nuplan_official_baselines import IDMPlannerAdapter, SimplePlannerAdapter
+        planners = replay.make_planners(["simple_planner", "idm_planner"])
+        self.assertIs(planners["simple_planner"], SimplePlannerAdapter)
+        self.assertIs(planners["idm_planner"], IDMPlannerAdapter)
+
+    def test_official_baseline_adapters_follow_custom_replay_contract(self):
+        import nuplan_replay as replay
+        from nuplan_official_baselines import (
+            IDMPlannerAdapter, SimplePlannerAdapter, _load_official_api,
+        )
+        try:
+            _load_official_api()
+        except RuntimeError as exc:
+            self.skipTest(str(exc))
+
+        ref = replay.RefLine(np.array([[0., 0.], [10., 0.], [300., 0.]]), 0., 0.)
+        def replay_scene(obstacles):
+            result = Scenario("official-planner-test", 0., 10., obstacles, False,
+                              sim_T=8., desired_speed=15.)
+            result.ref, result.sgn = ref, 1.
+            return result
+
+        lon0, lat0 = np.array([0., 10., 0.]), np.zeros(3)
+        simple = SimplePlannerAdapter(MODEL, v_des=15.).plan(replay_scene([]), lon0, lat0, 0.)
+        free = IDMPlannerAdapter(MODEL, v_des=15.).plan(replay_scene([]), lon0, lat0, 0.)
+        lead = replay.Predicted(25., 0., 0., 0., 0., 4.5, 0., W=2., dpsi=0.)
+        following = IDMPlannerAdapter(MODEL, v_des=15.).plan(replay_scene([lead]), lon0, lat0, 0.)
+
+        for lon, lat, info in (simple, free, following):
+            self.assertEqual(lon.shape, (MODEL.N, 3))
+            self.assertEqual(lat.shape, (MODEL.N, 3))
+            self.assertTrue(np.all(np.isfinite(lon)))
+            self.assertTrue(np.all(np.isfinite(lat)))
+            self.assertIn("latency_ms", info)
+        self.assertLess(following[0][0, 1], free[0][0, 1])
+
     def test_noncanonical_replay_requires_output(self):
         from unittest.mock import patch
         import nuplan_replay as replay
