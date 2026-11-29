@@ -862,6 +862,7 @@ def replay(planner, scn, meta):
     faults, rear, other = [], None, None
     in_contact = set()          # agents overlapping the ego at the previous sample
     min_gap, min_ttc = np.inf, np.inf
+    min_gap_event, min_ttc_event = None, None
     statuses, bk_ms = [], []
     qp = getattr(planner, "qp", None)
     n_bk = [0]
@@ -978,16 +979,31 @@ def replay(planner, scn, meta):
                     continue
                 g = lead_clearance(scn.ref, s_e, l_e, ego_h, s_o, l_o, pose[1], a)
                 if np.isfinite(g):
+                    ttc = (g / (v_e - v_o)
+                           if g > 0 and v_e - v_o > TTC_CLOSING_MIN else None)
+                    new_gap_min = g >= 0.0 and g < min_gap
+                    new_ttc_min = ttc is not None and ttc < min_ttc
+                    event = None
+                    if new_gap_min or new_ttc_min:
+                        ego_lane, agent_lane = nearest_lane(l_e), nearest_lane(l_o)
+                        event = dict(
+                            t=round(tau, 2), gap=float(g),
+                            ttc=None if ttc is None else float(ttc), category=a.cat,
+                            ds=float(s_o - s_e), dl=float(l_o - l_e),
+                            l_ego=float(l_e), l_agent=float(l_o),
+                            ego_lane=float(ego_lane), agent_lane=float(agent_lane),
+                            ego_between_lanes=bool(abs(l_e - ego_lane) > 0.5),
+                            v_ego=float(v_e), v_agent=float(v_o))
                     # the margin metric is about a LEAD: a box that already overlaps
                     # the ego longitudinally (g < 0) is a contact, judged by the
                     # footprint test below. Before 2026-11-26 such overlaps --
                     # mostly non-reactive logged vehicles driving into a slower ego
                     # from behind or the side -- entered min_gap at about -5 m and
                     # made up most margin violations of the coupled planners.
-                    if g >= 0.0:
-                        min_gap = min(min_gap, g)
-                    if g > 0 and v_e - v_o > TTC_CLOSING_MIN:
-                        min_ttc = min(min_ttc, g / (v_e - v_o))
+                    if new_gap_min:
+                        min_gap, min_gap_event = g, event.copy()
+                    if new_ttc_min:
+                        min_ttc, min_ttc_event = ttc, event.copy()
                 # footprint test in the world frame (oriented boxes)
                 if not obb_overlap(ego_c, ego_h, EGO_L, EGO_W,
                                                    pose[0], pose[1], a.L, a.W):
@@ -1047,7 +1063,8 @@ def replay(planner, scn, meta):
                 other_contact=other is not None, other_info=other, min_gap=float(min_gap),
                 stop_violation=stop_viol is not None, stop_info=stop_viol,
                 hold_brake_cycles=int(n_hold_brake), aeb_cycles=int(n_aeb), standstill_l4_cycles=int(n_standstill),
-                min_ttc=float(min_ttc), statuses=statuses[skip:], backstop_ms=bk_ms,
+                min_ttc=float(min_ttc), margin_min_gap_event=min_gap_event,
+                margin_min_ttc_event=min_ttc_event, statuses=statuses[skip:], backstop_ms=bk_ms,
                 progress=float(s_hist[-1] / es[-1]) if es[-1] > 5.0 else None,
                 s_end=float(s_hist[-1]), s_err_end=float(s_hist[-1] - es[-1]),
                 v_rmse=float(np.sqrt(np.mean((v_hist - ev) ** 2))),
