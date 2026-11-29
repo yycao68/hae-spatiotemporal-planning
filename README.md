@@ -70,6 +70,8 @@ The planners also run inside the devkit's own closed-loop simulation (`run_simul
 - Viewer: `sim/nuplan_official/nuboard.sh off_hae_planner_nr off_idm_planner_nr` starts the devkit's nuBoard on those experiments (one or several, to compare them) at http://localhost:5006: per scenario the map, ego, agents, our planned trajectory and the metrics, frame by frame. The runs already save what it needs. The own replay (`nuplan_replay.py`) has no viewer.
 - History: an earlier standalone bridge (`sim/official_nuplan_planner.py`, the devkit IDM's route path as reference, 161 scenarios of the challenge filter, Python 3.9) was merged into this wrapper and removed; its results stay in `sim/nuplan_results/official_161_standalone.json` and report section 9, produced before `lateral_entry_rows` (rerunning it once on the planner code after `lateral_entry_rows` gave HAE 20 at-fault scenarios (11 before) and no HAE 17 (15), one run each).
 
+- Results (2026-11-28, `official_results.json`, paper Section VI-E): official CLS-NR / CLS-R over 435 scenarios: PDM-Closed 0.942 / 0.935, async HAE 0.836 / 0.843, HAE 0.831 / 0.833, SSC 0.833 / 0.829, coupled without HAE 0.824 / 0.833, devkit IDM 0.795 / 0.805. Our planners differ from each other by about 0.01 (bootstrap intervals include 0); the gap to PDM-Closed is mostly comfort (HAE's limits exceed nuPlan's thresholds) and drivable area in sharp turns.
+
 ### Partial runs and provenance
 
 - A partial nuPlan replay needs its own output, e.g. `python3 nuplan_replay.py --logs 1 --out /tmp/replay-smoke.json`. Analyse it with `python3 nuplan_analysis.py /tmp/replay-smoke.json`; add `--out /tmp/analysis-smoke.json` to save that summary. Running analysis without input arguments updates the canonical report.
