@@ -37,6 +37,7 @@ host, its load and the solver versions; run one timing script at a time.
 | Lemmas 1-2, Theorem 1 numbers, Fig. 3 (L4 stopping envelope and safe set) | `python3 reachability.py` | stdout, `figs/reach_combined.png` | seconds |
 | Robustness map of the cut-in family (1632 cells) and SSC box-duration check | First `python3 robustness_map.py --workers 9` to regenerate the grid and figure; then `python3 robustness_map.py --workers 9 --ssc-boxes 0.2 0.4 1.0` to check the saved grid | `robustness_map.json`, `figs/robustness_map.png` | ~35 min (9 workers) |
 | Threshold sensitivity (Section "Threshold sensitivity", 36 configurations) | `python3 threshold_sensitivity.py --workers 16` | `threshold_sensitivity.json` | ~20 min (16 workers, M5 Pro; ~5 h with 9 workers on a loaded older host) |
+| 100-episode benchmark at +-20 % and +-30 %, 100-episode mixed set with oracle, extended comfort metrics (RMS and lateral jerk, lateral acceleration, steering rate) | `python3 comfort_study.py --workers 9` | `comfort_study.json` | ~4 min (9 workers) |
 | L3 cut-in severity sweep | `python3 l3_sweep.py --n-mc 12` | stdout | ~20 min |
 | Bicycle closed-loop replay | `python3 bicycle_closed_loop.py` | `bicycle_closed_loop.json` | minutes |
 | Lane-change steering / tire numbers | `python3 -c "from bicycle import run_lane_change; ..."` (see `bicycle.py`) | stdout | seconds |

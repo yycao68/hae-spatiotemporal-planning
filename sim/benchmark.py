@@ -68,7 +68,7 @@ def rollout(planner, scn):
     X_lat = np.array([EGO_LANE, 0.0, 0.0])
     n_steps = int(scn.sim_T / DT_EXEC)
 
-    lon_hist, lat_hist, v_hist, a_hist, alat_hist = [], [], [], [], []
+    lon_hist, lat_hist, v_hist, a_hist, alat_hist, vlat_hist = [], [], [], [], [], []
     latencies = []
     collided = False
     min_gap = np.inf
@@ -83,6 +83,7 @@ def rollout(planner, scn):
     # to J_ACT = 8, so the reported peak jerk could never exceed 8 and the ISO
     # input was a lagged signal the vehicle never had.
     a0, v0 = float(X_lon[2]), float(X_lon[1])
+    X_lat0 = X_lat.copy()
 
     t = 0.0
     for step in range(n_steps):
@@ -130,7 +131,7 @@ def rollout(planner, scn):
 
         a_rec = float(X_lon[2])
         lon_hist.append(X_lon[0]); v_hist.append(X_lon[1]); a_hist.append(a_rec)
-        lat_hist.append(X_lat[0]); alat_hist.append(X_lat[2])
+        lat_hist.append(X_lat[0]); vlat_hist.append(X_lat[1]); alat_hist.append(X_lat[2])
 
     v_hist = np.array(v_hist); a_hist = np.array(a_hist); alat_hist = np.array(alat_hist)
     avg_speed = float(np.mean(v_hist))
@@ -148,6 +149,9 @@ def rollout(planner, scn):
         min_gap=float(min_gap),
         s_hist=np.array(lon_hist), v_hist=v_hist, a_hist=a_hist,
         l_hist=np.array(lat_hist),
+        # lateral speed / acceleration, entry state first (comfort_study.py)
+        vlat_hist=np.r_[float(X_lat0[1]), vlat_hist], alat_hist=np.r_[float(X_lat0[2]), alat_hist],
+        a0=a0, v0=v0,
     )
 
 
