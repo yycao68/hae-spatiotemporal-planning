@@ -5,14 +5,18 @@
    "no_hae": 8,
    "hae": 4,
    "async_hae": 4,
-   "ssc": 8
+   "ssc": 8,
+   "simple_planner": 181,
+   "idm_planner": 8
   },
   "contact_windows": {
-   "decoupled": 115,
+   "decoupled": 114,
    "no_hae": 11,
    "hae": 7,
    "async_hae": 7,
-   "ssc": 12
+   "ssc": 12,
+   "simple_planner": 186,
+   "idm_planner": 13
   },
   "paired": {
    "hae-no_hae": {
@@ -76,6 +80,36 @@
     ]
    }
   },
+  "at_fault_events": {
+   "decoupled": {
+    "all": 188,
+    "genuine": 70
+   },
+   "no_hae": {
+    "all": 16,
+    "genuine": 13
+   },
+   "hae": {
+    "all": 8,
+    "genuine": 4
+   },
+   "async_hae": {
+    "all": 8,
+    "genuine": 4
+   },
+   "ssc": {
+    "all": 13,
+    "genuine": 8
+   },
+   "simple_planner": {
+    "all": 400,
+    "genuine": 393
+   },
+   "idm_planner": {
+    "all": 13,
+    "genuine": 8
+   }
+  },
   "fault_kinds": {
    "decoupled": {
     "ahead": 8,
@@ -93,6 +127,13 @@
    },
    "ssc": {
     "ahead": 8
+   },
+   "simple_planner": {
+    "ahead": 160,
+    "mid_lc": 21
+   },
+   "idm_planner": {
+    "ahead": 8
    }
   },
   "margin_violations": {
@@ -102,7 +143,9 @@
     "no_hae": 11,
     "hae": 30,
     "async_hae": 29,
-    "ssc": 17
+    "ssc": 17,
+    "simple_planner": 98,
+    "idm_planner": 13
    },
    "lane_change_not_allowed": {
     "windows": 648,
@@ -110,13 +153,15 @@
     "no_hae": 34,
     "hae": 32,
     "async_hae": 33,
-    "ssc": 32
+    "ssc": 32,
+    "simple_planner": 169,
+    "idm_planner": 35
    }
   },
   "own_lane_changes": {
    "decoupled": {
-    "n": 170,
-    "with_violation": 77
+    "n": 169,
+    "with_violation": 76
    },
    "no_hae": {
     "n": 0,
@@ -133,14 +178,22 @@
    "ssc": {
     "n": 85,
     "with_violation": 7
+   },
+   "simple_planner": {
+    "n": 137,
+    "with_violation": 66
+   },
+   "idm_planner": {
+    "n": 0,
+    "with_violation": 0
    }
   },
   "jerk_progress": {
    "decoupled": {
-    "jerk_p50": 7.999999999999999,
-    "jerk_p99": 8.000000000000007,
-    "progress_p50": 0.9091062738472011,
-    "progress_p10": 0.3567949680228788
+    "jerk_p50": 8.0,
+    "jerk_p99": 8.000000000000002,
+    "progress_p50": 0.9091062738459973,
+    "progress_p10": 0.3575348466604046
    },
    "no_hae": {
     "jerk_p50": 4.147005785498254,
@@ -150,21 +203,33 @@
    },
    "hae": {
     "jerk_p50": 4.636719215210569,
-    "jerk_p99": 8.000000000000007,
+    "jerk_p99": 8.0,
     "progress_p50": 1.0750061921894567,
-    "progress_p10": 0.702298583440514
+    "progress_p10": 0.7022985834405107
    },
    "async_hae": {
     "jerk_p50": 4.622601515116403,
-    "jerk_p99": 8.000000000000007,
+    "jerk_p99": 8.000000000000002,
     "progress_p50": 1.0735370802181574,
-    "progress_p10": 0.702298583440514
+    "progress_p10": 0.7022985834405107
    },
    "ssc": {
     "jerk_p50": 4.457230568094438,
-    "jerk_p99": 8.000000000000007,
+    "jerk_p99": 8.000000000000002,
     "progress_p50": 1.0595413307468982,
-    "progress_p10": 0.6746970355564363
+    "progress_p10": 0.6746970177287167
+   },
+   "simple_planner": {
+    "jerk_p50": 0.00661178021497677,
+    "jerk_p99": 6.1239614058776315,
+    "progress_p50": 1.0256898547619886,
+    "progress_p10": 0.4320245904266637
+   },
+   "idm_planner": {
+    "jerk_p50": 2.6210524984671375,
+    "jerk_p99": 15.24128126185492,
+    "progress_p50": 1.0393195355242448,
+    "progress_p10": 0.8691329068130792
    }
   }
  },
@@ -173,13 +238,17 @@
    "no_hae": 6,
    "hae": 4,
    "async_hae": 4,
-   "ssc": 9
+   "ssc": 9,
+   "simple_planner": 181,
+   "idm_planner": 8
   },
   "contact_windows": {
    "no_hae": 8,
    "hae": 6,
    "async_hae": 6,
-   "ssc": 14
+   "ssc": 14,
+   "simple_planner": 186,
+   "idm_planner": 13
   },
   "paired": {
    "hae-no_hae": {
@@ -243,6 +312,32 @@
     ]
    }
   },
+  "at_fault_events": {
+   "no_hae": {
+    "all": 9,
+    "genuine": 7
+   },
+   "hae": {
+    "all": 7,
+    "genuine": 4
+   },
+   "async_hae": {
+    "all": 7,
+    "genuine": 4
+   },
+   "ssc": {
+    "all": 15,
+    "genuine": 9
+   },
+   "simple_planner": {
+    "all": 400,
+    "genuine": 393
+   },
+   "idm_planner": {
+    "all": 13,
+    "genuine": 8
+   }
+  },
   "fault_kinds": {
    "no_hae": {
     "ahead": 6
@@ -256,6 +351,13 @@
    "ssc": {
     "ahead": 8,
     "cut_in": 1
+   },
+   "simple_planner": {
+    "ahead": 160,
+    "mid_lc": 21
+   },
+   "idm_planner": {
+    "ahead": 8
    }
   },
   "margin_violations": {
@@ -264,14 +366,18 @@
     "no_hae": 9,
     "hae": 32,
     "async_hae": 27,
-    "ssc": 17
+    "ssc": 17,
+    "simple_planner": 98,
+    "idm_planner": 13
    },
    "lane_change_not_allowed": {
     "windows": 648,
     "no_hae": 33,
     "hae": 35,
     "async_hae": 34,
-    "ssc": 33
+    "ssc": 33,
+    "simple_planner": 169,
+    "idm_planner": 35
    }
   },
   "own_lane_changes": {
@@ -290,6 +396,14 @@
    "ssc": {
     "n": 89,
     "with_violation": 8
+   },
+   "simple_planner": {
+    "n": 137,
+    "with_violation": 66
+   },
+   "idm_planner": {
+    "n": 0,
+    "with_violation": 0
    }
   },
   "jerk_progress": {
@@ -316,6 +430,18 @@
     "jerk_p99": 8.000000000000007,
     "progress_p50": 1.062175977692044,
     "progress_p10": 0.674750998453564
+   },
+   "simple_planner": {
+    "jerk_p50": 0.00661178021497677,
+    "jerk_p99": 6.1239614058776315,
+    "progress_p50": 1.0256898547619886,
+    "progress_p10": 0.4320245904266637
+   },
+   "idm_planner": {
+    "jerk_p50": 2.6210524984671375,
+    "jerk_p99": 15.24128126185492,
+    "progress_p50": 1.0393195355242448,
+    "progress_p10": 0.8691329068130792
    }
   }
  },
@@ -324,13 +450,17 @@
    "no_hae": 5,
    "hae": 5,
    "async_hae": 4,
-   "ssc": 8
+   "ssc": 8,
+   "simple_planner": 181,
+   "idm_planner": 8
   },
   "contact_windows": {
    "no_hae": 7,
    "hae": 7,
    "async_hae": 6,
-   "ssc": 14
+   "ssc": 14,
+   "simple_planner": 186,
+   "idm_planner": 13
   },
   "paired": {
    "hae-no_hae": {
@@ -394,6 +524,32 @@
     ]
    }
   },
+  "at_fault_events": {
+   "no_hae": {
+    "all": 7,
+    "genuine": 5
+   },
+   "hae": {
+    "all": 9,
+    "genuine": 6
+   },
+   "async_hae": {
+    "all": 7,
+    "genuine": 4
+   },
+   "ssc": {
+    "all": 15,
+    "genuine": 8
+   },
+   "simple_planner": {
+    "all": 400,
+    "genuine": 393
+   },
+   "idm_planner": {
+    "all": 13,
+    "genuine": 8
+   }
+  },
   "fault_kinds": {
    "no_hae": {
     "ahead": 5
@@ -406,6 +562,13 @@
    },
    "ssc": {
     "ahead": 8
+   },
+   "simple_planner": {
+    "ahead": 160,
+    "mid_lc": 21
+   },
+   "idm_planner": {
+    "ahead": 8
    }
   },
   "margin_violations": {
@@ -414,14 +577,18 @@
     "no_hae": 11,
     "hae": 33,
     "async_hae": 28,
-    "ssc": 16
+    "ssc": 16,
+    "simple_planner": 98,
+    "idm_planner": 13
    },
    "lane_change_not_allowed": {
     "windows": 648,
     "no_hae": 34,
     "hae": 36,
     "async_hae": 34,
-    "ssc": 34
+    "ssc": 34,
+    "simple_planner": 169,
+    "idm_planner": 35
    }
   },
   "own_lane_changes": {
@@ -440,6 +607,14 @@
    "ssc": {
     "n": 96,
     "with_violation": 8
+   },
+   "simple_planner": {
+    "n": 137,
+    "with_violation": 66
+   },
+   "idm_planner": {
+    "n": 0,
+    "with_violation": 0
    }
   },
   "jerk_progress": {
@@ -466,6 +641,18 @@
     "jerk_p99": 8.000000000000007,
     "progress_p50": 1.0651014322760255,
     "progress_p10": 0.6768679884364847
+   },
+   "simple_planner": {
+    "jerk_p50": 0.00661178021497677,
+    "jerk_p99": 6.1239614058776315,
+    "progress_p50": 1.0256898547619886,
+    "progress_p10": 0.4320245904266637
+   },
+   "idm_planner": {
+    "jerk_p50": 2.6210524984671375,
+    "jerk_p99": 15.24128126185492,
+    "progress_p50": 1.0393195355242448,
+    "progress_p10": 0.8691329068130792
    }
   }
  },
@@ -475,14 +662,18 @@
    "no_hae": 22,
    "hae": 9,
    "async_hae": 7,
-   "ssc": 12
+   "ssc": 12,
+   "simple_planner": 181,
+   "idm_planner": 5
   },
   "contact_windows": {
-   "decoupled": 117,
+   "decoupled": 116,
    "no_hae": 25,
    "hae": 13,
    "async_hae": 9,
-   "ssc": 20
+   "ssc": 20,
+   "simple_planner": 186,
+   "idm_planner": 10
   },
   "paired": {
    "hae-no_hae": {
@@ -546,6 +737,36 @@
     ]
    }
   },
+  "at_fault_events": {
+   "decoupled": {
+    "all": 202,
+    "genuine": 77
+   },
+   "no_hae": {
+    "all": 27,
+    "genuine": 24
+   },
+   "hae": {
+    "all": 15,
+    "genuine": 10
+   },
+   "async_hae": {
+    "all": 10,
+    "genuine": 7
+   },
+   "ssc": {
+    "all": 21,
+    "genuine": 12
+   },
+   "simple_planner": {
+    "all": 400,
+    "genuine": 393
+   },
+   "idm_planner": {
+    "all": 10,
+    "genuine": 5
+   }
+  },
   "fault_kinds": {
    "decoupled": {
     "ahead": 9,
@@ -566,6 +787,13 @@
     "ahead": 8,
     "cut_in": 1,
     "mid_lc": 3
+   },
+   "simple_planner": {
+    "ahead": 160,
+    "mid_lc": 21
+   },
+   "idm_planner": {
+    "ahead": 5
    }
   },
   "margin_violations": {
@@ -575,21 +803,25 @@
     "no_hae": 32,
     "hae": 31,
     "async_hae": 25,
-    "ssc": 20
+    "ssc": 20,
+    "simple_planner": 98,
+    "idm_planner": 13
    },
    "lane_change_not_allowed": {
     "windows": 648,
-    "decoupled": 68,
+    "decoupled": 67,
     "no_hae": 51,
     "hae": 48,
     "async_hae": 48,
-    "ssc": 40
+    "ssc": 40,
+    "simple_planner": 169,
+    "idm_planner": 36
    }
   },
   "own_lane_changes": {
    "decoupled": {
-    "n": 170,
-    "with_violation": 79
+    "n": 171,
+    "with_violation": 80
    },
    "no_hae": {
     "n": 0,
@@ -606,14 +838,22 @@
    "ssc": {
     "n": 136,
     "with_violation": 11
+   },
+   "simple_planner": {
+    "n": 137,
+    "with_violation": 66
+   },
+   "idm_planner": {
+    "n": 0,
+    "with_violation": 0
    }
   },
   "jerk_progress": {
    "decoupled": {
-    "jerk_p50": 8.000000000000004,
-    "jerk_p99": 8.000000000000007,
-    "progress_p50": 0.8683908386260003,
-    "progress_p10": 0.355000424874992
+    "jerk_p50": 8.0,
+    "jerk_p99": 8.000000000000002,
+    "progress_p50": 0.8701880065708666,
+    "progress_p10": 0.3568248281018044
    },
    "no_hae": {
     "jerk_p50": 5.0,
@@ -623,21 +863,33 @@
    },
    "hae": {
     "jerk_p50": 5.0,
-    "jerk_p99": 8.000000000000007,
+    "jerk_p99": 8.000000000000002,
     "progress_p50": 1.0486207615274865,
-    "progress_p10": 0.63310107271645
+    "progress_p10": 0.6331010727164607
    },
    "async_hae": {
     "jerk_p50": 5.0,
-    "jerk_p99": 8.000000000000007,
+    "jerk_p99": 8.000000000000002,
     "progress_p50": 1.04115172432654,
-    "progress_p10": 0.6217474216454096
+    "progress_p10": 0.6217474216470769
    },
    "ssc": {
     "jerk_p50": 4.999999967368469,
-    "jerk_p99": 8.000000000000007,
-    "progress_p50": 1.0315834876357368,
-    "progress_p10": 0.5984538688657923
+    "jerk_p99": 8.000000000000002,
+    "progress_p50": 1.0315845002449553,
+    "progress_p10": 0.5984531588635639
+   },
+   "simple_planner": {
+    "jerk_p50": 0.00661178021497677,
+    "jerk_p99": 6.1239614058776315,
+    "progress_p50": 1.0256898547619886,
+    "progress_p10": 0.4320245904266637
+   },
+   "idm_planner": {
+    "jerk_p50": 2.6808924479275964,
+    "jerk_p99": 17.08504642944437,
+    "progress_p50": 1.0388748051908216,
+    "progress_p10": 0.8540823576322625
    }
   }
  },
@@ -647,14 +899,18 @@
    "no_hae": 5,
    "hae": 3,
    "async_hae": 3,
-   "ssc": 5
+   "ssc": 5,
+   "simple_planner": 194,
+   "idm_planner": 4
   },
   "contact_windows": {
    "decoupled": 78,
    "no_hae": 7,
    "hae": 5,
    "async_hae": 5,
-   "ssc": 8
+   "ssc": 8,
+   "simple_planner": 198,
+   "idm_planner": 8
   },
   "paired": {
    "hae-no_hae": {
@@ -718,6 +974,36 @@
     ]
    }
   },
+  "at_fault_events": {
+   "decoupled": {
+    "all": 117,
+    "genuine": 39
+   },
+   "no_hae": {
+    "all": 12,
+    "genuine": 10
+   },
+   "hae": {
+    "all": 6,
+    "genuine": 3
+   },
+   "async_hae": {
+    "all": 6,
+    "genuine": 3
+   },
+   "ssc": {
+    "all": 9,
+    "genuine": 5
+   },
+   "simple_planner": {
+    "all": 416,
+    "genuine": 409
+   },
+   "idm_planner": {
+    "all": 8,
+    "genuine": 4
+   }
+  },
   "fault_kinds": {
    "decoupled": {
     "ahead": 6,
@@ -736,6 +1022,13 @@
    "ssc": {
     "ahead": 4,
     "cut_in": 1
+   },
+   "simple_planner": {
+    "ahead": 175,
+    "mid_lc": 19
+   },
+   "idm_planner": {
+    "ahead": 4
    }
   },
   "margin_violations": {
@@ -745,7 +1038,9 @@
     "no_hae": 9,
     "hae": 34,
     "async_hae": 30,
-    "ssc": 16
+    "ssc": 16,
+    "simple_planner": 91,
+    "idm_planner": 11
    },
    "lane_change_not_allowed": {
     "windows": 648,
@@ -753,7 +1048,9 @@
     "no_hae": 34,
     "hae": 31,
     "async_hae": 31,
-    "ssc": 29
+    "ssc": 29,
+    "simple_planner": 171,
+    "idm_planner": 36
    }
   },
   "own_lane_changes": {
@@ -776,14 +1073,22 @@
    "ssc": {
     "n": 95,
     "with_violation": 8
+   },
+   "simple_planner": {
+    "n": 137,
+    "with_violation": 68
+   },
+   "idm_planner": {
+    "n": 0,
+    "with_violation": 0
    }
   },
   "jerk_progress": {
    "decoupled": {
-    "jerk_p50": 7.999999999999999,
-    "jerk_p99": 8.000000000000007,
-    "progress_p50": 0.9012684002596189,
-    "progress_p10": 0.3662004190159725
+    "jerk_p50": 8.0,
+    "jerk_p99": 8.000000000000002,
+    "progress_p50": 0.901268210312646,
+    "progress_p10": 0.36939013479567917
    },
    "no_hae": {
     "jerk_p50": 4.107890058585659,
@@ -793,21 +1098,33 @@
    },
    "hae": {
     "jerk_p50": 4.593729292928977,
-    "jerk_p99": 8.000000000000007,
+    "jerk_p99": 8.0,
     "progress_p50": 1.0374604216860297,
     "progress_p10": 0.6759931755233791
    },
    "async_hae": {
     "jerk_p50": 4.597318835894068,
-    "jerk_p99": 8.000000000000007,
+    "jerk_p99": 8.000000000000002,
     "progress_p50": 1.0334798232558757,
-    "progress_p10": 0.6780791235749691
+    "progress_p10": 0.6780791235748437
    },
    "ssc": {
     "jerk_p50": 4.5109652371242515,
-    "jerk_p99": 8.000000000000007,
+    "jerk_p99": 8.000000000000002,
     "progress_p50": 1.0122415385430001,
-    "progress_p10": 0.6560454077458957
+    "progress_p10": 0.6560451098002612
+   },
+   "simple_planner": {
+    "jerk_p50": 0.00661178021497677,
+    "jerk_p99": 6.1239614058776315,
+    "progress_p50": 1.0256898547619886,
+    "progress_p10": 0.4320245904266637
+   },
+   "idm_planner": {
+    "jerk_p50": 2.6231310523638034,
+    "jerk_p99": 15.22317902456196,
+    "progress_p50": 1.0357302188497524,
+    "progress_p10": 0.7725333689852315
    }
   }
  },
@@ -817,14 +1134,18 @@
    "no_hae": 5,
    "hae": 4,
    "async_hae": 3,
-   "ssc": 2
+   "ssc": 2,
+   "simple_planner": 181,
+   "idm_planner": 3
   },
   "contact_windows": {
    "decoupled": 107,
    "no_hae": 11,
    "hae": 10,
-   "async_hae": 7,
-   "ssc": 8
+   "async_hae": 8,
+   "ssc": 8,
+   "simple_planner": 186,
+   "idm_planner": 6
   },
   "paired": {
    "hae-no_hae": {
@@ -888,6 +1209,36 @@
     ]
    }
   },
+  "at_fault_events": {
+   "decoupled": {
+    "all": 171,
+    "genuine": 66
+   },
+   "no_hae": {
+    "all": 14,
+    "genuine": 7
+   },
+   "hae": {
+    "all": 12,
+    "genuine": 4
+   },
+   "async_hae": {
+    "all": 11,
+    "genuine": 3
+   },
+   "ssc": {
+    "all": 11,
+    "genuine": 2
+   },
+   "simple_planner": {
+    "all": 400,
+    "genuine": 393
+   },
+   "idm_planner": {
+    "all": 6,
+    "genuine": 3
+   }
+  },
   "fault_kinds": {
    "decoupled": {
     "ahead": 5,
@@ -908,16 +1259,25 @@
    "ssc": {
     "ahead": 1,
     "mid_lc": 1
+   },
+   "simple_planner": {
+    "ahead": 160,
+    "mid_lc": 21
+   },
+   "idm_planner": {
+    "ahead": 3
    }
   },
   "margin_violations": {
    "lane_change_allowed": {
     "windows": 402,
-    "decoupled": 125,
+    "decoupled": 124,
     "no_hae": 11,
     "hae": 29,
     "async_hae": 28,
-    "ssc": 14
+    "ssc": 14,
+    "simple_planner": 98,
+    "idm_planner": 9
    },
    "lane_change_not_allowed": {
     "windows": 648,
@@ -925,13 +1285,15 @@
     "no_hae": 40,
     "hae": 42,
     "async_hae": 44,
-    "ssc": 36
+    "ssc": 36,
+    "simple_planner": 169,
+    "idm_planner": 33
    }
   },
   "own_lane_changes": {
    "decoupled": {
-    "n": 164,
-    "with_violation": 85
+    "n": 163,
+    "with_violation": 83
    },
    "no_hae": {
     "n": 0,
@@ -948,14 +1310,22 @@
    "ssc": {
     "n": 90,
     "with_violation": 6
+   },
+   "simple_planner": {
+    "n": 137,
+    "with_violation": 66
+   },
+   "idm_planner": {
+    "n": 0,
+    "with_violation": 0
    }
   },
   "jerk_progress": {
    "decoupled": {
-    "jerk_p50": 7.999999999999999,
-    "jerk_p99": 8.000000000000007,
-    "progress_p50": 0.8409597872252267,
-    "progress_p10": 0.29030076913774233
+    "jerk_p50": 8.0,
+    "jerk_p99": 8.000000000000002,
+    "progress_p50": 0.8419726525107892,
+    "progress_p10": 0.29089252235193874
    },
    "no_hae": {
     "jerk_p50": 4.288398534669028,
@@ -965,21 +1335,33 @@
    },
    "hae": {
     "jerk_p50": 4.879667756775827,
-    "jerk_p99": 8.000000000000007,
+    "jerk_p99": 8.0,
     "progress_p50": 1.0588246873032912,
     "progress_p10": 0.682076781891871
    },
    "async_hae": {
     "jerk_p50": 4.9367463710393595,
-    "jerk_p99": 8.000000000000007,
+    "jerk_p99": 8.000000000000002,
     "progress_p50": 1.0578266354683108,
     "progress_p10": 0.6795780814580615
    },
    "ssc": {
     "jerk_p50": 4.396282159532307,
-    "jerk_p99": 8.000000000000007,
+    "jerk_p99": 8.000000000000002,
     "progress_p50": 1.049292733256586,
     "progress_p10": 0.6614122603428902
+   },
+   "simple_planner": {
+    "jerk_p50": 0.00661178021497677,
+    "jerk_p99": 6.1239614058776315,
+    "progress_p50": 1.0256898547619886,
+    "progress_p10": 0.4320245904266637
+   },
+   "idm_planner": {
+    "jerk_p50": 2.6210806713918076,
+    "jerk_p99": 16.07490877855698,
+    "progress_p50": 1.0391908572640216,
+    "progress_p10": 0.8518111923455134
    }
   }
  }

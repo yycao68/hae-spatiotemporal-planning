@@ -157,7 +157,7 @@ Val14 is the tuPlan Garage `val14_split` (Dauner et al., CoRL 2023): a fixed lis
   measured wall-clock time. Run timing scripts serially.
 - In the latest async synthetic rerun (50 episodes per scenario), A--E success was 100/100/100/100/92 percent
   and mixed success was 100 percent. The highest scenario p99 was 21.5 ms and the maximum cycle was 32.0 ms.
-  The full-replay rerun on `714a3fb` (nine workers) measured async HAE at 9.0/50/116 ms p50/p99/max in the main setting (`analysis.json`); these are measurements on a loaded host, not real-time guarantees. A targeted L4 update now passes the reproduced low-speed case
+  The full-replay rerun on `714a3fb` (nine workers) measured async HAE at 9.6/52/180 ms p50/p99/max in the main setting (`analysis.json`); these are measurements on a loaded host, not real-time guarantees. A targeted L4 update now passes the reproduced low-speed case
   (`v_s=3`, `v_l=0.8`, `a_l=0`): the bicycle replay stayed within 0.363 rad steering, 0.6 rad/s steering rate,
   and 0.763 friction utilization, with 0.080 m maximum lateral tracking error and a 6.53 m stop. The joint
   braking search is gated to low speed, meaningful lateral velocity, and near-zero entry lateral acceleration
