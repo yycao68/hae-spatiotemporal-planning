@@ -4,6 +4,8 @@ Code and manuscript for the paper *Time-Aware Spatiotemporal Corridor Planning w
 (Y. Cao). Everything is a point-mass / kinematic-bicycle **simulation**; the timings are from a
 single-process Python prototype and validate the algorithm, not a real-time deployment.
 
+Public repository: [yycao68/hae-spatiotemporal-planning](https://github.com/yycao68/hae-spatiotemporal-planning). The simulation and evaluation code is in [sim/](sim/). The nuPlan logs and maps are obtained separately.
+
 - `paper_rewritten_ieee.tex`, `paper_rewritten_ieee.pdf` — the manuscript (IEEEtran; `latexmk -pdf`).
 - `figures/` — Fig. 1 (failure modes of decoupled planning).
 - `sim/` — planners, scenarios, the evaluation scripts, their JSON outputs, and `sim/figs/` (the other figures).
