@@ -467,7 +467,11 @@ class QPBackends(unittest.TestCase):
     def test_entry_outside_lateral_rows_is_feasible_on_both_backends(self):
         from coupled_planner import CoupledQP, DirectCoupledOSQP
         big = np.full(40, 1e4)
-        for x0 in ([16.6, 6.8, 3.1, 0.72, 1.18, 0.], [0.1, 3.2, -0.5, 0.36, -1.23, 0.78]):
+        # the last two: a braking entry (a0 = -4 at 3 m/s) with lateral speed outside
+        # and just inside the heading cone; infeasible while the heading allowance was
+        # taken against the entry speed instead of the lowest reachable one (code review)
+        for x0 in ([16.6, 6.8, 3.1, 0.72, 1.18, 0.], [0.1, 3.2, -0.5, 0.36, -1.23, 0.78],
+                   [0., 3.0, -4.0, 0.3, 1.0, 0.], [0., 3.0, -4.0, 0.3, 0.85, 0.]):
             plans = []
             for cls in (DirectCoupledOSQP, CoupledQP):
                 with self.subTest(x0=x0, backend=cls.__name__):

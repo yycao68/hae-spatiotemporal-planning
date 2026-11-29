@@ -211,7 +211,7 @@ class LaneMap:
         return float(self.vlim[self.lane_id[idx[np.argmin(d)]]])
 
     def adjacent_coverage(self, ref, s_need, s_start=0.0):
-        """Fraction of [0, s_need] along the reference line that has a
+        """Fraction of [s_start, s_start + s_need] along the reference line that has a
         same-direction lane centreline at |l| in [ADJ_LO, ADJ_HI] (left/right).
         The planners put the adjacent lane at exactly LANE_WIDTH = 3.5 m, so the
         band is kept within +-0.5 m of that (it was 2.6-4.4 m before 2026-11-22,

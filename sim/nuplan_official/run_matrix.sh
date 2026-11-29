@@ -11,6 +11,7 @@ for p in $PLANNERS; do
     echo "$(date '+%F %T') start $p $c"
     "$HERE/run_official.sh" "$p" "$ch" "off_${p}_${c}" worker=ray_distributed worker.threads_per_node="$WORKERS" \
       "~main_callback.metric_summary_callback" > "${TMPDIR:-/tmp}/off_${p}_${c}.log" 2>&1
-    echo "$(date '+%F %T') done  $p $c rc=$? $(grep -o 'Number of failed simulations: [0-9]*' "${TMPDIR:-/tmp}/off_${p}_${c}.log")"
+    rc=$?      # before any command substitution: $(date) would reset $?
+    echo "$(date '+%F %T') done  $p $c rc=$rc $(grep -o 'Number of failed simulations: [0-9]*' "${TMPDIR:-/tmp}/off_${p}_${c}.log")"
   done
 done

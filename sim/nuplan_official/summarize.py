@@ -42,13 +42,20 @@ def run_keys():
 
 
 def load(name):
+    """Aggregated metrics of the newest COMPLETE run of an experiment (one with an
+    aggregator parquet). An incomplete newest run (failed, interrupted, running)
+    used to drop the planner from the results silently; now the next older complete
+    run is used, with a warning."""
     runs = sorted(glob.glob(os.path.join(EXP, name, "*", "*", "")))
-    if not runs:
-        return None, None
-    files = glob.glob(os.path.join(runs[-1], "aggregator_metric", "*.parquet"))
-    if not files:
-        return None, runs[-1]
-    return pd.read_parquet(files[0]), runs[-1]
+    for i, run in enumerate(reversed(runs)):
+        files = glob.glob(os.path.join(run, "aggregator_metric", "*.parquet"))
+        if files:
+            if i:
+                print(f"warning: {name}: newest run {runs[-1]} has no aggregated metrics; using {run}")
+            return pd.read_parquet(files[0]), run
+    if runs:
+        print(f"warning: {name}: no run with aggregated metrics")
+    return None, runs[-1] if runs else None
 
 
 def planner_stats(run):
@@ -58,6 +65,8 @@ def planner_stats(run):
     from pathlib import Path
     from nuplan.planning.simulation.simulation_log import SimulationLog
     files = glob.glob(os.path.join(run, "simulation_log", "*", "*", "*", "*", "*.msgpack.xz"))
+    if not files:                     # simulation logs disabled or removed
+        return None
     lat, cycles, any_level, levels, stitched, failures = [], 0, 0, {}, 0, 0
     for f in files:
         st = getattr(SimulationLog.load_data(Path(f)).planner, "stats", None)

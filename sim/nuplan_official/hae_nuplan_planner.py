@@ -96,15 +96,35 @@ _COMFORT_VARIANTS = ("hae", "no_hae")     # the classes that build their QP from
 
 def _planner_class(variant: str, qp_limits: Optional[dict] = None):
     """The project's planner class; qp_limits (a_max, j_max) tighten the nominal QP
-    bounds only (the escape levels keep their authority)."""
-    from coupled_planner import CoupledSingleStage, CoupledSingleStageHAE
+    bounds only (the escape levels keep their authority).
+
+    The limits go into a second QP used only by _solve_candidates (the nominal
+    and L1 solves); self.qp keeps the default limits for L2 (merge_topology) and
+    L3 (the emergency solve). Before, the limits were put into QP_KW, i.e. into
+    the one QP every level solves, so an L3 stop could ramp only at the comfort
+    jerk (code review 2026-11-28)."""
+    from coupled_planner import CoupledSingleStage, CoupledSingleStageHAE, make_qp
     from async_coupled_planner import CoupledAsyncHAE
     from ssc_planner import SSCPlanner
     cls = {"hae": CoupledSingleStageHAE, "async_hae": CoupledAsyncHAE,
            "no_hae": CoupledSingleStage, "ssc": SSCPlanner}[variant]
-    if qp_limits:
-        cls = type(cls.__name__ + "Comfort", (cls,), {"QP_KW": {**cls.QP_KW, **qp_limits}})
-    return cls
+    if not qp_limits:
+        return cls
+    limits = dict(qp_limits)
+
+    def __init__(self, model, *args, **kwargs):
+        cls.__init__(self, model, *args, **kwargs)
+        self.qp_comfort = make_qp(model, **{**cls.QP_KW, **limits})
+
+    def _solve_candidates(self, *args, **kwargs):
+        full, self.qp = self.qp, self.qp_comfort
+        try:
+            return cls._solve_candidates(self, *args, **kwargs)
+        finally:
+            self.qp = full
+
+    return type(cls.__name__ + "Comfort", (cls,), {"__init__": __init__, "COMFORT_LIMITS": limits,
+                                                   "_solve_candidates": _solve_candidates})
 
 
 def _category(obj) -> str:
@@ -161,7 +181,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         ego, _ = current_input.history.current_state
         if self._iteration == 0:
             self._route_roadblock_correction(ego)
-            self._build_frame(ego)
+            self._build_frame(ego, current_input)
         replan = (self._iteration % 2 == 0) or self._last_traj is None
         self._iteration += 1
         if not replan:
@@ -170,7 +190,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         return self._last_traj
 
     # ---------------------------------------------------------------- frame
-    def _build_frame(self, ego: EgoState) -> None:
+    def _build_frame(self, ego: EgoState, current_input: PlannerInput) -> None:
         self._drivable_area_map = get_drivable_area_map(self._map_api, ego, self._map_radius)
         lane = self._get_starting_lane(ego)
         roadblocks = list(self._route_roadblock_dict.values())
@@ -225,7 +245,10 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             self._lane_ranges.append((float(s_a[0]), float(s_a[1]), {+1: left is not None, -1: right is not None}))
         # lane-change side, fixed for the scenario (the planners model the
         # adjacent lane at -l; mirror when it is on the left, as the replay does)
-        s_need = self._s_need(ego.dynamic_car_state.speed)
+        # the same look-ahead as _allow_lc (from the desired speed, not the start
+        # speed: from rest the side was chosen on 40 m and could be one whose lane
+        # ends just after, which then never allowed a lane change; code review)
+        s_need = self._s_need(self._v_des(ego, current_input, 0.0))
         cov = {k: self._adjacent_fraction(0.0, s_need, k) for k in (+1, -1)}
         side = max(cov, key=lambda k: (cov[k], -k))
         self._side = side

@@ -2,6 +2,7 @@
 (run with the devkit environment, ~/nuplan-env/bin/python)."""
 import pickle
 import unittest
+import unittest.mock
 
 import numpy as np
 
@@ -41,9 +42,21 @@ class WrapperPlanner(unittest.TestCase):
     def test_comfort_limits_reach_the_qp_only_for_planners_that_take_them(self):
         base = wrapper._planner_class("hae")
         tight = wrapper._planner_class("hae", {"a_max": 2.2, "j_max": 4.0})
-        self.assertEqual(base.QP_KW, {})
-        self.assertEqual(tight.QP_KW, {"a_max": 2.2, "j_max": 4.0})
+        self.assertIs(base, wrapper._planner_class("hae", {}))
+        self.assertEqual(tight.COMFORT_LIMITS, {"a_max": 2.2, "j_max": 4.0})
         self.assertTrue(issubclass(tight, base))
+        # the limits reach the nominal QP only; L2 / L3 keep the default authority
+        p = tight(TripleIntegrator(N=40, dt=0.2))
+        self.assertEqual((p.qp_comfort.a_max, p.qp_comfort.j_max), (2.2, 4.0))
+        self.assertEqual((p.qp.a_max, p.qp.j_max), (base(TripleIntegrator(N=40, dt=0.2)).qp.a_max, 5.0))
+        seen = []
+        orig = base._solve_candidates
+        with unittest.mock.patch.object(base, "_solve_candidates",
+                                        lambda self, *a, **k: seen.append(self.qp) or orig(self, *a, **k)):
+            p._solve_candidates(type("S", (), {"obstacles": [], "allow_lane_change": False})(), np.array([0., 10., 0.]),
+                                0., np.array([0., 10., 0., 0., 0., 0.]), 10.)
+        self.assertIs(seen[0], p.qp_comfort)
+        self.assertIsNot(p.qp, p.qp_comfort)              # restored after the nominal solve
         self.assertEqual(self.planner("no_hae", comfort_a_max=2.0)._qp_limits, {"a_max": 2.0})
         self.assertEqual(self.planner("hae")._qp_limits, {})
         for variant in ("async_hae", "ssc"):

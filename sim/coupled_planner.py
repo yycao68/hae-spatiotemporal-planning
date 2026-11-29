@@ -166,7 +166,7 @@ LAT_ROAD_LO, LAT_ROAD_HI = ADJ_LANE - 1.0, EGO_LANE + 1.0   # hard lateral road 
 ENTRY_LAT_SCALE = 0.5         # fraction of the lateral caps the entry envelope assumes
 
 
-def lateral_entry_rows(x0_6, lat_cap, jlat_cap, dt, N):
+def lateral_entry_rows(x0_6, lat_cap, jlat_cap, dt, N, floor=None, j_max=5.0):
     """Bounds of the lateral road rows (lo, hi) and the heading-row allowance
     (excess) for the predicted states k = 1..N, relaxed to what the entry state
     can recover -- the lateral counterpart of accel_floor / budget_cap.
@@ -180,7 +180,15 @@ def lateral_entry_rows(x0_6, lat_cap, jlat_cap, dt, N):
     bounds are relaxed to the extremal recovery trajectory that brakes the lateral
     motion with ENTRY_LAT_SCALE of the lateral acceleration and jerk caps; with an
     admissible entry (every state of an executed plan) the rows are unchanged
-    except where that envelope itself would leave them."""
+    except where that envelope itself would leave them.
+
+    The heading rows bind HEADING_TAN * v_s(k), and v_s may fall while the
+    lateral speed is still being braked: a braking entry (a0 = -4 at 3 m/s) with
+    lateral speed near the cone stayed infeasible when the allowance was taken
+    against the entry speed (code review 2026-11-28). The allowance is therefore
+    taken against the LOWEST longitudinal speed reachable at step k (braking with
+    jerk j_max down to the acceleration floor `floor`, the solve's lower
+    acceleration rows), for every entry."""
     x0 = np.asarray(x0_6, float)
     l0, ld0, ldd0, vs0 = float(x0[3]), float(x0[4]), float(x0[5]), max(0.0, float(x0[1]))
     A = ENTRY_LAT_SCALE * np.asarray(lat_cap, float) * np.ones(N + 1)
@@ -201,10 +209,18 @@ def lateral_entry_rows(x0_6, lat_cap, jlat_cap, dt, N):
     l_up, v_up = extremal(+1.0)
     hi = np.maximum(LAT_ROAD_HI, l_dn + 1e-3)
     lo = np.minimum(LAT_ROAD_LO, l_up - 1e-3)
-    excess = np.zeros(N)
-    if abs(ld0) > HEADING_TAN * vs0:
-        v_ext = v_dn if ld0 > 0 else -v_up            # outward lateral speed while braking it
-        excess = np.maximum(0.0, np.maximum(v_ext, 0.0) - HEADING_TAN * vs0) + 1e-3 * (v_ext > 0)
+    # lowest reachable longitudinal speed at the predicted states k = 1..N
+    fl = np.full(N + 1, -5.0) if floor is None else np.asarray(floor, float) * np.ones(N + 1)
+    a, v = float(x0[2]), vs0
+    v_lo = np.empty(N)
+    for k in range(N):
+        a_next = max(fl[k + 1], a - j_max * dt)
+        v = max(0.0, v + 0.5 * (a + a_next) * dt)
+        a = a_next
+        v_lo[k] = v
+    v_ext = v_dn if ld0 > 0 else -v_up                # outward lateral speed while braking it
+    need = np.maximum(v_ext, 0.0) - HEADING_TAN * v_lo
+    excess = np.where(need > 0.0, need + 1e-3, 0.0)
     return lo, hi, excess
 
 
@@ -422,7 +438,8 @@ class CoupledQP:
         self._bounds_tight = dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._bounds_true)
         self._set_bounds(self._bounds_tight)
         self.lat_lo.value, self.lat_hi.value, self.head_ex.value = lateral_entry_rows(
-            x0_6, self._bounds_true[3], jlat_cap, self.m.dt, N)
+            x0_6, self._bounds_true[3], jlat_cap, self.m.dt, N,
+            floor=self._bounds_true[0], j_max=self.j_max)
 
         t0 = time.perf_counter()
         if not exact_only:
@@ -678,7 +695,8 @@ class DirectCoupledOSQP:
         args = (x0_6, amin, self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
         self._true_rows = dynamic_bounds(*args)          # the acceptance check's rows
         self._apply_rows(l, u, dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._true_rows))
-        lat_lo, lat_hi, head_ex = lateral_entry_rows(x0_6, self._true_rows[3], jlat_cap, self.m.dt, N)
+        lat_lo, lat_hi, head_ex = lateral_entry_rows(x0_6, self._true_rows[3], jlat_cap, self.m.dt, N,
+                                                     floor=self._true_rows[0], j_max=self.j_max)
         l[self.r_lat_pos] = lat_lo; u[self.r_lat_pos] = lat_hi
         u[self.r_head_p] = head_ex; u[self.r_head_n] = head_ex
         if kh:
