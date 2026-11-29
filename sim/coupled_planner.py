@@ -21,6 +21,7 @@ lat_traj (N,3), info), so benchmark.rollout / aggregate work unchanged.
 
 from __future__ import annotations
 
+import json
 import os
 import time
 import numpy as np
@@ -47,6 +48,17 @@ STEER_V_FLOOR = 5.0            # design speed floor for the linear steering caps
 # bounded lateral acceleration and jerk: on nuPlan the ego moved 2-3.5 m laterally
 # at 0.75 m/s (found 2026-11-22). 0.3 ~ 17 deg.
 HEADING_TAN = 0.3
+
+# Exact kinematic-bicycle acceptance of the executed interval (bicycle_interval_ok).
+# The QP's steering rows are linearized (straight frame, a_l / v^2 with a speed
+# floor); this gate checks the interval the vehicle actually executes against the
+# exact rear-axle bicycle on the curved reference, before a plan is accepted.
+# HAE_BICYCLE_GATE: "enforce" (reject a violating plan), "monitor" (count and log
+# only), "off". HAE_BICYCLE_LOG: optional path, one JSON line per violation.
+BICYCLE_GATE = os.environ.get("HAE_BICYCLE_GATE", "enforce")
+BICYCLE_LOG = os.environ.get("HAE_BICYCLE_LOG")
+BICYCLE_V_MIN = 0.3            # m/s: below this the path curvature (and the steering) is undefined
+BICYCLE_STATS = {"checked": 0, "violations": 0, "entry_outside": 0}
 
 # QP backend for the closed-loop planner: "direct" drives OSQP through its C API
 # (sparse CSC assembled once, only q,l,u updated -> ~4x faster per solve); "cvxpy"
@@ -255,9 +267,89 @@ def centripetal_offsets(scn, X0_lon, model):
 def set_centripetal(planner, scn, X0_lon):
     """Set the centripetal offsets of every QP the planner solves this cycle."""
     c = centripetal_offsets(scn, X0_lon, planner.m)
+    kappa = getattr(scn, "curvature", None)
     for qp in (getattr(planner, "qp", None), getattr(planner, "qp_comfort", None)):
         if qp is not None and hasattr(qp, "alat_offset"):
             qp.alat_offset = c
+            qp.kappa_fn = kappa                    # the bicycle gate's reference curvature
+
+
+def bicycle_interval(x0_6, x1_6, dt, kappa_fn=None, n=41):
+    """Steering angle and rate a rear-axle kinematic bicycle needs over one planned
+    interval (constant jerk per axis from state x0_6 to x1_6), with the exact
+    Frenet kinematics of a reference of curvature kappa_fn(s) (planner lateral
+    convention; None = straight). With q = 1 - kappa l, the velocity and
+    acceleration in the (tangent, normal) basis are
+        v = (s' q, l'),  a = (s'' q - s'(kappa_s s' l + kappa l') - kappa s' l',
+                              kappa s'^2 q + l''),
+    the path curvature is (v_t a_n - v_n a_t) / |v|^3 and delta = atan(L kappa).
+    Returns (t, delta, delta_rate, valid) with valid = speed above BICYCLE_V_MIN."""
+    x0 = np.asarray(x0_6, float); x1 = np.asarray(x1_6, float)
+    t = np.linspace(0.0, dt, n)
+    out = []
+    for i in (0, 3):                               # station axis, lateral axis
+        p, v, a = x0[i:i + 3]
+        j = (x1[i + 2] - a) / dt
+        out.append((p + v * t + 0.5 * a * t ** 2 + j * t ** 3 / 6.0, v + a * t + 0.5 * j * t ** 2, a + j * t))
+    (s, sd, sdd), (l, ld, ldd) = out
+    if kappa_fn is None:
+        kr = np.zeros_like(t); krs = np.zeros_like(t)
+    else:
+        h = 0.5
+        kr = np.asarray(kappa_fn(s), float)
+        krs = (np.asarray(kappa_fn(s + h), float) - np.asarray(kappa_fn(s - h), float)) / (2 * h)
+    q = 1.0 - kr * l
+    vt, vn = sd * q, ld
+    at = sdd * q - sd * (krs * sd * l + kr * ld) - kr * sd * ld
+    an = kr * sd ** 2 * q + ldd
+    speed = np.hypot(vt, vn)
+    valid = speed > BICYCLE_V_MIN
+    curv = np.where(valid, (vt * an - vn * at) / np.maximum(speed, BICYCLE_V_MIN) ** 3, 0.0)
+    delta = np.arctan(WHEELBASE * curv)
+    rate = np.gradient(delta, t)
+    return t, delta, rate, valid & np.r_[valid[1:], True] & np.r_[True, valid[:-1]]
+
+
+def bicycle_interval_ok(x0_6, x1_6, dt, kappa_fn=None):
+    """True if the executed interval x0_6 -> x1_6 respects the bicycle's steering
+    angle and rate limits (bicycle_interval). An entry already beyond the angle
+    limit is admitted at its own angle (the plan cannot remove it instantly); the
+    rate limit is absolute. Samples below BICYCLE_V_MIN are not checked: there the
+    heading bound |v_l| <= HEADING_TAN v_s already confines the lateral motion."""
+    _, delta, rate, valid = bicycle_interval(x0_6, x1_6, dt, kappa_fn)
+    if not valid.any():
+        return True
+    angle_cap = max(STEER_MAX, abs(float(delta[0])) if valid[0] else 0.0) + 1e-6
+    return bool(np.all(np.abs(delta[valid]) <= angle_cap)
+                and np.all(np.abs(rate[valid]) <= STEER_RATE_MAX + 1e-6))
+
+
+def _bicycle_gate(qp, X):
+    """Acceptance gate of both QP backends (see BICYCLE_GATE)."""
+    if BICYCLE_GATE == "off" or X is None:
+        return True
+    X = np.asarray(X, float)
+    x0 = X[:, 0]
+    rows = getattr(qp, "_true_rows", None) or getattr(qp, "_bounds_true", None)
+    lat_cap = float(np.min(rows[3])) if rows is not None else np.inf
+    if (abs(x0[4]) > HEADING_TAN * max(float(x0[1]), 0.0) + 1e-6 or abs(x0[5]) > lat_cap + 1e-6):
+        # the entry lies outside the QP's own heading or lateral-acceleration rows
+        # (lateral_entry_rows / dynamic_bounds relaxed them to recover): no plan
+        # from it can meet the bicycle limits at once, and rejecting would only
+        # force the L4 stop, so the interval is counted, not checked
+        BICYCLE_STATS["entry_outside"] += 1
+        return True
+    ok = bicycle_interval_ok(X[:, 0], X[:, 1], qp.m.dt, getattr(qp, "kappa_fn", None))
+    BICYCLE_STATS["checked"] += 1
+    if not ok:
+        BICYCLE_STATS["violations"] += 1
+        if BICYCLE_LOG:
+            _, delta, rate, valid = bicycle_interval(X[:, 0], X[:, 1], qp.m.dt, getattr(qp, "kappa_fn", None))
+            with open(BICYCLE_LOG, "a") as f:
+                f.write(json.dumps(dict(x0=X[:, 0].tolist(), x1=X[:, 1].tolist(),
+                                        delta=float(np.max(np.abs(delta[valid]))),
+                                        rate=float(np.max(np.abs(rate[valid]))))) + "\n")
+    return ok or BICYCLE_GATE == "monitor"
 
 
 def road_clear(scn, t0, ego_s, ego_l, clear_lat, clear_range):
@@ -318,6 +410,7 @@ class CoupledQP:
         self.budget = cp.Parameter(N + 1, nonneg=True)
         self.alat_off = cp.Parameter(N + 1)             # centripetal offset of a_l (set_centripetal)
         self.alat_offset = np.zeros(N + 1)
+        self.kappa_fn = None                            # reference curvature (set_centripetal)
         self.c_hae = cp.Parameter(N)                    # HAE linear cost on station
         self.alat_abs_max = cp.Parameter(N + 1, nonneg=True)    # steering-angle feasibility cap per state
         self.s_min_tail = cp.Parameter(max(N - k_hard, 1))      # whole-horizon lower bound on the soft tail
@@ -441,12 +534,13 @@ class CoupledQP:
             self._set_bounds(self._bounds_tight)
         if not np.isfinite(viol) or viol > ROLLOUT_TOL:
             return False
-        if self.k_hard == 0:                    # all-soft variant: nothing hard to check
-            return True
-        s = X[0, 1:self.k_hard + 1]
-        viol = max(float(np.max(s - np.asarray(s_ub)[:self.k_hard])),
-                   float(np.max(np.asarray(s_lb)[:self.k_hard] - s)))
-        return np.isfinite(viol) and viol <= 5e-3
+        if self.k_hard:                         # the all-soft variant has nothing hard to check
+            s = X[0, 1:self.k_hard + 1]
+            viol = max(float(np.max(s - np.asarray(s_ub)[:self.k_hard])),
+                       float(np.max(np.asarray(s_lb)[:self.k_hard] - s)))
+            if not (np.isfinite(viol) and viol <= 5e-3):
+                return False
+        return _bicycle_gate(self, X)
 
     def solve(self, x0_6, s_lb, s_ub, l_target, ref_v,
               amin=-5.0, c_hae=None, s_lb_hard=None, backstop=True, exact_only=False):
@@ -595,6 +689,7 @@ class DirectCoupledOSQP:
         self.r_budget = []                    # 8 octagon rows per step (budget_norm <= budget)
         self.budget_lcoef = []                # each budget row's coefficient on a_l (centripetal shift)
         self.alat_offset = np.zeros(N + 1)    # centripetal offset per state (set_centripetal)
+        self.kappa_fn = None                  # reference curvature (set_centripetal)
         self.r_lat_accel = []
         self.r_lat_jerk = []
         self.r_speed0 = r                     # k = 0 speed row (relaxed to the entry, solve())
@@ -704,12 +799,13 @@ class DirectCoupledOSQP:
             bad[self.r_lo] = False; bad[self.r_hi] = False   # soft (slacked) corridor
             if bad.any():
                 return False
-        if self.k_hard == 0:
-            return True
-        s = X[0, 1:self.k_hard + 1]
-        viol = max(float(np.max(s - np.asarray(s_ub)[:self.k_hard])),
-                   float(np.max(np.asarray(s_lb)[:self.k_hard] - s)))
-        return np.isfinite(viol) and viol <= 5e-3
+        if self.k_hard:
+            s = X[0, 1:self.k_hard + 1]
+            viol = max(float(np.max(s - np.asarray(s_ub)[:self.k_hard])),
+                       float(np.max(np.asarray(s_lb)[:self.k_hard] - s)))
+            if not (np.isfinite(viol) and viol <= 5e-3):
+                return False
+        return _bicycle_gate(self, X)
 
     def solve(self, x0_6, s_lb, s_ub, l_target, ref_v, amin=-5.0, c_hae=None,
               backstop=True, s_lb_hard=None):
@@ -831,6 +927,7 @@ class DirectCoupledOSQP:
         # straight to the exact solver: the CVXPY-OSQP stage re-ran the QP the
         # direct OSQP fast path had just failed (fourteenth code review)
         self._bk.alat_offset = self.alat_offset       # the same centripetal offsets
+        self._bk.kappa_fn = self.kappa_fn             # and reference curvature (bicycle gate)
         Xb, st, _ = self._bk.solve(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, s_lb_hard,
                                    exact_only=True)
         self.obj_val = self._bk.obj_val
