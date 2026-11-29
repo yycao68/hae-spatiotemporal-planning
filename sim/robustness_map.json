@@ -34332,7 +34332,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": true,
+    "stop": false,
     "jerk": 8.0,
     "min_gap": 22.183
    },
@@ -35072,7 +35072,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 19.423
+    "min_gap": 19.418
    },
    "coupled": {
     "ok": true,
@@ -36835,7 +36835,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 9.186
+    "min_gap": 9.005
    },
    "coupled": {
     "ok": true,
@@ -37040,7 +37040,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 9.45
+    "min_gap": 9.451
    },
    "coupled": {
     "ok": true,
@@ -39908,7 +39908,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 24.183
    },
@@ -43662,7 +43662,7 @@
     "level": 1,
     "stop": true,
     "jerk": 5.0,
-    "min_gap": 6.938
+    "min_gap": 6.937
    }
   },
   {
@@ -44869,7 +44869,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": true,
+    "stop": false,
     "jerk": 8.0,
     "min_gap": 24.0
    },
@@ -45074,7 +45074,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": true,
+    "stop": false,
     "jerk": 8.0,
     "min_gap": 24.073
    },
@@ -45484,7 +45484,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": true,
+    "stop": false,
     "jerk": 8.0,
     "min_gap": 26.183
    },
@@ -49258,7 +49258,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 10.888
+    "min_gap": 11.083
    },
    "coupled": {
     "ok": true,
@@ -50814,7 +50814,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 26.633
    },
@@ -54014,7 +54014,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 16.5
+    "min_gap": 16.501
    },
    "coupled": {
     "ok": true,
@@ -56021,7 +56021,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": true,
+    "stop": false,
     "jerk": 8.0,
     "min_gap": 28.0
    },
@@ -56226,7 +56226,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": true,
+    "stop": false,
     "jerk": 8.0,
     "min_gap": 28.073
    },
@@ -56636,7 +56636,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": true,
+    "stop": false,
     "jerk": 8.0,
     "min_gap": 30.183
    },
@@ -58729,7 +58729,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 18.36
+    "min_gap": 18.348
    },
    "coupled": {
     "ok": true,
@@ -59754,7 +59754,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 13.469
+    "min_gap": 13.468
    },
    "coupled": {
     "ok": true,
@@ -60000,7 +60000,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 13.247
+    "min_gap": 13.238
    },
    "coupled": {
     "ok": true,
@@ -60410,7 +60410,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 13.582
+    "min_gap": 11.953
    },
    "coupled": {
     "ok": true,
@@ -60451,7 +60451,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 14.906
+    "min_gap": 14.907
    },
    "coupled": {
     "ok": true,
@@ -60943,7 +60943,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 8.254
+    "min_gap": 8.279
    },
    "coupled": {
     "ok": true,
@@ -61271,7 +61271,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 9.108
+    "min_gap": 8.947
    },
    "coupled": {
     "ok": true,
@@ -61556,7 +61556,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": true,
+    "stop": false,
     "jerk": 8.0,
     "min_gap": 30.0
    },
@@ -62007,7 +62007,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": true,
+    "stop": false,
     "jerk": 8.0,
     "min_gap": 30.633
    },
@@ -62171,7 +62171,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": true,
+    "stop": false,
     "jerk": 8.0,
     "min_gap": 31.917
    },
@@ -62212,7 +62212,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 32.183
    },
@@ -62417,7 +62417,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": true,
+    "stop": false,
     "jerk": 8.0,
     "min_gap": 28.657
    },
@@ -62827,7 +62827,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": true,
+    "stop": false,
     "jerk": 8.0,
     "min_gap": 28.673
    },
@@ -63237,7 +63237,7 @@
    "decoupled": {
     "ok": true,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 26.533
    },
@@ -63362,7 +63362,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 26.533
+    "min_gap": 26.51
    },
    "coupled": {
     "ok": true,
@@ -63813,7 +63813,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 26.663
+    "min_gap": 26.658
    },
    "coupled": {
     "ok": true,
@@ -64961,7 +64961,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 20.302
+    "min_gap": 20.29
    },
    "coupled": {
     "ok": true,
@@ -66232,7 +66232,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 17.083
+    "min_gap": 16.907
    },
    "coupled": {
     "ok": true,
@@ -66355,7 +66355,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 8.382
+    "min_gap": 8.893
    },
    "coupled": {
     "ok": true,
@@ -66519,7 +66519,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 9.353
+    "min_gap": 9.545
    },
    "coupled": {
     "ok": true,
@@ -66683,7 +66683,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 8.822
+    "min_gap": 9.396
    },
    "coupled": {
     "ok": true,
