@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Official nuPlan closed-loop simulation on the mini logs (Val14 scenario types).
 # Usage: sim/nuplan_official/run_official.sh <planner> <challenge> <experiment_name> [extra hydra overrides...]
-#   planner:   pdm_closed_planner | idm_planner | hae_planner | hae_async_planner
+#   planner:   pdm_closed_planner | idm_planner | log_future_planner (log replay) | hae_planner |
+#              async_hae_planner | no_hae_planner | ssc_planner
 #   challenge: closed_loop_nonreactive_agents | closed_loop_reactive_agents
+# Comfort-limit ablation: append planner.hae_planner.comfort_a_max=2.2 planner.hae_planner.comfort_j_max=4.0
+# (hae_planner and no_hae_planner only), experiment name off_hae_planner_c2.2_4.0_nr.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PLANNER="$1"; CHALLENGE="$2"; NAME="$3"; shift 3
@@ -12,10 +15,17 @@ export NUPLAN_EXP_ROOT="${NUPLAN_EXP_ROOT:-$HOME/data/nuplan/exp}"
 export PYTHONPATH="$HERE/..:${PYTHONPATH:-}"
 PY="${NUPLAN_PY:-$HOME/nuplan-env/bin/python}"
 DEVKIT="${NUPLAN_DEVKIT_ROOT:-$HOME/nuplan-devkit}"
+# SPLIT=mini (default): Val14's scenario types from the mini logs. SPLIT=val14: tuplan_garage's val14_split on the
+# val logs, read from $NUPLAN_DATA_ROOT/nuplan-v1.1/trainval (data not on this machine; see the README).
+if [ "${SPLIT:-mini}" = val14 ]; then
+  SCENARIOS=(scenario_filter=val14_split scenario_builder=nuplan)
+else
+  SCENARIOS=(scenario_filter=mini_val14_types scenario_builder=nuplan_mini
+             scenario_builder.db_files="$NUPLAN_DATA_ROOT/cache/mini")
+fi
 exec "$PY" "$DEVKIT/nuplan/planning/script/run_simulation.py" \
   +simulation="$CHALLENGE" planner="$PLANNER" \
-  scenario_filter=mini_val14_types scenario_builder=nuplan_mini \
-  scenario_builder.db_files="$NUPLAN_DATA_ROOT/cache/mini" \
+  "${SCENARIOS[@]}" \
   experiment_name="$NAME" \
   "hydra.searchpath=[file://$HERE/config/common, file://$HERE/config/simulation, pkg://tuplan_garage.planning.script.config.common, pkg://tuplan_garage.planning.script.config.simulation, pkg://nuplan.planning.script.config.common, pkg://nuplan.planning.script.experiments]" \
   "$@"

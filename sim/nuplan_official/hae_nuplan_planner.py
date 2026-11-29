@@ -27,6 +27,7 @@ trajectory in between.
 """
 from __future__ import annotations
 
+import logging
 import os
 import sys
 import time
@@ -51,6 +52,8 @@ from tuplan_garage.planning.simulation.planner.pdm_planner.observation.pdm_obser
 )
 from tuplan_garage.planning.simulation.planner.pdm_planner.utils.graph_search.dijkstra import Dijkstra
 
+logger = logging.getLogger(__name__)
+
 SIM_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if SIM_DIR not in sys.path:
     sys.path.insert(0, SIM_DIR)
@@ -71,6 +74,7 @@ A_LAT_CURVE = 3.0     # m/s^2: centripetal acceleration allowed in curves (the p
 B_CURVE = 2.0         # m/s^2: comfortable deceleration that anticipates a curve
 CURVE_LOOKAHEAD = 80.0  # m
 V_DES_MIN, V_DES_MAX = 5.0, 22.0
+FALLBACK_DECEL = 4.0  # m/s^2 of the braking plan after a planner exception
 SEARCH_DEPTH = 30
 _INITIALIZED = False
 
@@ -86,12 +90,21 @@ def _init_project(d0: float, escape_ms: float) -> None:
         _INITIALIZED = True
 
 
-def _planner_class(variant: str):
+_VARIANTS = ("hae", "async_hae", "no_hae", "ssc")
+_COMFORT_VARIANTS = ("hae", "no_hae")     # the classes that build their QP from QP_KW
+
+
+def _planner_class(variant: str, qp_limits: Optional[dict] = None):
+    """The project's planner class; qp_limits (a_max, j_max) tighten the nominal QP
+    bounds only (the escape levels keep their authority)."""
     from coupled_planner import CoupledSingleStage, CoupledSingleStageHAE
     from async_coupled_planner import CoupledAsyncHAE
     from ssc_planner import SSCPlanner
-    return {"hae": CoupledSingleStageHAE, "async_hae": CoupledAsyncHAE,
-            "no_hae": CoupledSingleStage, "ssc": SSCPlanner}[variant]
+    cls = {"hae": CoupledSingleStageHAE, "async_hae": CoupledAsyncHAE,
+           "no_hae": CoupledSingleStage, "ssc": SSCPlanner}[variant]
+    if qp_limits:
+        cls = type(cls.__name__ + "Comfort", (cls,), {"QP_KW": {**cls.QP_KW, **qp_limits}})
+    return cls
 
 
 def _category(obj) -> str:
@@ -104,15 +117,22 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
     requires_scenario: bool = False
 
     def __init__(self, variant: str = "hae", map_radius: float = 50.0,
-                 d0: float = R.DEFAULT_D0, escape_ms: float = R.ESCAPE_MS_DEFAULT):
+                 d0: float = R.DEFAULT_D0, escape_ms: float = R.ESCAPE_MS_DEFAULT,
+                 comfort_a_max: Optional[float] = None, comfort_j_max: Optional[float] = None):
         super().__init__(map_radius)
+        if variant not in _VARIANTS:
+            raise ValueError(f"variant must be one of {_VARIANTS}, got {variant!r}")
+        if (comfort_a_max, comfort_j_max) != (None, None) and variant not in _COMFORT_VARIANTS:
+            raise ValueError(f"comfort limits are implemented for {_COMFORT_VARIANTS}, not {variant!r}")
         self._variant = variant
         self._d0, self._escape_ms = d0, escape_ms
+        self._qp_limits = {key: float(val) for key, val in
+                           (("a_max", comfort_a_max), ("j_max", comfort_j_max)) if val is not None}
 
     def __getstate__(self):
         """The simulation log pickles the planner; solver objects (OSQP, Clarabel)
         and map handles cannot be pickled and are not needed to read the log."""
-        keep = ("_variant", "_d0", "_escape_ms", "_map_radius", "_iteration", "stats")
+        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_map_radius", "_iteration", "stats")
         return {k: v for k, v in self.__dict__.items() if k in keep}
 
     # ------------------------------------------------------------------ API
@@ -129,7 +149,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         self._load_route_dicts(initialization.route_roadblock_ids)
         self._lmap = R.LaneMap(self._map_api.map_name)
         self._model = TripleIntegrator(N=40, dt=DT_PLAN)
-        self._planner = _planner_class(self._variant)(self._model)
+        self._planner = _planner_class(self._variant, self._qp_limits)(self._model)
         self._ref = None
         self._last_traj: Optional[InterpolatedTrajectory] = None
         self._prev_plan = None          # (t, lon, lat) of the last plan, planner frame
@@ -296,7 +316,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         agents = []
         for tok, tr in tracks.items():
             r = np.array(sorted(set(tr["r"])))
-            r = r[r[:, 0] <= t_now + 1e-6]
+            r = r[np.isfinite(r).all(axis=1) & (r[:, 0] <= t_now + 1e-6)]    # a non-finite box breaks the CV fit
             if len(r) == 0:
                 continue
             s, l, _ = self._ref.project(r[:, 1:3])
@@ -359,10 +379,18 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                                sim_T=R.SIM_T, desired_speed=v_des, min_avg_speed=0.0)
         scn.ref, scn.sgn = self._ref, self._sgn
         scn.home_lane, scn.home_since = self._home.lane, self._home.since
-        view = scn.view(X_lon[0], X_lat[0], t_now)
-        self._home.lane, self._home.since = scn.home_lane, scn.home_since
         tic = time.perf_counter()
-        lon, lat, info = self._planner.plan(view, X_lon, X_lat, t_now)
+        try:
+            view = scn.view(X_lon[0], X_lat[0], t_now)
+            self._home.lane, self._home.since = scn.home_lane, scn.home_since
+            lon, lat, info = self._planner.plan(view, X_lon, X_lat, t_now)
+            if lon is not None and not (np.all(np.isfinite(lon)) and np.all(np.isfinite(lat))):
+                raise FloatingPointError("non-finite plan")
+        except Exception as err:        # a planner failure must not end the scenario (it would drop out of the score)
+            logger.warning("%s: plan failed at t=%.1f (%s: %s); braking", self.name(), t_now,
+                           type(err).__name__, err)
+            self.stats["failures"] = self.stats.get("failures", 0) + 1
+            view, (lon, lat), info = scn, self._brake(X_lon, X_lat), {}
         self.stats["cycles"] += 1
         self.stats["latency_ms"].append((time.perf_counter() - tic) * 1e3)
         self.stats["levels"].append(int(info.get("escape_level", 0)))
@@ -415,6 +443,18 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         n = self._model.N
         lon = np.tile(np.array([X_lon[0], 0.0, 0.0]), (n, 1))
         lat = np.tile(np.array([X_lat[0], 0.0, 0.0]), (n, 1))
+        return lon, lat
+
+    def _brake(self, X_lon, X_lat):
+        """Fallback after a planner exception: constant deceleration to a stop in the lane."""
+        n = self._model.N
+        k = np.arange(1, n + 1) * DT_PLAN
+        v0 = max(float(X_lon[1]), 0.0)
+        tk = np.minimum(k, v0 / FALLBACK_DECEL)
+        lon = np.stack([X_lon[0] + v0 * tk - 0.5 * FALLBACK_DECEL * tk ** 2,
+                        np.maximum(v0 - FALLBACK_DECEL * k, 0.0),
+                        np.where(k < v0 / FALLBACK_DECEL, -FALLBACK_DECEL, 0.0)], 1)
+        lat = np.tile(X_lat * np.array([1.0, 0.0, 0.0]), (n, 1))
         return lon, lat
 
     def _hold(self, X_lon, X_lat):

@@ -15,17 +15,30 @@ from __future__ import annotations
 import glob
 import json
 import os
+import re
 
 import pandas as pd
 
 EXP = os.path.join(os.environ.get("NUPLAN_EXP_ROOT", os.path.expanduser("~/data/nuplan/exp")), "exp")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "official_results.json")
-PLANNERS = ["pdm_closed_planner", "idm_planner", "hae_planner", "async_hae_planner",
-            "no_hae_planner", "ssc_planner"]
+PLANNERS = ["pdm_closed_planner", "idm_planner", "log_future_planner", "hae_planner",
+            "async_hae_planner", "no_hae_planner", "ssc_planner"]
+BASELINES = ("pdm_closed_planner", "idm_planner", "log_future_planner")   # devkit / tuplan_garage planners
 MULTIPLIERS = ["no_ego_at_fault_collisions", "drivable_area_compliance",
                "driving_direction_compliance", "ego_is_making_progress"]
 METRICS = MULTIPLIERS + ["time_to_collision_within_bound", "ego_progress_along_expert_route",
                          "speed_limit_compliance", "ego_is_comfortable"]
+
+
+ABLATION = re.compile(r"off_((?:no_)?hae_planner_c[\d.]+_[\d.]+)_(nr|r)")
+
+
+def run_keys():
+    """(planner, challenge) of every run to summarise: the matrix, then the comfort-limit
+    ablation runs off_<planner>_c<a_max>_<j_max>_<nr|r> (run_official.sh overrides)."""
+    keys = [(p, c) for p in PLANNERS for c in ("nr", "r")]
+    found = (ABLATION.fullmatch(os.path.basename(d)) for d in glob.glob(os.path.join(EXP, "off_*_c*_*_*")))
+    return keys + sorted(m.groups() for m in found if m)
 
 
 def load(name):
@@ -45,13 +58,14 @@ def planner_stats(run):
     from pathlib import Path
     from nuplan.planning.simulation.simulation_log import SimulationLog
     files = glob.glob(os.path.join(run, "simulation_log", "*", "*", "*", "*", "*.msgpack.xz"))
-    lat, cycles, any_level, levels, stitched = [], 0, 0, {}, 0
+    lat, cycles, any_level, levels, stitched, failures = [], 0, 0, {}, 0, 0
     for f in files:
         st = getattr(SimulationLog.load_data(Path(f)).planner, "stats", None)
         if not st:
             return None
         lat += st["latency_ms"]
         cycles += st["cycles"]
+        failures += st.get("failures", 0)
         lv = set(st["levels"]) - {0}
         any_level += bool(lv)
         for v in lv:
@@ -59,7 +73,7 @@ def planner_stats(run):
         tr = st.get("trace", [])
         stitched += sum(r.get("stitched", False) for r in tr)
     lat = np.asarray(lat)
-    return dict(scenarios=len(files), cycles=cycles,
+    return dict(scenarios=len(files), cycles=cycles, plan_failures=failures,
                 latency_ms=dict(p50=float(np.percentile(lat, 50)), p99=float(np.percentile(lat, 99)),
                                 max=float(lat.max())),
                 scenarios_with_escape=any_level / max(1, len(files)),
@@ -69,24 +83,23 @@ def planner_stats(run):
 
 def main():
     out = {"note": "official nuPlan CLS on the Val14 scenario types of the nuPlan mini logs", "runs": {}}
-    for p in PLANNERS:
-        for c in ("nr", "r"):
-            d, run = load(f"off_{p}_{c}")
-            if d is None:
-                continue
-            sc = d[d.log_name.notna()]
-            final = d[d.scenario == "final_score"].iloc[0]
-            types = d[d.log_name.isna() & (d.scenario != "final_score")]
-            out["runs"][f"{p}/{c}"] = dict(
-                run=run, n=int(len(sc)), score=float(final.score),
-                mean_scenario_score=float(sc.score.mean()),
-                metrics={m: float(sc[m].mean()) for m in METRICS},
-                zeroed_by={m: float((sc[m] == 0).mean()) for m in MULTIPLIERS},
-                per_type={r.scenario_type: dict(n=int(r.num_scenarios), score=float(r.score))
-                          for r in types.itertuples()},
-                scenario_scores={r.scenario: float(r.score) for r in sc.itertuples()})
-            if p not in ("pdm_closed_planner", "idm_planner"):
-                out["runs"][f"{p}/{c}"]["planner"] = planner_stats(run)
+    for p, c in run_keys():
+        d, run = load(f"off_{p}_{c}")
+        if d is None:
+            continue
+        sc = d[d.log_name.notna()]
+        final = d[d.scenario == "final_score"].iloc[0]
+        types = d[d.log_name.isna() & (d.scenario != "final_score")]
+        out["runs"][f"{p}/{c}"] = dict(
+            run=run, n=int(len(sc)), score=float(final.score),
+            mean_scenario_score=float(sc.score.mean()),
+            metrics={m: float(sc[m].mean()) for m in METRICS},
+            zeroed_by={m: float((sc[m] == 0).mean()) for m in MULTIPLIERS},
+            per_type={r.scenario_type: dict(n=int(r.num_scenarios), score=float(r.score))
+                      for r in types.itertuples()},
+            scenario_scores={r.scenario: float(r.score) for r in sc.itertuples()})
+        if not p.startswith(BASELINES):
+            out["runs"][f"{p}/{c}"]["planner"] = planner_stats(run)
     with open(OUT, "w") as f:
         json.dump(out, f, indent=1)
     rows = []

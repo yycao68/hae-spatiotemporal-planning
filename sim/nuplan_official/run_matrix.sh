@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Full official-protocol matrix on the mini logs (Val14 scenario types, 435 scenarios):
-# every planner with non-reactive and reactive agents. Results: $NUPLAN_EXP_ROOT/exp/off_<planner>_<nr|r>/
+# every planner with non-reactive and reactive agents (PLANNERS="... log_future_planner" adds the log replay). Results: $NUPLAN_EXP_ROOT/exp/off_<planner>_<nr|r>/
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORKERS="${HAE_WORKERS:-9}"
