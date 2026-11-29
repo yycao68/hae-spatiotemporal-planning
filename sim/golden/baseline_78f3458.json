@@ -2,8 +2,8 @@
  "adversarial": {
   "G1/CoupledAsyncHAE": {
    "collided": false,
-   "final_v": 2e-06,
-   "min_gap": 6.687659
+   "final_v": -7.1e-05,
+   "min_gap": 6.687581
   },
   "G1/SSCPlanner": {
    "collided": false,
@@ -107,8 +107,8 @@
    "genuine": false,
    "levels": [],
    "max_jerk": 5.0,
-   "min_gap": 8.1239,
-   "s_end": 56.73
+   "min_gap": 8.1049,
+   "s_end": 56.7488
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/121/decoupled": {
    "collided": true,
@@ -123,16 +123,16 @@
    "genuine": false,
    "levels": [],
    "max_jerk": 5.0,
-   "min_gap": 8.1052,
-   "s_end": 56.7484
+   "min_gap": 8.1049,
+   "s_end": 56.7488
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/121/no_hae": {
    "collided": false,
    "genuine": false,
    "levels": [],
    "max_jerk": 5.0,
-   "min_gap": 8.1055,
-   "s_end": 56.7482
+   "min_gap": 8.1049,
+   "s_end": 56.7488
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/121/ssc": {
    "collided": false,
@@ -149,8 +149,8 @@
     2
    ],
    "max_jerk": 5.0,
-   "min_gap": 5.3607,
-   "s_end": 90.7613
+   "min_gap": 5.3554,
+   "s_end": 90.7661
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/141/decoupled": {
    "collided": false,
@@ -167,8 +167,8 @@
     2
    ],
    "max_jerk": 5.0,
-   "min_gap": 5.2672,
-   "s_end": 90.8559
+   "min_gap": 5.2637,
+   "s_end": 90.859
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/141/no_hae": {
    "collided": false,
@@ -190,12 +190,11 @@
    "collided": false,
    "genuine": false,
    "levels": [
-    2,
     4
    ],
    "max_jerk": 8.0,
    "min_gap": 0.7782,
-   "s_end": 1.3827
+   "s_end": 1.4245
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/161/decoupled": {
    "collided": false,
@@ -209,12 +208,11 @@
    "collided": false,
    "genuine": false,
    "levels": [
-    2,
     4
    ],
    "max_jerk": 8.0,
    "min_gap": 0.7782,
-   "s_end": 1.0031
+   "s_end": 1.5988
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/161/no_hae": {
    "collided": true,
@@ -364,11 +362,12 @@
    "collided": false,
    "genuine": false,
    "levels": [
-    2
+    2,
+    4
    ],
    "max_jerk": 8.0,
-   "min_gap": 1.5243,
-   "s_end": 77.4743
+   "min_gap": 1.7654,
+   "s_end": 77.2548
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/221/decoupled": {
    "collided": false,
@@ -385,16 +384,16 @@
     2
    ],
    "max_jerk": 5.0,
-   "min_gap": 0.5606,
-   "s_end": 78.4316
+   "min_gap": 0.5872,
+   "s_end": 78.4056
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/221/no_hae": {
    "collided": false,
    "genuine": false,
    "levels": [],
    "max_jerk": 5.0,
-   "min_gap": 9.5144,
-   "s_end": 66.5374
+   "min_gap": 9.5145,
+   "s_end": 66.5373
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/221/ssc": {
    "collided": false,
@@ -409,8 +408,8 @@
    "genuine": false,
    "levels": [],
    "max_jerk": 5.0,
-   "min_gap": 10.0394,
-   "s_end": 76.5719
+   "min_gap": 10.0485,
+   "s_end": 76.5629
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/241/decoupled": {
    "collided": true,
@@ -425,16 +424,16 @@
    "genuine": false,
    "levels": [],
    "max_jerk": 5.0,
-   "min_gap": 10.0486,
-   "s_end": 76.5628
+   "min_gap": 10.0485,
+   "s_end": 76.5629
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/241/no_hae": {
    "collided": false,
    "genuine": false,
    "levels": [],
    "max_jerk": 5.0,
-   "min_gap": 10.0486,
-   "s_end": 76.5628
+   "min_gap": 10.0485,
+   "s_end": 76.5629
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/241/ssc": {
    "collided": false,
@@ -771,10 +770,12 @@
   "2021.05.12.22.00.38_veh-35_01008_01518.db/41/async_hae": {
    "collided": false,
    "genuine": false,
-   "levels": [],
-   "max_jerk": 4.5672,
-   "min_gap": 3.009,
-   "s_end": 4.2926
+   "levels": [
+    2
+   ],
+   "max_jerk": 3.3449,
+   "min_gap": 2.9257,
+   "s_end": 4.2544
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/41/decoupled": {
    "collided": false,
@@ -790,16 +791,16 @@
    "levels": [
     2
    ],
-   "max_jerk": 4.5683,
-   "min_gap": 2.9865,
-   "s_end": 4.4123
+   "max_jerk": 4.5687,
+   "min_gap": 2.9331,
+   "s_end": 4.411
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/41/no_hae": {
    "collided": false,
    "genuine": false,
    "levels": [],
-   "max_jerk": 4.5678,
-   "min_gap": 2.94,
+   "max_jerk": 4.5688,
+   "min_gap": 2.9257,
    "s_end": 4.3635
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/41/ssc": {
@@ -816,7 +817,7 @@
    "levels": [],
    "max_jerk": 5.0,
    "min_gap": 11.4756,
-   "s_end": 80.2284
+   "s_end": 80.2249
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/421/decoupled": {
    "collided": false,
@@ -832,7 +833,7 @@
    "levels": [],
    "max_jerk": 5.0,
    "min_gap": 11.4756,
-   "s_end": 80.2243
+   "s_end": 80.2249
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/421/no_hae": {
    "collided": false,
@@ -840,7 +841,7 @@
    "levels": [],
    "max_jerk": 5.0,
    "min_gap": 11.4756,
-   "s_end": 80.2243
+   "s_end": 80.2249
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/421/ssc": {
    "collided": false,
@@ -935,8 +936,8 @@
    "genuine": true,
    "levels": [],
    "max_jerk": 5.0,
-   "min_gap": 0.2009,
-   "s_end": 119.7523
+   "min_gap": 0.2147,
+   "s_end": 119.7386
   },
   "2021.05.12.22.00.38_veh-35_01008_01518.db/481/decoupled": {
    "collided": true,
@@ -1136,9 +1137,9 @@
    "collided": false,
    "genuine": false,
    "levels": [],
-   "max_jerk": 5.0,
-   "min_gap": 25.4424,
-   "s_end": 104.169
+   "max_jerk": 4.9917,
+   "min_gap": 25.4432,
+   "s_end": 104.1682
   },
   "2021.05.12.22.28.35_veh-35_00620_01164.db/121/decoupled": {
    "collided": false,
@@ -1152,17 +1153,17 @@
    "collided": false,
    "genuine": false,
    "levels": [],
-   "max_jerk": 5.0,
-   "min_gap": 25.4516,
-   "s_end": 104.1597
+   "max_jerk": 4.9917,
+   "min_gap": 25.4432,
+   "s_end": 104.1682
   },
   "2021.05.12.22.28.35_veh-35_00620_01164.db/121/no_hae": {
    "collided": false,
    "genuine": false,
    "levels": [],
-   "max_jerk": 5.0,
-   "min_gap": 25.4516,
-   "s_end": 104.1597
+   "max_jerk": 4.9917,
+   "min_gap": 25.4432,
+   "s_end": 104.1682
   },
   "2021.05.12.22.28.35_veh-35_00620_01164.db/121/ssc": {
    "collided": false,
@@ -1259,8 +1260,8 @@
     2
    ],
    "max_jerk": 5.0,
-   "min_gap": 9.4605,
-   "s_end": 85.7991
+   "min_gap": 9.4579,
+   "s_end": 85.8016
   },
   "2021.05.12.22.28.35_veh-35_00620_01164.db/181/decoupled": {
    "collided": true,
@@ -1545,8 +1546,8 @@
    "genuine": false,
    "levels": [],
    "max_jerk": 5.0,
-   "min_gap": 8.2431,
-   "s_end": 69.06
+   "min_gap": 8.2408,
+   "s_end": 69.0623
   },
   "2021.05.12.22.28.35_veh-35_00620_01164.db/321/decoupled": {
    "collided": false,
@@ -1682,19 +1683,20 @@
    "collided": false,
    "genuine": false,
    "levels": [
+    3,
     4
    ],
    "max_jerk": 8.0,
-   "min_gap": 2.2195,
-   "s_end": 102.148
+   "min_gap": 2.0866,
+   "s_end": 103.9914
   },
   "2021.05.12.22.28.35_veh-35_00620_01164.db/381/no_hae": {
    "collided": false,
    "genuine": false,
    "levels": [],
    "max_jerk": 5.0,
-   "min_gap": 1.5177,
-   "s_end": 105.1163
+   "min_gap": 1.5172,
+   "s_end": 105.2345
   },
   "2021.05.12.22.28.35_veh-35_00620_01164.db/381/ssc": {
    "collided": false,
@@ -1948,7 +1950,7 @@
    "collided": false,
    "genuine": false,
    "levels": [],
-   "max_jerk": 0.0488,
+   "max_jerk": 0.0712,
    "min_gap": 4.2867,
    "s_end": 0.0005
   },
@@ -1974,7 +1976,7 @@
    "levels": [],
    "max_jerk": 0.0882,
    "min_gap": 4.2865,
-   "s_end": 0.0006
+   "s_end": 0.0005
   },
   "2021.05.12.22.28.35_veh-35_00620_01164.db/81/ssc": {
    "collided": false,
@@ -2000,7 +2002,7 @@
  },
  "synthetic": {
   "A/CoupledAsyncHAE/0": {
-   "avg_speed": 12.127958,
+   "avg_speed": 12.1282,
    "collided": false,
    "escape_level": 2,
    "invariants": {},
@@ -2008,7 +2010,7 @@
    "success": true
   },
   "A/CoupledAsyncHAE/1": {
-   "avg_speed": 13.509359,
+   "avg_speed": 13.512311,
    "collided": false,
    "escape_level": 2,
    "invariants": {},
@@ -2024,7 +2026,7 @@
    "success": true
   },
   "A/CoupledSingleStage/1": {
-   "avg_speed": 11.635173,
+   "avg_speed": 11.634665,
    "collided": false,
    "escape_level": 0,
    "invariants": {},
@@ -2032,7 +2034,7 @@
    "success": true
   },
   "A/CoupledSingleStageHAE/0": {
-   "avg_speed": 12.554682,
+   "avg_speed": 12.555443,
    "collided": false,
    "escape_level": 2,
    "invariants": {},
@@ -2330,7 +2332,7 @@
    "success": true
   },
   "E/CoupledAsyncHAE/0": {
-   "avg_speed": 8.964772,
+   "avg_speed": 8.974649,
    "collided": false,
    "escape_level": 4,
    "invariants": {},
@@ -2346,11 +2348,11 @@
    "success": true
   },
   "E/CoupledSingleStage/0": {
-   "avg_speed": 17.134584,
+   "avg_speed": 16.7,
    "collided": true,
    "escape_level": 0,
    "invariants": {},
-   "max_jerk": 5.0,
+   "max_jerk": 0.0,
    "success": false
   },
   "E/CoupledSingleStage/1": {
@@ -2362,7 +2364,7 @@
    "success": true
   },
   "E/CoupledSingleStageHAE/0": {
-   "avg_speed": 7.915141,
+   "avg_speed": 7.91532,
    "collided": false,
    "escape_level": 4,
    "invariants": {},
