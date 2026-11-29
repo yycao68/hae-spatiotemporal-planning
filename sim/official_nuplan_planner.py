@@ -63,6 +63,7 @@ LC_REFRESH = 5                # re-evaluate lane-change availability every n pla
 EMERGENCY_DECEL = 4.0         # m/s^2 fallback when a planner call fails
 V_DES_RANGE = (5.0, 22.0)
 _PLANNERS = ("decoupled", "no_hae", "hae", "async_hae", "ssc")
+_COMFORT_PLANNERS = ("no_hae", "hae")   # classes that build their QP from QP_KW
 _LANE_MAPS: Dict[str, Optional[nr.LaneMap]] = {}
 _INITIALISED = []
 
@@ -88,13 +89,18 @@ def _setup() -> None:
 class HaeBridgePlanner(IDMPlanner):
     """Devkit planner that runs one of our planners on the S-L problem of the IDM route path."""
 
-    def __init__(self, planner: str, pred: str = "cv", **idm_kwargs):
+    def __init__(self, planner: str, pred: str = "cv", comfort_a_max: Optional[float] = None,
+                 comfort_j_max: Optional[float] = None, **idm_kwargs):
         if planner not in _PLANNERS:
             raise ValueError(f"planner must be one of {_PLANNERS}, got {planner!r}")
         if pred not in ("cv", "ca"):
             raise ValueError(f"pred must be 'cv' or 'ca' (causal), got {pred!r}")
+        if (comfort_a_max, comfort_j_max) != (None, None) and planner not in _COMFORT_PLANNERS:
+            raise ValueError(f"comfort limits are implemented for {_COMFORT_PLANNERS}, not {planner!r}")
         super().__init__(**idm_kwargs)
         self._name, self._pred = planner, pred
+        self._qp_limits = {key: float(val) for key, val in
+                           (("a_max", comfort_a_max), ("j_max", comfort_j_max)) if val is not None}
         self._reset()
 
     def _reset(self) -> None:
@@ -158,7 +164,7 @@ class HaeBridgePlanner(IDMPlanner):
         self._v_des = float(np.clip(self._policy.target_velocity, *V_DES_RANGE))
         self._t0_us = ego_state.time_point.time_us
         model = TripleIntegrator(N=40, dt=0.2)
-        self._engine = nr.make_planners([self._name])[self._name](model, v_des=self._v_des)
+        self._engine = self._planner_class()(model, v_des=self._v_des)
         self._scn = nr.ReplayScenario([], [], self._pred, name="N", ego_s=0.0, ego_v=0.0,
                                       allow_lane_change=False, sim_T=nr.SIM_T,
                                       desired_speed=self._v_des)
@@ -167,6 +173,12 @@ class HaeBridgePlanner(IDMPlanner):
         for ego, obs in zip(history.ego_states[:-1], history.observations[:-1]):
             self._add_observation(ego.time_point.time_us, obs)
         self._started = True
+
+    def _planner_class(self):
+        cls = nr.make_planners([self._name])[self._name]
+        if self._qp_limits:                 # tighter nominal acceleration / jerk bounds in the QP
+            cls = type(cls.__name__ + "Comfort", (cls,), {"QP_KW": {**cls.QP_KW, **self._qp_limits}})
+        return cls
 
     def _ingest(self, history, now_us: int) -> None:
         if now_us > self._seen_us:

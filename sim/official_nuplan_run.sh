@@ -27,13 +27,22 @@ run() {  # name mode planner [extra hydra overrides]
     scenario_builder=nuplan_mini worker=ray_distributed worker.threads_per_node=${HAE_WORKERS:-16} \
     experiment_name=$name hydra.run.dir=$NUPLAN_EXP_ROOT/$name > /tmp/nuplan_$name.log 2>&1
 }
-what=${1:-all}     # baselines | ours | all
-if [[ $what != ours ]]; then
+what=${1:-all}     # baselines | ours | comfort | all
+if [[ $what == baselines || $what == all ]]; then
   run idm_nonreactive nonreactive idm_planner
   run idm_reactive reactive idm_planner
   run logreplay_nonreactive nonreactive log_future_planner
 fi
-if [[ $what != baselines ]]; then
+if [[ $what == comfort ]]; then   # tighter QP acceleration / jerk bounds (nuPlan comfort: 2.4 m/s^2, 4.13 m/s^3), non-reactive
+  for lim in "2.2 4.0" "2.0 3.5"; do
+    set -- ${=lim}
+    for p in no_hae hae; do
+      run ${p}_c${1}_${2}_nonreactive nonreactive hae_bridge_planner planner.hae_bridge_planner.planner=$p \
+        planner.hae_bridge_planner.comfort_a_max=$1 planner.hae_bridge_planner.comfort_j_max=$2
+    done
+  done
+fi
+if [[ $what == ours || $what == all ]]; then
   for mode in nonreactive reactive; do
     for p in ${=HAE_PLANNERS:-decoupled no_hae hae async_hae ssc}; do
       run ${p}_$mode $mode hae_bridge_planner planner.hae_bridge_planner.planner=$p

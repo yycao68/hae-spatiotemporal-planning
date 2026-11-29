@@ -11,6 +11,12 @@ import pandas as pd
 EXP = os.path.expanduser(os.environ.get("NUPLAN_EXP_ROOT", "~/data/nuplan/official/exp")) + "/exp/"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nuplan_results", "official_baseline.json")
 RUNS = {"idm_nr": "idm_nonreactive", "idm_r": "idm_reactive", "log_replay_nr": "logreplay_nonreactive"}
+import re
+# comfort-limit ablation runs (official_nuplan_run.sh comfort): <planner>_c<a_max>_<j_max>_nonreactive
+for folder in sorted(os.listdir(EXP)):
+    match = re.fullmatch(r"(no_hae|hae)_c([\d.]+)_([\d.]+)_nonreactive", folder)
+    if match and glob.glob(EXP + folder + "/*/*/aggregator_metric/*.parquet"):
+        RUNS[f"{match[1]}_a{match[2]}_j{match[3]}_nr"] = folder
 # our planners inside the devkit (official_nuplan_run.sh ours), if they were run
 for planner in ("decoupled", "no_hae", "hae", "async_hae", "ssc"):
     for suffix, mode in (("nr", "nonreactive"), ("r", "reactive")):

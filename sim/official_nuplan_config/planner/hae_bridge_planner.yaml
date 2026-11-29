@@ -3,6 +3,8 @@ hae_bridge_planner:
   _convert_: 'all'
   planner: hae                    # decoupled | no_hae | hae | async_hae | ssc
   pred: cv                        # past-only prediction: cv | ca
+  comfort_a_max: null             # QP acceleration bound [m/s^2] (no_hae, hae); null = planner default 3.0
+  comfort_j_max: null             # QP longitudinal jerk bound [m/s^3]; null = planner default 5.0
   # route path / starting-lane speed come from the devkit IDM planner; its values:
   target_velocity: 10
   min_gap_to_lead_agent: 1.0

@@ -53,6 +53,19 @@ class BridgePlanner(unittest.TestCase):
         with self.assertRaises(ValueError):
             bridge.HaeBridgePlanner(planner="hae", pred="oracle", **IDM)
 
+    def test_comfort_limits_reach_the_qp_only_for_planners_that_take_them(self):
+        base = bridge.HaeBridgePlanner(planner="hae", **IDM)._planner_class()
+        tight = bridge.HaeBridgePlanner(planner="hae", comfort_a_max=2.2, comfort_j_max=4.0,
+                                        **IDM)._planner_class()
+        self.assertEqual(base.QP_KW, {})
+        self.assertEqual(tight.QP_KW, {"a_max": 2.2, "j_max": 4.0})
+        self.assertTrue(issubclass(tight, base))
+        partial = bridge.HaeBridgePlanner(planner="no_hae", comfort_a_max=2.0, **IDM)._planner_class()
+        self.assertEqual(partial.QP_KW, {"a_max": 2.0})
+        for name in ("decoupled", "async_hae", "ssc"):
+            with self.assertRaises(ValueError):
+                bridge.HaeBridgePlanner(planner=name, comfort_a_max=2.2, **IDM)
+
     def test_pickle_drops_solver_state(self):
         p = self.planner()
         p._engine = lambda: None          # a lambda cannot be pickled: it must be dropped
