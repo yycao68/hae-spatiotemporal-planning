@@ -24,10 +24,12 @@ from __future__ import annotations
 
 import argparse
 import glob
+import hashlib
 import json
 import os
 import time
 import warnings
+from typing import NamedTuple
 
 import numpy as np
 import osqp
@@ -41,6 +43,48 @@ class _RecordingOSQP(osqp.OSQP):
     def setup(self, P, q, A, l, u, **kw):
         self._cap = (P.copy(), A.copy(), kw)
         return super().setup(P, q, A, l, u, **kw)
+
+
+class Attempt(NamedTuple):
+    entry: np.ndarray
+    lower: np.ndarray
+    upper: np.ndarray
+    target: float
+    ref_v: float
+    amin: float
+    cost: np.ndarray | None
+    tail: np.ndarray | None
+    offsets: np.ndarray
+    first_fraction: float
+    digest: bytes
+
+
+def vector_digest(q, l, u):
+    digest = hashlib.blake2b(digest_size=16)
+    for vector in (q, l, u):
+        digest.update(np.ascontiguousarray(vector, dtype=np.float64))
+    return digest.digest()
+
+
+def record_attempts(qp, sequence):
+    solve, update = qp.solve, qp.prob.update
+
+    def recorded(entry, s_lb, s_ub, l_target, ref_v, amin=-5., c_hae=None, backstop=True, s_lb_hard=None):
+        def capture(q, l, u):
+            sequence.append(Attempt(np.array(entry, float), np.array(s_lb, float), np.array(s_ub, float),
+                                    float(l_target), float(ref_v), float(amin),
+                                    None if c_hae is None else np.array(c_hae, float),
+                                    None if s_lb_hard is None else np.array(s_lb_hard, float),
+                                    qp.alat_offset.copy(), qp._first_jlat_fraction, vector_digest(q, l, u)))
+            return update(q=q, l=l, u=u)
+
+        qp.prob.update = capture
+        try:
+            return solve(entry, s_lb, s_ub, l_target, ref_v, amin, c_hae, backstop, s_lb_hard)
+        finally:
+            qp.prob.update = update
+
+    qp.solve = recorded
 
 
 def record(n_windows, seed=0):
@@ -68,16 +112,7 @@ def record(n_windows, seed=0):
         scn, meta = w
         p = CoupledSingleStageHAE(model, v_des=meta["v_des"])
         seq = []
-        orig = p.qp.solve
-
-        def rec(x0_6, s_lb, s_ub, l_target, ref_v, amin=-5.0, c_hae=None, backstop=True,
-                s_lb_hard=None, _seq=seq, _orig=orig):
-            _seq.append((np.array(x0_6, float), np.array(s_lb, float), np.array(s_ub, float),
-                         float(l_target), float(ref_v), float(amin),
-                         None if c_hae is None else np.array(c_hae, float),
-                         None if s_lb_hard is None else np.array(s_lb_hard, float)))
-            return _orig(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, backstop, s_lb_hard)
-        p.qp.solve = rec
+        record_attempts(p.qp, seq)
         R.replay(p, scn, meta)
         seqs.append(seq)
     return seqs
@@ -140,19 +175,22 @@ class _Proxy:
 
 
 def replay_mode(seqs, mode):
-    from coupled_planner import DirectCoupledOSQP
+    from coupled_planner import DirectCoupledOSQP, first_step_steering_ok
     model = TripleIntegrator(N=40, dt=0.2)
     rows = []
     for seq in seqs:
         qp = DirectCoupledOSQP(model, solver=_RecordingOSQP())
         px = _Proxy(qp.prob, mode)
         qp.prob = px
-        for args in seq:
-            X, st, _ = qp.solve(*args[:7], backstop=False,
-                                s_lb_hard=args[7] if len(args) > 7 else None)
+        for attempt in seq:
+            qp.alat_offset = attempt.offsets.copy()
+            qp._first_jlat_fraction = attempt.first_fraction
+            X, st, _ = qp._solve_once(*attempt[:7], backstop=False, s_lb_hard=attempt.tail)
             inf = px.info
-            if inf is None:          # inverted corridor: rejected before OSQP
-                continue
+            if inf is None or vector_digest(*px.qlu) != attempt.digest:
+                raise ValueError(f'{mode}: OSQP vectors differ from recorded attempt {len(rows)}')
+            if X is not None and not first_step_steering_ok(X[:3, 0], X[3:, 0], X[:3, 1], X[3:, 1], model.dt):
+                X = None
             rows.append(dict(wall_ms=px.t_wall * 1e3, setup_ms=inf.setup_time * 1e3,
                              update_ms=inf.update_time * 1e3, solve_ms=inf.solve_time * 1e3,
                              iters=int(inf.iter), ok=X is not None,
@@ -165,7 +203,7 @@ def main():
     warnings.filterwarnings("ignore")
     ap = argparse.ArgumentParser()
     ap.add_argument("--windows", type=int, default=120)
-    ap.add_argument("--out", default=os.path.join(HERE, "nuplan_results", "factorization.json"))
+    ap.add_argument("--out", default=os.path.join(HERE, "nuplan_results", "factorization_verified.json"))
     args = ap.parse_args()
     t0 = time.time()
     directory = os.path.dirname(os.path.abspath(args.out))
@@ -176,7 +214,8 @@ def main():
           f"in {time.time() - t0:.0f} s", flush=True)
     modes = ("reuse", "numeric", "fresh_cold", "fresh_warm_x", "fresh_warm_xy")
     res = {m: replay_mode(seqs, m) for m in modes}
-    out = {"n_windows": len(seqs)}
+    out = dict(n_windows=len(seqs), verified_vectors=True,
+               nonzero_offset_attempts=sum(bool(np.any(attempt.offsets)) for seq in seqs for attempt in seq))
     for m, rows in res.items():
         if not rows:
             raise SystemExit(f"No solver measurements for {m}; output unchanged")

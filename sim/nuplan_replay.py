@@ -338,7 +338,7 @@ class Agent:
 
     def log_pose(self, t):
         """Logged world-frame centre and heading (for the footprint test)."""
-        if t < self.t[0] - 0.05:
+        if t < self.t[0] - 1e-9:
             return None
         if t <= self.t[-1]:
             return (np.array([np.interp(t, self.t, self.xy[:, 0]),
@@ -348,7 +348,7 @@ class Agent:
 
     # ---- logged motion ----
     def log_state(self, t):
-        if t < self.t[0] - 0.05:
+        if t < self.t[0] - 1e-9:
             return None
         if t <= self.t[-1]:
             return (float(np.interp(t, self.t, self.s)), float(np.interp(t, self.t, self.l)),
@@ -565,6 +565,8 @@ class ReplayScenario(Scenario):
                     continue
                 s, l, v_seen = truth
             else:
+                if t < getattr(a, 'first_in_range', -np.inf):
+                    continue
                 end = a.t.searchsorted(t, side='right')
                 if not end:
                     continue
@@ -660,7 +662,7 @@ def build_window(log, t0, lmap, agents_mode, pred):
     agents = []
     for tr in log["tracks"].values():
         m = (tr["t"] >= t0 - 1.0) & (tr["t"] <= t0 + SIM_T + HORIZON_T)
-        if m.sum() < 2:
+        if not m.any():
             continue
         s, l, tan = ref.project(tr["xy"][m])
         lateral_limit = 8.0 + 0.5 * np.hypot(tr["L"], tr["W"])
@@ -689,6 +691,8 @@ def build_window(log, t0, lmap, agents_mode, pred):
                   # parked cars drift sideways into the ego lane (2026-11-26)
                   final_vxy=np.zeros(2) if static else tr["vxy"][m][-1])
         a.observed_yaw = tr["yaw"][m]
+        in_range = np.flatnonzero(np.abs(l) <= lateral_limit)
+        a.first_in_range = a.t[in_range[0]] if in_range.size else np.inf
         a.static = static              # whole-window test: truth side only (uses future frames)
         a.static_cat = tr["cat"] in STATIC_CATS        # known at observation time
         if agents_mode == "idm" and lane_mate(a, tan):

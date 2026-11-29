@@ -1,8 +1,11 @@
 """Tests of the devkit planner plug-in; skipped without the nuPlan devkit and tuplan_garage
 (run with the devkit environment, ~/nuplan-env/bin/python)."""
 import pickle
+import json
 import unittest
 import unittest.mock
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -38,6 +41,74 @@ class WrapperPlanner(unittest.TestCase):
     def test_rejects_unknown_variant(self):
         with self.assertRaises(ValueError):
             wrapper.HAENuPlanPlanner(variant="oracle")
+
+    def test_worker_rejects_conflicting_settings(self):
+        with unittest.mock.patch.object(wrapper, '_PROCESS_SETTINGS', None), unittest.mock.patch.object(nr, '_init') as init:
+            wrapper._init_project(.5, 20.)
+            wrapper._init_project(.5, 20.)
+            with self.assertRaisesRegex(ValueError, 'separate process'):
+                wrapper._init_project(1., 240.)
+            self.assertEqual(init.call_count, 1)
+
+    def test_matrix_requires_matched_ids_and_preserves_ablations(self):
+        from nuplan_official import summarize
+        archive = json.loads(Path(summarize.REFERENCE).read_text())
+        cohort = set(archive['runs']['hae_planner/nr']['scenario_scores'])
+        summarize.validate_runs(archive['runs'], cohort)
+        with TemporaryDirectory() as directory:
+            destination = Path(directory) / 'sentinel.json'
+            destination.write_text(json.dumps(archive))
+            original = destination.read_bytes()
+            with unittest.mock.patch.object(summarize, 'EXP', directory), self.assertRaisesRegex(ValueError, 'Missing'):
+                summarize.main(['--out', str(destination)])
+            default = {key: row for key, row in archive['runs'].items() if '_c2.' not in key}
+            with self.assertRaisesRegex(ValueError, 'remove archived runs'):
+                summarize.write_report(destination, {'runs': default})
+            self.assertEqual(destination.read_bytes(), original)
+            scores = default['hae_planner/nr']['scenario_scores']
+            scores['substituted'] = scores.pop(next(iter(cohort)))
+            with self.assertRaisesRegex(ValueError, 'cohort'):
+                summarize.validate_runs(default, cohort)
+            with self.assertRaisesRegex(ValueError, 'different scenario IDs'):
+                summarize.paired(default)
+
+    def test_matrix_rejects_incomplete_newest_and_failed_runner(self):
+        from nuplan_official import summarize
+        import pandas as pd
+        with TemporaryDirectory() as directory, unittest.mock.patch.object(summarize, 'EXP', directory):
+            run = Path(directory) / 'off_demo_nr' / 'challenge' / '001'
+            (run / 'aggregator_metric').mkdir(parents=True)
+            metrics = {name: 1. for name in summarize.METRICS}
+            data = pd.DataFrame([dict(scenario='token', log_name='log', score=1., **metrics),
+                                 dict(scenario='final_score', log_name=None, score=1., num_scenarios=1)])
+            data.to_parquet(run / 'aggregator_metric' / 'scores.parquet')
+            runner = pd.DataFrame([dict(scenario_name='token', succeeded=False)])
+            runner.to_parquet(run / 'runner_report.parquet')
+            with self.assertRaisesRegex(ValueError, 'failed'):
+                summarize.load('off_demo_nr')
+            runner.assign(succeeded=True).to_parquet(run / 'runner_report.parquet')
+            self.assertEqual(len(summarize.load('off_demo_nr')[0]), 2)
+            run.with_name('002').mkdir()
+            with self.assertRaisesRegex(ValueError, 'incomplete latest'):
+                summarize.load('off_demo_nr')
+
+    def test_callback_includes_frame_and_plan_and_separates_cache(self):
+        planner = self.planner()
+        planner._iteration, planner._last_traj = 0, None
+        planner.stats = dict(callback_replan_ms=[], callback_cached_ms=[])
+        current = unittest.mock.Mock()
+        current.history.current_state = (ego(), None)
+        clock = [0.]
+        def elapsed(seconds):
+            clock[0] += seconds
+        with unittest.mock.patch.object(wrapper.time, 'perf_counter', side_effect=lambda: clock[0]), \
+                unittest.mock.patch.object(planner, '_route_roadblock_correction', side_effect=lambda *_: elapsed(.01)), \
+                unittest.mock.patch.object(planner, '_build_frame', side_effect=lambda *_: elapsed(.02)), \
+                unittest.mock.patch.object(planner, '_plan', side_effect=lambda *_: (elapsed(.03), object())[1]):
+            first = planner.compute_planner_trajectory(current)
+            self.assertIs(planner.compute_planner_trajectory(current), first)
+        np.testing.assert_allclose(planner.stats['callback_replan_ms'], [60.])
+        self.assertEqual(planner.stats['callback_cached_ms'], [0.])
 
     def test_comfort_limits_reach_the_qp_only_for_planners_that_take_them(self):
         base = wrapper._planner_class("hae")

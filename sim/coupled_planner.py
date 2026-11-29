@@ -21,6 +21,8 @@ lat_traj (N,3), info), so benchmark.rollout / aggregate work unchanged.
 
 from __future__ import annotations
 
+from functools import wraps
+
 import os
 import time
 import numpy as np
@@ -67,7 +69,7 @@ if BACKSTOP_SOLVER not in ("scs", "clarabel"):
 
 
 def steering_caps(x0_6, ref_v, jl_nominal, *, amin=None, j_max=None, dt=None):
-    """Linearized steering caps, conservative for the next executed interval.
+    """Linearized steering caps used as QP bounds, not a steering-rate certificate.
 
     The horizon QP has fixed steering rows and executes only its first control
     before replanning. When longitudinal limits are supplied, use the lowest
@@ -99,6 +101,50 @@ def steering_caps(x0_6, ref_v, jl_nominal, *, amin=None, j_max=None, dt=None):
     return float(alat_cap), float(jlat_cap)
 
 
+_STEERING_FRACTIONS = np.linspace(0., 1., 21)
+
+
+def first_step_steering_ok(lon_start, lat_start, lon_end, lat_end, dt):
+    """Check road-wheel angle/rate on the first constant-jerk step in local planar coordinates."""
+    if max(abs(lat_start[1]), abs(lat_start[2]), abs(lat_end[1]), abs(lat_end[2])) < 1e-8:
+        return True
+    elapsed = dt * _STEERING_FRACTIONS
+    jerk_s = (lon_end[2] - lon_start[2]) / dt
+    jerk_l = (lat_end[2] - lat_start[2]) / dt
+    speed_s = lon_start[1] + elapsed * (lon_start[2] + .5 * elapsed * jerk_s)
+    speed_l = lat_start[1] + elapsed * (lat_start[2] + .5 * elapsed * jerk_l)
+    accel_s = lon_start[2] + elapsed * jerk_s
+    accel_l = lat_start[2] + elapsed * jerk_l
+    speed_sq = speed_s**2 + speed_l**2
+    if np.any(speed_sq <= 1e-12):
+        return False
+    cross = speed_s * accel_l - speed_l * accel_s
+    curvature = cross / speed_sq**1.5
+    curvature_rate = ((speed_s * jerk_l - speed_l * jerk_s) / speed_sq**1.5
+                      - 3. * curvature * (speed_s * accel_s + speed_l * accel_l) / speed_sq)
+    tangent = WHEELBASE * curvature
+    return bool(np.all(np.abs(tangent) <= np.tan(STEER_MAX) + 1e-8)
+                and np.all(np.abs(WHEELBASE * curvature_rate) <= STEER_RATE_MAX * (1. + tangent**2) + 1e-8))
+
+
+def steering_checked(solve):
+    @wraps(solve)
+    def checked(self, *args, **kwargs):
+        started = time.perf_counter()
+        try:
+            for fraction in (1., .5, 0.):
+                self._first_jlat_fraction = fraction
+                states, status, _ = solve(self, *args, **kwargs)
+                if states is None or first_step_steering_ok(states[:3, 0], states[3:, 0],
+                                                            states[:3, 1], states[3:, 1], self.m.dt):
+                    return states, status, time.perf_counter() - started
+            self.obj_val = np.inf
+            return None, "steering_violation", time.perf_counter() - started
+        finally:
+            self._first_jlat_fraction = 1.
+    return checked
+
+
 def accel_floor(a0, amin, j_max, dt, N):
     """(N,) longitudinal acceleration floor of steps 0..N-1: amin, relaxed to the
     jerk-limited recovery envelope a0 + j_max * k * dt where the current
@@ -117,12 +163,26 @@ def accel_ceiling(a0, amax, j_max, dt, N):
     return np.maximum(amax, float(a0) - j_max * dt * np.arange(N))
 
 
-def budget_cap(a0, al0, j_max, jl_max, dt, N, budget=None):
-    """(N,) octagonal-norm bound of (a_s, a_l): A_BUDGET, relaxed to the entry norm
-    minus what the jerk limits can remove by step k when the entry state exceeds it
-    (the norm is at most the L1 norm, so (j_max + jl_max) * dt per step is safe)."""
+def budget_cap(a0, al0, j_max, jl_max, dt, N, budget=None, offsets=0., lateral_cap=np.inf):
+    """Relax only an over-budget entry, until a jerk-reachable recovery reaches the nominal radius."""
     budget = A_BUDGET if budget is None else budget
-    return np.maximum(budget, float(budget_norm(a0, al0)) - (j_max + jl_max) * dt * np.arange(N))
+    offsets = np.broadcast_to(offsets, (N,))
+    caps = np.full(N, float(budget))
+    entry_norm = float(budget_norm(a0, al0 + offsets[0]))
+    if entry_norm <= budget:
+        return caps
+    caps[0] = entry_norm
+    lateral_limits = np.broadcast_to(lateral_cap, (N,))
+    lateral = al0
+    for step in range(1, N):
+        longitudinal = max(0., abs(a0) - step * dt * j_max)
+        target = np.clip(-offsets[step], -lateral_limits[step], lateral_limits[step])
+        lateral += float(np.clip(target - lateral, -jl_max * dt, jl_max * dt))
+        required = float(budget_norm(longitudinal, lateral + offsets[step]))
+        if required <= budget:
+            break
+        caps[step] = required
+    return caps
 
 
 SOLVE_MARGIN = 0.05           # m/s^2: the QP's dynamic-limit rows are this much inside the true limits
@@ -137,7 +197,7 @@ def axis_lateral_box(a_lon_floor=5.0):
     return min(float(budget_room(a_lon_floor)), steering_caps(np.zeros(6), 0.0, 8.0)[0])
 
 
-def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=0.0, true=None, c0=0.0):
+def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=0.0, true=None, offsets=0.0):
     """(floor, ceiling, budget, lateral cap) per state k = 0..N1-1. With margin > 0
     the nominal limits are moved inward by margin for k >= 1, inside the same
     jerk-limited entry envelopes (still reachable from x0); k = 0 (the fixed entry
@@ -150,14 +210,14 @@ def dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, margin=
     k = np.arange(N1)
     floor = accel_floor(a0, amin + margin, j_max, dt, N1)
     ceil = accel_ceiling(a0, a_max - margin, j_max, dt, N1)
-    # c0: centripetal offset at the entry (centripetal_offsets), part of the true lateral acceleration
-    budget = budget_cap(a0, al0 + c0, j_max, jlat_cap, dt, N1, A_BUDGET - margin)
     lat = np.maximum(np.maximum(alat_cap - margin, 0.0), abs(al0) - jlat_cap * dt * k)
+    budget = budget_cap(a0, al0, j_max, jlat_cap, dt, N1, A_BUDGET - margin, offsets, lat)
     if margin:
         # true: the caller's already computed true bounds (each solve computes
         # them for the acceptance check; recomputing them here was a third pass)
         if true is None:
-            true = dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, c0=c0)
+            true = dynamic_bounds(x0_6, amin, a_max, j_max, alat_cap, jlat_cap, dt, N1, offsets=offsets)
+        budget = np.minimum(budget, true[2])
         for tight, base in zip((floor, ceil, budget, lat), true):
             tight[0] = base[0]
     return floor, ceil, budget, lat
@@ -322,6 +382,7 @@ class CoupledQP:
         self.alat_abs_max = cp.Parameter(N + 1, nonneg=True)    # steering-angle feasibility cap per state
         self.s_min_tail = cp.Parameter(max(N - k_hard, 1))      # whole-horizon lower bound on the soft tail
         self.jl_abs_max = cp.Parameter(nonneg=True)      # steering-rate feasibility cap
+        self.first_jl_max = cp.Parameter(nonneg=True)
         self.lat_lo = cp.Parameter(N)                    # lateral road rows (lateral_entry_rows)
         self.lat_hi = cp.Parameter(N)
         self.head_ex = cp.Parameter(N, nonneg=True)      # heading-row allowance from the entry
@@ -338,6 +399,7 @@ class CoupledQP:
             # on the true lateral acceleration a_l + kappa v^2 (centripetal_offsets)
             cp.abs(self.X[2]) + OCT_T * cp.abs(self.X[5] + self.alat_off) <= self.budget,
             OCT_T * cp.abs(self.X[2]) + cp.abs(self.X[5] + self.alat_off) <= self.budget]
+        cons.append(cp.abs(self.U[1, 0]) <= self.first_jl_max)
         cost = 0
         for k in range(N):
             # DPP-safe tracking: square(var) - 2*param*var (drop param^2 constant).
@@ -410,6 +472,7 @@ class CoupledQP:
         U[0] = np.clip(U[0], -self.j_max, self.j_max)
         jl = float(self.jl_abs_max.value)
         U[1] = np.clip(U[1], -jl, jl)
+        U[1, 0] = np.clip(U[1, 0], -self.first_jl_max.value, self.first_jl_max.value)
         Xr = np.zeros_like(X)
         Xr[:, 0] = self.x0.value
         for k in range(self.N):
@@ -448,6 +511,7 @@ class CoupledQP:
                    float(np.max(np.asarray(s_lb)[:self.k_hard] - s)))
         return np.isfinite(viol) and viol <= 5e-3
 
+    @steering_checked
     def solve(self, x0_6, s_lb, s_ub, l_target, ref_v,
               amin=-5.0, c_hae=None, s_lb_hard=None, backstop=True, exact_only=False):
         """OSQP first (unless exact_only), then the exact solver (unless
@@ -472,11 +536,11 @@ class CoupledQP:
             x0_6, self.ref_v.value, self.jl_nominal, amin=amin,
             j_max=self.j_max, dt=self.m.dt)
         self.jl_abs_max.value = jlat_cap
+        self.first_jl_max.value = jlat_cap * self._first_jlat_fraction
         args = (x0_6, amin, self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
-        c0 = float(self.alat_offset[0])
         self.alat_off.value = np.asarray(self.alat_offset, float)
-        self._bounds_true = dynamic_bounds(*args, c0=c0)
-        self._bounds_tight = dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._bounds_true, c0=c0)
+        self._bounds_true = dynamic_bounds(*args, offsets=self.alat_offset)
+        self._bounds_tight = dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._bounds_true, offsets=self.alat_offset)
         self._set_bounds(self._bounds_tight)
         self.lat_lo.value, self.lat_hi.value, self.head_ex.value = lateral_entry_rows(
             x0_6, self._bounds_true[3], jlat_cap, self.m.dt, N,
@@ -711,7 +775,7 @@ class DirectCoupledOSQP:
                    float(np.max(np.asarray(s_lb)[:self.k_hard] - s)))
         return np.isfinite(viol) and viol <= 5e-3
 
-    def solve(self, x0_6, s_lb, s_ub, l_target, ref_v, amin=-5.0, c_hae=None,
+    def _solve_once(self, x0_6, s_lb, s_ub, l_target, ref_v, amin=-5.0, c_hae=None,
               backstop=True, s_lb_hard=None):
         """Fast OSQP solve. With backstop=True (default, Adaptive HAE) an
         uncertifiable cycle falls to the exact CVXPY/SCS solve; with
@@ -738,10 +802,11 @@ class DirectCoupledOSQP:
         alat_cap, jlat_cap = steering_caps(
             x0_6, ref_v, self.jl_nominal, amin=amin, j_max=self.j_max, dt=self.m.dt)
         l[self.r_lat_jerk] = -jlat_cap; u[self.r_lat_jerk] = jlat_cap
+        first_cap = self._first_jlat_fraction * jlat_cap
+        l[self.r_lat_jerk[0]], u[self.r_lat_jerk[0]] = -first_cap, first_cap
         args = (x0_6, amin, self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
-        c0 = float(self.alat_offset[0])
-        self._true_rows = dynamic_bounds(*args, c0=c0)   # the acceptance check's rows
-        self._apply_rows(l, u, dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._true_rows, c0=c0))
+        self._true_rows = dynamic_bounds(*args, offsets=self.alat_offset)
+        self._apply_rows(l, u, dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._true_rows, offsets=self.alat_offset))
         lat_lo, lat_hi, head_ex = lateral_entry_rows(x0_6, self._true_rows[3], jlat_cap, self.m.dt, N,
                                                      floor=self._true_rows[0], j_max=self.j_max)
         l[self.r_lat_pos] = lat_lo; u[self.r_lat_pos] = lat_hi
@@ -795,6 +860,8 @@ class DirectCoupledOSQP:
             self.obj_val = np.inf
             return None, "infeasible_fast", time.perf_counter() - t0
         return self._backstop(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0, s_lb_hard)
+
+    solve = steering_checked(_solve_once)
 
     def _backstop_problem(self):
         """The process-wide cached exact problem, built AND compiled on first use

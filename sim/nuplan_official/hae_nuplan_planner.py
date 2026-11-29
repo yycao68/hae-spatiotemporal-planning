@@ -78,18 +78,23 @@ CURVE_LOOKAHEAD = 80.0  # m
 V_DES_MIN, V_DES_MAX = 5.0, 22.0
 FALLBACK_DECEL = 4.0  # m/s^2 of the braking plan after a planner exception
 SEARCH_DEPTH = 30
-_INITIALIZED = False
+_PROCESS_SETTINGS = None
 
 
 def _init_project(d0: float, escape_ms: float) -> None:
     """The replay's main-setting globals (margin, lane-membership buffer, async
     escape delay), applied once per process."""
-    global _INITIALIZED
-    if not _INITIALIZED:
+    global _PROCESS_SETTINGS
+    requested = (float(d0), float(escape_ms))
+    if not np.all(np.isfinite(requested)) or min(requested) < 0.:
+        raise ValueError(f"Invalid (d0, escape_ms): {requested}")
+    if _PROCESS_SETTINGS is None:
         warnings.filterwarnings("ignore")
         np.seterr(all="ignore")
         R._init(dict(d0=d0, lat_buffer=R.LAT_BUFFER, escape_ms=escape_ms))
-        _INITIALIZED = True
+        _PROCESS_SETTINGS = requested
+    elif requested != _PROCESS_SETTINGS:
+        raise ValueError(f"Worker already uses (d0, escape_ms)={_PROCESS_SETTINGS}; run {requested} in a separate process")
 
 
 _VARIANTS = ("hae", "async_hae", "no_hae", "ssc")
@@ -186,18 +191,20 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         self._prev_plan = None          # (t, lon, lat) of the last plan, planner frame
         self._t0_us: Optional[int] = None
         self._home = SimpleNamespace(lane=0.0, since=-np.inf)
-        self.stats = dict(cycles=0, latency_ms=[], levels=[])
+        self.stats = dict(cycles=0, latency_ms=[], levels=[], call_ms=[],
+                  callback_replan_ms=[], callback_cached_ms=[])
 
     def compute_planner_trajectory(self, current_input: PlannerInput) -> AbstractTrajectory:
+        started = time.perf_counter()
         ego, _ = current_input.history.current_state
         if self._iteration == 0:
             self._route_roadblock_correction(ego)
             self._build_frame(ego, current_input)
         replan = (self._iteration % 2 == 0) or self._last_traj is None
         self._iteration += 1
-        if not replan:
-            return self._last_traj
-        self._last_traj = self._plan(current_input, ego)
+        if replan:
+            self._last_traj = self._plan(current_input, ego)
+        self.stats['callback_replan_ms' if replan else 'callback_cached_ms'].append((time.perf_counter() - started) * 1e3)
         return self._last_traj
 
     # ---------------------------------------------------------------- frame
@@ -430,7 +437,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         # which for the asynchronous schedule excludes the off-loop escape solve
         # (CoupledAsyncHAE subtracts it as background_ms, as in nuplan_replay.py).
         # Timing the whole call counted that solve in the primary loop for async HAE
-        # (code review 2026-11-29); the whole call is kept as call_ms.
+        # (code review 2026-11-29); call_ms covers view + inner plan, including escape.
         toc = time.perf_counter()
         plan_ms = info.get("latency_ms", (toc - t_view) * 1e3)
         self.stats["latency_ms"].append((t_view - tic) * 1e3 + float(plan_ms))
