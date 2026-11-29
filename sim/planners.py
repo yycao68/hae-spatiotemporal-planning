@@ -196,36 +196,37 @@ A_EMERGENCY = -8.0             # emergency-brake authority (beyond comfort a_min
 
 
 def brake_primitive(model, X0, a_target=A_EMERGENCY, j_limit=5.0):
-    """Physically consistent jerk-limited minimum-risk stop (HAE L4).
+    """Sample a maximum-jerk ramp to a_target, constant acceleration, then rest."""
+    station, speed, accel = map(float, X0[:3])
+    if j_limit < 0.:
+        raise ValueError("j_limit must be nonnegative")
+    if speed <= 0.:
+        return np.tile([station, 0., 0.], (model.N, 1))
+    jerk = float(np.sign(a_target - accel)) * j_limit
+    ramp_time = abs((a_target - accel) / jerk) if jerk else 0.
+    hold_accel = a_target if jerk else accel
+    stop_time = np.inf
+    discriminant = accel**2 - 2. * jerk * speed
+    if jerk and discriminant >= 0. and (jerk < 0. or accel < 0.):
+        root = np.sqrt(discriminant)
+        first_zero = (2. * speed / (root - accel) if accel < 0.
+                      else (accel + root) / -jerk)
+        if first_zero <= ramp_time:
+            stop_time = first_zero
+    if np.isinf(stop_time) and hold_accel < 0.:
+        ramp_end_speed = speed + ramp_time * (accel + 0.5 * jerk * ramp_time)
+        stop_time = ramp_time - ramp_end_speed / hold_accel
 
-    The primitive is integrated with small constant-jerk substeps and clamps at
-    zero speed without allowing reverse motion.
-    """
-    p, v, a = float(X0[0]), float(X0[1]), float(X0[2])
-    traj = np.zeros((model.N, 3))
-    dt = model.dt
-    substeps = 20
-    h = dt / substeps
-    for k in range(model.N):
-        for _ in range(substeps):
-            if v <= 0.0:
-                v, a = 0.0, 0.0
-                continue
-            jerk = max(-j_limit, min(j_limit, (a_target - a) / h))
-            p_next = p + v * h + 0.5 * a * h ** 2 + jerk * h ** 3 / 6.0
-            v_next = v + a * h + 0.5 * jerk * h ** 2
-            a_next = a + jerk * h
-            if v_next <= 0.0:
-                # Solve v + a*t + 0.5*j*t^2 = 0 inside this substep.
-                roots = np.roots([0.5 * jerk, a, v]) if abs(jerk) > 1e-12 else np.array([-v / a])
-                valid = [float(r.real) for r in roots if abs(r.imag) < 1e-9 and 0.0 <= r.real <= h]
-                tau = min(valid) if valid else h
-                p += v * tau + 0.5 * a * tau ** 2 + jerk * tau ** 3 / 6.0
-                v, a = 0.0, 0.0
-            else:
-                p, v, a = p_next, v_next, a_next
-        traj[k] = [p, v, a]
-    return traj
+    times = model.dt * np.arange(1, model.N + 1)
+    moving = np.minimum(times, stop_time)
+    ramp = np.minimum(moving, ramp_time)
+    hold = moving - ramp
+    ramp_speed = speed + ramp * (accel + 0.5 * jerk * ramp)
+    positions = (station + ramp * (speed + ramp * (0.5 * accel + jerk * ramp / 6.))
+                 + hold * (ramp_speed + 0.5 * hold_accel * hold))
+    speeds = np.where(times < stop_time, ramp_speed + hold_accel * hold, 0.)
+    accelerations = np.where(times < ramp_time, accel + jerk * ramp, hold_accel)
+    return np.column_stack((positions, speeds, np.where(times < stop_time, accelerations, 0.)))
 
 
 def coast_trajectory(model, X0):

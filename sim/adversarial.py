@@ -81,6 +81,7 @@ def run(scn, reveal=None, event_t=0.0, *, planner_cls=None):
     collided = False
     min_gap = np.inf
     trig = None                       # (step, t_esc_ms, gap, v) at escape launch
+    launch_action = None
     hold_cycles = 0
     hold_lat = []
     adopt_step = None
@@ -102,6 +103,7 @@ def run(scn, reveal=None, event_t=0.0, *, planner_cls=None):
             # escape-delay model, ceil(escape_ms / dt) cycles, >= 1)
             hold = int(info["hold_cycles"])        # the hold the planner applied (launch cycle)
             trig = (step, info.get("oracle_ms", info["escape_ms"]), gap, X_lon[1], hold)
+            launch_action = info.get("status")
         st = info.get("status", "")
         if st.startswith("hold"):
             hold_cycles += 1
@@ -121,7 +123,7 @@ def run(scn, reveal=None, event_t=0.0, *, planner_cls=None):
                     min_gap = min(min_gap, s_o - s_ex)
                 if collision(s_ex, l_ex, s_o, l_o):
                     collided = True
-    return dict(collided=collided, min_gap=float(min_gap), trig=trig, event=event,
+    return dict(collided=collided, min_gap=float(min_gap), trig=trig, event=event, launch_action=launch_action,
                 hold_cycles=hold_cycles, hold_lat=hold_lat, max_lat=max_lat,
                 adopt_step=adopt_step, adopt_level=adopt_level,
                 final_v=float(X_lon[1]))
@@ -147,7 +149,7 @@ def report(tag, scn, r):
             rec = (f"recovered {LVL.get(r['adopt_level'],'-')}"
                    f" at t={r['adopt_step']*DT:.1f}s")
         print(f"  off-loop solve t_esc = {tesc:6.1f} ms  ->  safe-hold window = "
-              f"{win} cycle(s) ({win*DT*1e3:.0f} ms);  {rec}")
+              f"{win} cycle(s) ({win*DT*1e3:.0f} ms); launch action: {r['launch_action']};  {rec}")
         print(f"  primary-loop latency during hold: max = "
               f"{max(r['hold_lat']) if r['hold_lat'] else r['max_lat']:5.2f} ms  "
               f"(episode max {r['max_lat']:.2f} ms)  <- stays real-time")

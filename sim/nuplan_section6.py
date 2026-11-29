@@ -13,7 +13,7 @@ import os
 
 import numpy as np
 
-from nuplan_analysis import cluster_ci, margin_violation
+from nuplan_analysis import ADAPTED_PLANNERS, cluster_ci, fault_event_counts, margin_violation, read_paper_replay
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = ["cv_log_d01.66", "cv_log_d01.00", "cv_log_d00.50", "ca_log_d01.66", "cv_idm_d01.66",
@@ -23,11 +23,13 @@ PAIRS = [("hae", "no_hae"), ("async_hae", "no_hae"), ("hae", "ssc"), ("async_hae
 
 
 def setting_report(W):
-    ks = [k for k in ("decoupled", "no_hae", "hae", "async_hae", "ssc") if k in W[0]]
+    ks = [k for k in ("decoupled", "no_hae", "hae", "async_hae", "ssc", "simple_planner", "idm_planner") if k in W[0]]
     out = dict(at_fault_windows={k: int(sum(w[k]["genuine"] for w in W)) for k in ks},
                contact_windows={k: int(sum(w[k]["collided"] for w in W)) for k in ks}, paired={},
-               fault_kinds={})
+               at_fault_events={k: fault_event_counts(w[k] for w in W) for k in ks}, fault_kinds={})
     for a, b in PAIRS:
+        if a not in ks or b not in ks:
+            continue
         out["paired"][f"{a}-{b}"] = dict(
             at_fault=cluster_ci(W, lambda w: float(w[a]["genuine"]) - float(w[b]["genuine"])),
             margin=cluster_ci(W, lambda w: float(margin_violation(w[a])) - float(margin_violation(w[b]))))
@@ -52,11 +54,17 @@ def setting_report(W):
 
 def main():
     report = {}
+    cohort = None
+    directory = os.path.join(HERE, "nuplan_results")
     for s in SETTINGS:
-        with open(os.path.join(HERE, "nuplan_results", f"{s}.json")) as f:
-            report[s] = setting_report(json.load(f)["windows"])
+        project, cohort = read_paper_replay(os.path.join(directory, f"{s}.json"), cohort)
+        adapted, _ = read_paper_replay(os.path.join(directory, f"official_baselines_{s}.json"), cohort)
+        by_window = {(row["log"], row["t0"]): row for row in adapted["windows"]}
+        for row in project["windows"]:
+            match = by_window[row["log"], row["t0"]]
+            row.update({name: match[name] for name in ADAPTED_PLANNERS})
+        report[s] = setting_report(project["windows"])
         r = report[s]
-        print(f"=== {s}: at-fault {r['at_fault_windows']}  contacts {r['contact_windows']}")
         for pair, v in r["paired"].items():
             fmt = lambda c: f"{100 * c[0]:+.2f} pp [{100 * c[1]:+.2f}, {100 * c[2]:+.2f}]"
             print(f"  {pair:18s} at-fault {fmt(v['at_fault'])}  margin {fmt(v['margin'])}")

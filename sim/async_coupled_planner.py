@@ -13,8 +13,9 @@ decouples the two, following the asynchronous-escape architecture:
     solution, the expensive level-determination (which HAE level resolves the
     situation, including the exact solve) runs off-loop; its wall-clock cost is
     charged to the background, and the chosen mode becomes available
-    ceil(t_escape / dt_cycle) cycles later. Until then the primary applies a
-    safe, deterministic brake-hold. The recovery enters the primary QP only
+    ceil(t_escape / dt_cycle) cycles later. Until then the primary tracks a fast
+    plan or a rechecked previous plan, and brakes if neither is available.
+    A failed solve alone does not establish that L4 started. Recovery enters the primary QP only
     through mode parameters / the linear cost term, so the Hessian and feasible
     set are unchanged (Remark 1).
 

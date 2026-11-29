@@ -1176,6 +1176,7 @@ def main():
 
 
 def summarize(results, names):
+    from nuplan_analysis import fault_event_counts
     out = {"windows": len(results),
            "by_location": {loc: sum(r["location"] == loc for r in results)
                            for loc in sorted({r["location"] for r in results})},
@@ -1189,6 +1190,7 @@ def summarize(results, names):
         out[key] = dict(
             at_fault=sum(r["collided"] for r in rs),
             genuine_at_fault=sum(r["genuine"] for r in rs),
+            at_fault_events=fault_event_counts(rs),
             rear_ended=sum(r["rear_ended"] for r in rs),
             windows_any_escape=sum(bool(r["levels"]) or r.get("hold_brake_cycles", 0) > 0
                                    or r.get("aeb_cycles", 0) > 0 for r in rs),

@@ -229,6 +229,16 @@ class ReplayRegressionTests(unittest.TestCase):
         self.assertTrue(result['genuine'])
         self.assertEqual([event['expert_hits'] for event in result['fault_events']], [True, False])
         self.assertEqual(result['coll_info']['cat'], 'second')
+        from nuplan_section6 import setting_report
+        row = dict(log='test', location='test', allow_lc=False, virtual_stops=0, idm_planner=result)
+        summary = replay.summarize([row], ['idm_planner'])['idm_planner']
+        table = nuplan_analysis.planner_table([row], 'idm_planner')
+        section = setting_report([row])
+        self.assertEqual((summary['at_fault'], section['contact_windows']['idm_planner']), (1, 1))
+        for counts in (summary['at_fault_events'], table['at_fault_events'], section['at_fault_events']['idm_planner']):
+            self.assertEqual(counts, {'all': 2, 'genuine': 1})
+        self.assertEqual(nuplan_analysis.fault_event_counts([{'fault_events': []}]), {'all': 0, 'genuine': 0})
+        self.assertEqual(nuplan_analysis.fault_event_counts([result, {'collided': True}]), {'all': None, 'genuine': None})
 
     def test_future_yaw_cannot_change_observed_width(self):
         for prediction in ('cv', 'ca'):
@@ -357,7 +367,7 @@ class AsyncRegressionTests(unittest.TestCase):
         self.assertTrue(np.isfinite(iso2631_weighted_rms(np.zeros(16), .2)))
 
     def test_empty_analysis_never_opens_archive(self):
-        with patch('sys.argv', ['nuplan_analysis.py']), patch('glob.glob', return_value=[]), \
+        with patch('sys.argv', ['nuplan_analysis.py']), patch('nuplan_analysis.os.path.isfile', return_value=False), \
                 patch('builtins.open') as opened:
             with self.assertRaises(SystemExit):
                 nuplan_analysis.main()
@@ -499,6 +509,23 @@ class AsyncRegressionTests(unittest.TestCase):
             states = X[axis]
             jerks = np.diff(np.r_[states[2, 0], states[2, 1:]]) / self.model.dt
             np.testing.assert_allclose(states[:, 1:].T, self.model.propagate(states[:, 0], jerks), atol=1e-9)
+
+    def test_failed_launch_tracks_checked_plan_or_brakes(self):
+        scene = Scenario('clear', 0., 10., [], False)
+        prior = self.model.propagate([0., 10., 0.], np.zeros(self.model.N))
+        lateral = np.zeros_like(prior)
+        for reusable in (True, False):
+            planner = CoupledAsyncHAE(self.model)
+            if reusable:
+                planner.last_lon, planner.last_lat = prior, lateral
+            with self.subTest(reusable=reusable), patch.object(planner, '_fast_solve', return_value=(None, False)), \
+                    patch.object(planner._oracle, 'plan', return_value=(None, None, {'escape_level': 4})):
+                lon, _, info = planner.plan(scene, prior[0], lateral[0], self.model.dt)
+                self.assertGreater(info['hold_cycles'], 0)
+                self.assertEqual(info['status'], 'hold_prev' if reusable else 'hold_brake')
+                self.assertEqual(info['hold_brake'], not reusable)
+                expected = prior[1] if reusable else brake_primitive(self.model, prior[0], -8., 8.)[0]
+                np.testing.assert_allclose(lon[0], expected)
 
     def test_adopted_level_without_fast_plan_holds_previous_plan(self):
         planner = CoupledAsyncHAE(self.model)

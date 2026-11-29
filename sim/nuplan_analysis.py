@@ -20,8 +20,8 @@ Run:  python3 nuplan_analysis.py [files...] [--out report.json]
 from __future__ import annotations
 
 import argparse
-import glob
 import json
+import math
 import os
 
 import numpy as np
@@ -32,6 +32,46 @@ N_BOOT = 2000
 # cycles that executed a certified plan; async "escape_brake" / "L4" / "hold_brake"
 # are brakes and "hold_track" is a certified fast solve (2026-11-26)
 FEASIBLE = {"optimal", "optimal_scs", "optimal_clarabel", "optimal_lateral_settle", "l2_topology", "l3_emergency", "escape_applied", "hold_track"}
+
+
+ADAPTED_PLANNERS = ("simple_planner", "idm_planner")
+
+
+def paper_replays():
+    primary = ("no_hae", "hae", "async_hae", "ssc")
+    for prediction, agents, margin in (("cv", "log", 1.662), ("ca", "log", 1.662), ("cv", "idm", 1.662),
+                                       ("cv", "log", 0.5), ("cv", "log", 1.0), ("oracle", "log", 1.662)):
+        project = ("decoupled", *primary) if margin == 1.662 else primary
+        for prefix, planners in (("", project), ("official_baselines_", ADAPTED_PLANNERS)):
+            name = f"{prefix}{prediction}_{agents}_d0{margin:.2f}.json"
+            yield name, dict(pred=prediction, agents=agents, d0=margin, lat_buffer=0.2,
+                             escape_ms=100., planners=list(planners))
+
+
+def validate_paper_replay(name, data, reference=None):
+    expected = dict(paper_replays())[name]
+    config = data["summary"]["config"].copy()
+    margin = config.pop("d0", float("nan"))
+    if not math.isclose(margin, expected["d0"], rel_tol=0., abs_tol=1e-12) or config != {
+            key: value for key, value in expected.items() if key != "d0"}:
+        raise ValueError(f"{name}: replay configuration mismatch")
+    windows = data["windows"]
+    cohort = {(row["log"], row["t0"]) for row in windows}
+    if len(cohort) != len(windows):
+        raise ValueError(f"{name}: duplicate (log, t0) window")
+    if len(cohort) != 1050 or len({log for log, _ in cohort}) != 64:
+        raise ValueError(f"{name}: expected 1050 unique windows across 64 logs")
+    if reference is not None and cohort != reference:
+        raise ValueError(f"{name}: window IDs differ from the reference cohort")
+    if any(not isinstance(row.get(planner), dict) for row in windows for planner in expected["planners"]):
+        raise ValueError(f"{name}: missing planner result in a window")
+    return cohort
+
+
+def read_paper_replay(path, reference=None):
+    with open(path) as source:
+        data = json.load(source)
+    return data, validate_paper_replay(os.path.basename(path), data, reference)
 
 
 def cluster_ci(windows, fn, n_boot=N_BOOT, seed=0):
@@ -51,6 +91,18 @@ def margin_violation(r):
     return r["min_gap"] < GAP_MIN or r["min_ttc"] < TTC_MIN
 
 
+def fault_event_counts(rows):
+    """Count distinct at-fault contacts, not windows; legacy rows lack event lists."""
+    total, genuine = 0, 0
+    for row in rows:
+        events = row.get("fault_events")
+        if events is None:
+            return {"all": None, "genuine": None}
+        total += len(events)
+        genuine += sum(event["genuine"] for event in events)
+    return {"all": total, "genuine": int(genuine)}
+
+
 def planner_table(W, key):
     rs = [w[key] for w in W]
     lat = np.concatenate([r["lat_ms"] for r in rs])
@@ -61,6 +113,7 @@ def planner_table(W, key):
     t = dict(
         genuine_at_fault=cluster_ci(W, lambda w: w[key]["genuine"]),
         any_at_fault=cluster_ci(W, lambda w: w[key]["collided"]),
+        at_fault_events=fault_event_counts(rs),
         margin_violation=cluster_ci(W, lambda w: margin_violation(w[key])),
         rear_ended=cluster_ci(W, lambda w: w[key]["rear_ended"]),
         other_contact=cluster_ci(W, lambda w: w[key].get("other_contact", False)),
@@ -167,7 +220,10 @@ def by_tag(W, keys):
 
 def analyse(path):
     with open(path) as source:
-        d = json.load(source)
+        return analyse_data(json.load(source))
+
+
+def analyse_data(d):
     W = d["windows"]
     keys = d["summary"]["config"]["planners"]
     res = dict(config=d["summary"]["config"], windows=len(W),
@@ -188,17 +244,25 @@ def main():
     parser.add_argument("files", nargs="*")
     parser.add_argument("--out", help="JSON destination (explicit inputs otherwise only print a summary)")
     args = parser.parse_args()
-    files = args.files or sorted(glob.glob(os.path.join(HERE, "nuplan_results", "*_d0*.json")))
-    if not files:
-        raise SystemExit("No raw nuPlan replay files found; analysis.json was not changed.")
+    directory = os.path.join(HERE, "nuplan_results")
+    manifest = dict(paper_replays())
+    files = args.files or [os.path.join(directory, name) for name in manifest]
     if len({os.path.basename(f) for f in files}) != len(files):
         parser.error("input basenames must be unique in the JSON report")
-    out = args.out or (None if args.files else os.path.join(HERE, "nuplan_results", "analysis.json"))
+    archive = os.path.join(directory, "analysis.json")
+    out = args.out or (None if args.files else archive)
     if out and any(os.path.realpath(out) == os.path.realpath(f) for f in files):
         parser.error("output must not replace an input replay")
-    allres = {os.path.basename(f): analyse(f) for f in files}
-    if not args.files and not any(report["windows"] for report in allres.values()):
-        raise SystemExit("No replay windows to analyse; output unchanged.")
+    if not args.files or (out and os.path.realpath(out) == os.path.realpath(archive)):
+        if {os.path.basename(f) for f in files} != set(manifest) or not all(os.path.isfile(f) for f in files):
+            raise SystemExit("Canonical analysis needs all 12 paper replay files; output unchanged.")
+        allres = {}
+        cohort = None
+        for filename in files:
+            data, cohort = read_paper_replay(filename, cohort)
+            allres[os.path.basename(filename)] = analyse_data(data)
+    else:
+        allres = {os.path.basename(f): analyse(f) for f in files}
     if out:
         with open(out, "w") as f:
             json.dump(allres, f, indent=1)

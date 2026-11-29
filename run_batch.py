@@ -15,8 +15,11 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
+from sim.nuplan_analysis import ADAPTED_PLANNERS, paper_replays, read_paper_replay
+
 WORKERS = os.environ.get('HAE_WORKERS', '9')
 DRY_RUN = '--dry-run' in sys.argv
+DEVKIT_PY = os.path.expanduser(os.environ.get('NUPLAN_PY', '~/nuplan-env/bin/python'))
 
 root = Path(__file__).resolve().parent
 sim = root / 'sim'
@@ -25,19 +28,7 @@ env = dict(os.environ, MPLBACKEND='Agg', OPENBLAS_NUM_THREADS='1', OMP_NUM_THREA
            VECLIB_MAXIMUM_THREADS='1', MKL_NUM_THREADS='1')
 print_lock = threading.Lock()
 
-ALL5 = 'decoupled,no_hae,hae,async_hae,ssc'
-ALL4 = 'no_hae,hae,async_hae,ssc'
-# (output file, prediction, agents, d0, planners); the main setting first
-REPLAYS = (
-    ('cv_log_d01.66.json', 'cv', 'log', 1.662, ALL5),
-    ('ca_log_d01.66.json', 'ca', 'log', 1.662, ALL5),
-    ('cv_idm_d01.66.json', 'cv', 'idm', 1.662, ALL5),
-    ('cv_log_d00.50.json', 'cv', 'log', 0.5, ALL4),
-    ('cv_log_d01.00.json', 'cv', 'log', 1.0, ALL4),
-    ('oracle_log_d01.66.json', 'oracle', 'log', 1.662, ALL5),
-)
-LAT_BUFFER = 0.2
-ESCAPE_MS = 100.0
+REPLAYS = dict(paper_replays())
 
 # Single-process, untimed, synchronous-planner scripts: overlap them with the replays.
 SIDE_LANE = ('coupled_tables.py --n-mc 50 --n-per-level 10', 'l3_sweep.py --n-mc 12', 'ssc_compare.py')
@@ -56,8 +47,8 @@ def status(message):
         print(datetime.now().astimezone().isoformat(timespec='seconds'), message, flush=True)
 
 
-def run(label, *args):
-    command = [sys.executable, '-u', *args]
+def run(label, *args, interpreter=sys.executable):
+    command = [interpreter, '-u', *args]
     status(f'START {label} {command}')
     if DRY_RUN:
         return
@@ -88,25 +79,27 @@ def side_lane(errors):
         errors.append(exc)
 
 
-def replay(filename, prediction, agents, d0, planners):
+def replay(filename, config, cohort):
     out = sim / 'nuplan_results' / filename
-    run(filename[:-5], 'nuplan_replay.py', '--workers', WORKERS, '--pred', prediction,
-        '--agents', agents, '--d0', str(d0), '--lat-buffer', str(LAT_BUFFER),
-        '--planners', planners, '--out', str(out))
+    interpreter = DEVKIT_PY if tuple(config['planners']) == ADAPTED_PLANNERS else sys.executable
+    run(filename[:-5], 'nuplan_replay.py', '--workers', WORKERS, '--pred', config['pred'],
+        '--agents', config['agents'], '--d0', str(config['d0']), '--lat-buffer', str(config['lat_buffer']),
+        '--escape-ms', str(config['escape_ms']), '--planners', ','.join(config['planners']), '--out', str(out),
+        interpreter=interpreter)
     if DRY_RUN:
-        return
-    import json
-    summary = json.loads(out.read_text())
-    config = summary['summary']['config']
-    expected = dict(pred=prediction, agents=agents, d0=d0, lat_buffer=LAT_BUFFER, planners=planners.split(','))
-    if not summary['windows'] or {k: v for k, v in config.items() if k != 'escape_ms'} != expected \
-            or config.get('escape_ms') != ESCAPE_MS:
-        raise ValueError(f'Empty replay or configuration mismatch: {filename}')
+        return cohort
+    return read_paper_replay(out, cohort)[1]
 
 
 if __name__ == '__main__':
-    logs.mkdir(exist_ok=True)
+    if not DRY_RUN:
+        if not os.access(DEVKIT_PY, os.X_OK):
+            raise SystemExit(f'Set NUPLAN_PY to the devkit Python executable (not executable: {DEVKIT_PY})')
+        logs.mkdir(exist_ok=True)
     status(f'REVISION {revision()} supervisor={os.getpid()}')
+    run('devkit-preflight', '-c', 'from nuplan_official_baselines import _load_official_api; _load_official_api(); '
+        'from nuplan_replay import make_planners; make_planners(["simple_planner", "idm_planner"])',
+        interpreter=DEVKIT_PY)
     run('batch-dynamics', '-c', 'from verify_results import check_batch_dynamics; '
         'result=check_batch_dynamics(); print(result); assert result["pass"]')
     run('reachability', 'reachability.py')
@@ -114,9 +107,12 @@ if __name__ == '__main__':
     errors = []
     side = threading.Thread(target=side_lane, args=(errors,), name='side-lane')
     side.start()
-    for item in REPLAYS:
-        replay(*item)
-    run('nuplan-analysis', 'nuplan_analysis.py')
+    cohort = None
+    for filename, config in REPLAYS.items():
+        cohort = replay(filename, config, cohort)
+    results = sim / 'nuplan_results'
+    run('nuplan-analysis', 'nuplan_analysis.py', *(str(results / name) for name in REPLAYS),
+        '--out', str(results / 'analysis.json'))
     run('nuplan-section6', 'nuplan_section6.py')
     run('factorization', 'nuplan_factorization.py', '--windows', '120')
     for command in MAIN_LANE:
