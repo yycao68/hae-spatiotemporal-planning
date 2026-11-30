@@ -17,11 +17,16 @@ import glob
 import json
 import os
 import re
+import sys
 import tempfile
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+# the simulation logs pickle the planner as nuplan_official.hae_nuplan_planner (run_official.sh puts sim/ on
+# PYTHONPATH); loading them needs the same path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 EXP = os.path.join(os.environ.get("NUPLAN_EXP_ROOT", os.path.expanduser("~/data/nuplan/exp")), "exp")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "official_results.json")
