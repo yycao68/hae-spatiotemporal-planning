@@ -51,7 +51,7 @@ class CoupledAsyncHAE:
     PRIMARY_ITERS = 500     # OSQP iteration cap of the primary solve (~6 ms)
     COOLDOWN = 5            # cycles (1 s) without progress-triggered relaunch after a level-0 result
 
-    def __init__(self, model, v_des=16.7):
+    def __init__(self, model, v_des=16.7, *, sharp_aeb=False):
         self.m = model
         self.v_des = v_des
         self.qp = make_qp(model, prepare_backstop=False)   # primary fast solver (never backstops)
@@ -72,7 +72,7 @@ class CoupledAsyncHAE:
         self.FIRST_SOLVE_COMPILES = isinstance(self.qp, _cp.CoupledQP)
         # off-loop oracle: the synchronous stack, used only to DETERMINE which
         # level resolves a hard cycle and to recover its trajectory + timing.
-        self._oracle = CoupledSingleStageHAE(model, v_des)
+        self._oracle = CoupledSingleStageHAE(model, v_des, sharp_aeb=sharp_aeb)
         self.reset()
 
     def reset(self):
@@ -114,8 +114,9 @@ class CoupledAsyncHAE:
             build = lambda path: build_homotopy(scn, ego_s, t0, cur, self.m,
                                                 current_lane=corridor_lane(x6[3], cur),
                                                 rear=rear, ego_l_path=path)
-            _, X, _ = solve_footprint_consistent(self.qp, build, x6, cur, ref_v, amin,
-                                                 None, backstop=False)
+            _, X, solved = solve_footprint_consistent(self.qp, build, x6, cur, ref_v, amin,
+                                                      None, backstop=False, check_forward_aeb=o.sharp_aeb)
+            self._sharp_solution = X if solved == 'aeb_qp' else None
             return X, False
         best = None
         for L, build in homotopy_builders(scn, ego_s, t0, self.m, ego_l=x6[3], rear=rear):
@@ -185,6 +186,7 @@ class CoupledAsyncHAE:
     def plan(self, scn, X0_lon, X0_lat, t0):
         t_start = time.perf_counter()
         set_centripetal(self, scn, X0_lon)
+        self._issued_sharp_qp = False
         self._cycle = getattr(self, "_cycle", 0) + 1
         lon, lat, info = self._plan(scn, X0_lon, X0_lat, t0)
         # a 'hold_prev' that replays a BRAKE plan (from hold_brake / escape_brake /
@@ -197,10 +199,20 @@ class CoupledAsyncHAE:
             info.update(status="hold_prev_brake", hold_brake=True)
             braked_now = True
         self._braking = braked_now
+        if braked_now:
+            info['brake_intent'] = 'l4_stop'
+        elif self._issued_sharp_qp:
+            info['brake_intent'] = 'aeb_qp'
+        info['sharp_braking'] = self._issued_sharp_qp
         info['latency_ms'] = (time.perf_counter() - t_start) * 1e3 - info.pop('background_ms', 0.0)
         return lon, lat, info
 
+    def _issue_solution(self, states):
+        self._issued_sharp_qp = states is self._sharp_solution
+        return _split(states)
+
     def _plan(self, scn, X0_lon, X0_lat, t0):
+        self._sharp_solution = None
         x6 = self._x6(X0_lon, X0_lat)
         v_des = getattr(scn, "desired_speed", self.v_des)
         if not getattr(scn, "allow_lane_change", False):
@@ -227,7 +239,7 @@ class CoupledAsyncHAE:
                 self.mode = 0; self.clear_cycles = 0
                 self.pending_mode = None
                 self.escape_left = 0
-                lon, lat = _split(Xn)
+                lon, lat = self._issue_solution(Xn)
                 self.last_lon, self.last_lat = lon, lat
                 info.update(status="optimal", mode=0, escaped=False, escape_level=0)
                 return lon, lat, info
@@ -247,7 +259,7 @@ class CoupledAsyncHAE:
             self._stalled(scn, X0_lon, X0_lat, t0, X)
             or self._slow_progress(scn, X, v_des))
         if X is not None and not needs_escape:
-            lon, lat = _split(X)
+            lon, lat = self._issue_solution(X)
             self.last_lon, self.last_lat = lon, lat
             # progressing in an escape mode: de-escalate only once a *nominal*
             # solve would also succeed for N_clear consecutive cycles (hysteresis).
@@ -277,7 +289,7 @@ class CoupledAsyncHAE:
                         # the L4 exit above and synchronous HAE do); it executed
                         # this cycle's escape-mode plan, one more L3 step at up to
                         # -8 (thirteenth code review)
-                        lon, lat = _split(Xn)
+                        lon, lat = self._issue_solution(Xn)
                         self.last_lon, self.last_lat = lon, lat
                         info.update(mode=0, escaped=False, escape_level=0)
                 else:
@@ -306,7 +318,7 @@ class CoupledAsyncHAE:
                 Xm, bm = self._fast_solve(scn, X0_lon, t0, x6, mode, v_des)
                 if Xm is not None and not bm:
                     self.mode, self.l4_wait = mode, 0
-                    lon, lat = _split(Xm)
+                    lon, lat = self._issue_solution(Xm)
                     self.last_lon, self.last_lat = lon, lat
                     info.update(status="escape_applied", mode=mode, escape_level=mode, escaped=True)
                     return lon, lat, info
@@ -367,7 +379,7 @@ class CoupledAsyncHAE:
                 info["status"] = "escape_brake"
                 return lon, lat, info
             if X is not None:
-                lon, lat = _split(X)
+                lon, lat = self._issue_solution(X)
                 self.last_lon, self.last_lat = lon, lat
                 info["status"] = "escape_applied"
                 return lon, lat, info
@@ -403,7 +415,7 @@ class CoupledAsyncHAE:
         # ego to a stop between the lanes while a 2 s escape was computing.
         kept = None if X is not None else self._prev_still_safe(scn, t0, X0_lon, X0_lat)
         if X is not None:
-            lon, lat = _split(X)
+            lon, lat = self._issue_solution(X)
             status = "hold_track"
         elif kept is not None:
             lon, lat = kept

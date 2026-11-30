@@ -62,6 +62,7 @@ if SIM_DIR not in sys.path:
 
 import nuplan_replay as R                      # noqa: E402  (project modules)
 from common import TripleIntegrator           # noqa: E402
+from nuplan_official.brake_intent import BrakeIntentTrajectory, CREEP_V
 
 DT_PLAN = 0.2
 # Trajectory stitching (as Apollo / Autoware): while the tracked ego stays within
@@ -69,7 +70,7 @@ DT_PLAN = 0.2
 # the measured position with the plan's speeds and accelerations; otherwise from
 # the measured state.
 STITCH_DS, STITCH_DL, STITCH_DV = 1.0, 0.5, 1.0     # m, m, m/s
-CREEP_V, CREEP_STEPS = 0.5, 10   # m/s, steps: a plan below CREEP_V for 2 s is executed as a stop
+CREEP_STEPS = 10   # a plan below CREEP_V for 2 s is executed as a stop
 MIN_STEP = 0.3        # m per planning step below which the plan defines no heading
 KAPPA_MAX = 0.2       # 1/m, about the Pacifica's minimum turning radius
 A_LAT_CURVE = 3.0     # m/s^2: centripetal acceleration allowed in curves (the planners' comfort a_max)
@@ -153,10 +154,13 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
     def __init__(self, variant: str = "hae", map_radius: float = 50.0,
                  d0: float = R.DEFAULT_D0, escape_ms: float = R.ESCAPE_MS_DEFAULT,
                  comfort_a_max: Optional[float] = None, comfort_j_max: Optional[float] = None,
-                 comfort_a_min: Optional[float] = None, comfort_ref_rise: Optional[float] = None):
+                 comfort_a_min: Optional[float] = None, comfort_ref_rise: Optional[float] = None, *, sharp_aeb: bool = False):
         super().__init__(map_radius)
         if variant not in _VARIANTS:
             raise ValueError(f"variant must be one of {_VARIANTS}, got {variant!r}")
+        if not isinstance(sharp_aeb, bool) or (sharp_aeb and variant not in ('hae', 'async_hae')):
+            raise ValueError('sharp_aeb must be boolean and is only supported by HAE emergency QPs')
+        self._sharp_aeb = sharp_aeb
         if variant not in _COMFORT_VARIANTS and any(value is not None for value in
                                 (comfort_a_max, comfort_j_max, comfort_a_min, comfort_ref_rise)):
             raise ValueError(f"comfort limits are implemented for {_COMFORT_VARIANTS}, not {variant!r}")
@@ -170,7 +174,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
     def __getstate__(self):
         """The simulation log pickles the planner; solver objects (OSQP, Clarabel)
         and map handles cannot be pickled and are not needed to read the log."""
-        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_map_radius", "_iteration", "stats")
+        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_map_radius", "_iteration", "stats")
         return {k: v for k, v in self.__dict__.items() if k in keep}
 
     # ------------------------------------------------------------------ API
@@ -187,7 +191,8 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         self._load_route_dicts(initialization.route_roadblock_ids)
         self._lmap = R.LaneMap(self._map_api.map_name)
         self._model = TripleIntegrator(N=40, dt=DT_PLAN)
-        self._planner = _planner_class(self._variant, self._qp_limits)(self._model)
+        options = {'sharp_aeb': True} if self._sharp_aeb else {}
+        self._planner = _planner_class(self._variant, self._qp_limits)(self._model, **options)
         self._ref = None
         self._last_traj: Optional[InterpolatedTrajectory] = None
         self._prev_plan = None          # (t, lon, lat) of the last plan, planner frame
@@ -433,7 +438,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             logger.warning("%s: plan failed at t=%.1f (%s: %s); braking", self.name(), t_now,
                            type(err).__name__, err)
             self.stats["failures"] = self.stats.get("failures", 0) + 1
-            view, (lon, lat), info = scn, self._brake(X_lon, X_lat), {}
+            view, (lon, lat), info = scn, self._brake(X_lon, X_lat), {'brake_intent': 'fallback_brake'}
         self.stats["cycles"] += 1
         # primary-loop latency: building the view plus the planner's own cycle time,
         # which for the asynchronous schedule excludes the off-loop escape solve
@@ -445,12 +450,13 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         self.stats["latency_ms"].append((t_view - tic) * 1e3 + float(plan_ms))
         self.stats.setdefault("call_ms", []).append((toc - tic) * 1e3)
         self.stats["levels"].append(int(info.get("escape_level", 0)))
+        brake_intent = info.get('brake_intent') or ('aeb_active' if info.get('aeb') else None)
         ahead = [(float(o.state(t_now)[0]), float(o.state(t_now)[1]), type(o).__name__)
                  for o in view.obstacles if o.state(t_now)[0] >= X_lon[0]]
         self.stats.setdefault("trace", []).append(dict(
             t=t_now, s=float(X_lon[0]), v=float(X_lon[1]), l=float(X_lat[0]),
             v_des=v_des, allow_lc=bool(view.allow_lane_change), status=str(info.get("status", "")),
-            level=int(info.get("escape_level", 0)), n_obs=len(view.obstacles),
+            level=int(info.get("escape_level", 0)), brake_intent=brake_intent, sharp_braking=info.get('sharp_braking', False), n_obs=len(view.obstacles),
             plan_l=[float(x) for x in np.asarray(lat)[:6, 0]] if lat is not None else None,
             dbg=dict(self._dbg),
             stitched=stitched,
@@ -458,6 +464,8 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             plan_ld=[float(x) for x in np.asarray(lat)[:4, 1]] if lat is not None else None,
             plan_ldd=[float(x) for x in np.asarray(lat)[:4, 2]] if lat is not None else None,
             nearest=min(ahead, default=None, key=lambda x: x[0] if abs(x[1]) < 2.5 else 1e9)))
+        if brake_intent == 'aeb_qp':
+            self.stats['trace'][-1]['qp_first_va'] = np.asarray(lon)[0, 1:3].tolist()
         if lon is None:                 # no plan (coupled without HAE): keep speed, as the replay
             lon, lat = self._hold(X_lon, X_lat)
         lon, lat = np.asarray(lon, float), np.asarray(lat, float)
@@ -468,7 +476,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             # neighbour (seen behind a stopped lead)
             lon, lat = self._standstill(X_lon, X_lat)
         self._prev_plan = (t_now, lon, lat)
-        return self._to_trajectory(ego, np.asarray(lon), np.asarray(lat))
+        return self._to_trajectory(ego, np.asarray(lon), np.asarray(lat), brake_intent=brake_intent)
 
     def _stitch(self, t_now, X_lon, X_lat):
         """Previous plan's state at t_now (its first row: the cadence is DT_PLAN)
@@ -516,7 +524,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         lat = np.tile(X_lat * np.array([1.0, 0.0, 0.0]), (n, 1))
         return lon, lat
 
-    def _to_trajectory(self, ego: EgoState, lon, lat) -> InterpolatedTrajectory:
+    def _to_trajectory(self, ego: EgoState, lon, lat, *, brake_intent=None) -> InterpolatedTrajectory:
         """World trajectory of the planned centre path. The devkit's LQR tracks the
         REAR AXLE, and in a kinematic bicycle the body heading is not the tangent
         theta of the centre's path: the centre slips outwards by
@@ -568,4 +576,4 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                 tire_steering_angle=float(np.arctan(params.wheel_base * kappa[k + 1])),
                 time_point=TimePoint(int(t0 + (k + 1) * DT_PLAN * 1e6)),
                 vehicle_parameters=params))
-        return InterpolatedTrajectory(states)
+        return BrakeIntentTrajectory(states, brake_intent) if brake_intent else InterpolatedTrajectory(states)

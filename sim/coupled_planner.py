@@ -33,7 +33,7 @@ from common import TripleIntegrator, LON_MARGIN, A_BUDGET, OCT_T, budget_norm, b
 from scenarios import (build_homotopy, homotopy_builders,
                        nearest_lane, corridor_lane, lane_clear_dist, reach_max,
                        EGO_LANE, ADJ_LANE)
-from planners import A_EMERGENCY, brake_primitive, coast_trajectory, lateral_stop_ramps, settle_or_brake
+from planners import A_EMERGENCY, brake_primitive, coast_trajectory, first_jerk_bounds, lateral_stop_ramps, settle_or_brake
 
 BIG = 1e4
 ROLLOUT_TOL = 5e-3            # hard-row tolerance of a rolled-out (unconverged) plan
@@ -68,7 +68,7 @@ if BACKSTOP_SOLVER not in ("scs", "clarabel"):
     raise ValueError(f"HAE_BACKSTOP_SOLVER must be 'scs' or 'clarabel', got {BACKSTOP_SOLVER!r}")
 
 
-def steering_caps(x0_6, ref_v, jl_nominal, *, amin=None, j_max=None, dt=None):
+def steering_caps(x0_6, ref_v, jl_nominal, *, amin=None, j_max=None, dt=None, first_jerk_min=None):
     """Linearized steering caps used as QP bounds, not a steering-rate certificate.
 
     The horizon QP has fixed steering rows and executes only its first control
@@ -83,7 +83,7 @@ def steering_caps(x0_6, ref_v, jl_nominal, *, amin=None, j_max=None, dt=None):
         x0 = np.asarray(x0_6, float)
         a0, v0 = float(x0[2]), max(0.0, float(x0[1]))
         a_floor = accel_floor(a0, min(0.0, float(amin)), j_max, dt, 2)[1]
-        a1 = max(a0 - j_max * dt, a_floor)
+        a1 = max(a0 + (-j_max if first_jerk_min is None else first_jerk_min) * dt, a_floor)
         jerk = (a1 - a0) / dt
         v1 = v0 + a0 * dt + 0.5 * jerk * dt ** 2
         speed = min(speed, v0, max(0.0, v1))
@@ -399,6 +399,8 @@ class CoupledQP:
         self.s_min_tail = cp.Parameter(max(N - k_hard, 1))      # whole-horizon lower bound on the soft tail
         self.jl_abs_max = cp.Parameter(nonneg=True)      # steering-rate feasibility cap
         self.first_jl_max = cp.Parameter(nonneg=True)
+        self.first_js_min = cp.Parameter(nonpos=True)
+        self.first_js_max = cp.Parameter()
         self.lat_lo = cp.Parameter(N)                    # lateral road rows (lateral_entry_rows)
         self.lat_hi = cp.Parameter(N)
         self.head_ex = cp.Parameter(N, nonneg=True)      # heading-row allowance from the entry
@@ -427,7 +429,8 @@ class CoupledQP:
             cost += w_l * (cp.square(self.X[3, k + 1]) - 2 * self.l_tgt[k] * self.X[3, k + 1])
             cost += w_j * cp.sum_squares(self.U[:, k])
             cons += [self.X[:, k + 1] == self.A @ self.X[:, k] + self.B @ self.U[:, k]]
-            cons += [self.U[0, k] <= j_max, self.U[0, k] >= -j_max]      # long. jerk (comfort)
+            cons += [self.U[0, k] <= (self.first_js_max if k == 0 else j_max),
+                     self.U[0, k] >= (self.first_js_min if k == 0 else -j_max)]
             cons += [self.U[1, k] <= self.jl_abs_max,
                      self.U[1, k] >= -self.jl_abs_max]                  # lat. jerk / steer rate
             # longitudinal corridor: hard near-horizon, soft far-horizon
@@ -486,7 +489,8 @@ class CoupledQP:
         if U is None or X is None or not (np.all(np.isfinite(U)) and np.all(np.isfinite(X))):
             return None
         U = np.array(U, float)
-        U[0] = np.clip(U[0], -self.j_max, self.j_max)
+        U[0, 1:] = np.clip(U[0, 1:], -self.j_max, self.j_max)
+        U[0, 0] = np.clip(U[0, 0], self.first_js_min.value, self.first_js_max.value)
         jl = float(self.jl_abs_max.value)
         U[1] = np.clip(U[1], -jl, jl)
         U[1, 0] = np.clip(U[1, 0], -self.first_jl_max.value, self.first_jl_max.value)
@@ -530,7 +534,7 @@ class CoupledQP:
 
     @steering_checked
     def solve(self, x0_6, s_lb, s_ub, l_target, ref_v,
-              amin=-5.0, c_hae=None, s_lb_hard=None, backstop=True, exact_only=False):
+              amin=-5.0, c_hae=None, s_lb_hard=None, backstop=True, exact_only=False, *, sharp_braking=False):
         """OSQP first (unless exact_only), then the exact solver (unless
         backstop=False: the async primary, which must never block)."""
         N = self.N
@@ -549,9 +553,15 @@ class CoupledQP:
         self.ref_v.value = tracking_speed(ref_v, x0_6[1], self._ref_increments)
         self.c_hae.value = np.zeros(N) if c_hae is None else np.asarray(c_hae, float)
         amin = min(0.0, float(amin))
+        lower, upper = first_jerk_bounds(x0_6[2], self.m.dt, self.j_max, sharp_braking)
+        self.first_js_min.value, self.first_js_max.value = lower, upper
+        emergency_min = lower if sharp_braking else None
+        if lower > upper:
+            self.obj_val = np.inf
+            return None, 'infeasible_fast', 0.
         alat_cap, jlat_cap = steering_caps(
             x0_6, ref_v, self.jl_nominal, amin=amin,
-            j_max=self.j_max, dt=self.m.dt)
+            j_max=self.j_max, dt=self.m.dt, first_jerk_min=emergency_min)
         self.jl_abs_max.value = jlat_cap
         self.first_jl_max.value = jlat_cap * self._first_jlat_fraction
         args = (x0_6, amin, self.a_max, self.j_max, alat_cap, jlat_cap, self.m.dt, N + 1)
@@ -565,7 +575,8 @@ class CoupledQP:
 
         t0 = time.perf_counter()
         if not exact_only:
-            if corridor_unreachable(self.m, x0_6, self._bounds_true, self.j_max, s_lb, s_ub, tail, self.k_hard):
+            if corridor_unreachable(self.m, x0_6, self._bounds_true, self.j_max, s_lb, s_ub, tail, self.k_hard,
+                                    first_jerk_min=emergency_min):
                 self.obj_val = np.inf
                 return None, "infeasible_fast", time.perf_counter() - t0
             # First-order OSQP: fast path, with tight infeasibility tolerances so it
@@ -694,6 +705,8 @@ class DirectCoupledOSQP:
                     self.budget_lcoef += [OCT_T * sl, sl]
             if k == N:
                 break
+            if k == 0:
+                self.r_first_lon_jerk = r
             add([(ui(k) + 0, 1.0)], -j_max, j_max)
             self.r_lat_jerk.append(r); add([(ui(k) + 1, 1.0)], -jl_max, jl_max)
             self.r_lat_pos.append(r); add([(xi(k + 1) + 3, 1.0)], LAT_ROAD_LO, LAT_ROAD_HI)
@@ -744,7 +757,8 @@ class DirectCoupledOSQP:
         z = xr.copy()
         u0 = 6 * (N + 1)
         U = z[u0:u0 + 2 * N].reshape(N, 2)
-        U[:, 0] = np.clip(U[:, 0], -self.j_max, self.j_max)
+        U[1:, 0] = np.clip(U[1:, 0], -self.j_max, self.j_max)
+        U[0, 0] = np.clip(U[0, 0], self.l[self.r_first_lon_jerk], self.u[self.r_first_lon_jerk])
         U[:, 1] = np.clip(U[:, 1], self.l[self.r_lat_jerk], self.u[self.r_lat_jerk])
         x = np.asarray(x0_6, float).copy()
         z[0:6] = x
@@ -794,7 +808,7 @@ class DirectCoupledOSQP:
         return np.isfinite(viol) and viol <= 5e-3
 
     def _solve_once(self, x0_6, s_lb, s_ub, l_target, ref_v, amin=-5.0, c_hae=None,
-              backstop=True, s_lb_hard=None):
+              backstop=True, s_lb_hard=None, *, sharp_braking=False):
         """Fast OSQP solve. With backstop=True (default, Adaptive HAE) an
         uncertifiable cycle falls to the exact CVXPY/SCS solve; with
         backstop=False (the asynchronous primary loop) it returns None instead,
@@ -818,8 +832,11 @@ class DirectCoupledOSQP:
         # the fixed entry speed may be the -3e-3 an accepted plan left (fourteenth
         # code review: 0 <= v at k = 0 made the next QP infeasible by construction)
         l[self.r_speed0] = min(0.0, float(x0_6[1])); u[self.r_speed0] = max(self.v_max, float(x0_6[1]))
+        lower, upper = first_jerk_bounds(x0_6[2], self.m.dt, self.j_max, sharp_braking)
+        l[self.r_first_lon_jerk], u[self.r_first_lon_jerk] = lower, upper
+        emergency_min = lower if sharp_braking else None
         alat_cap, jlat_cap = steering_caps(
-            x0_6, ref_v, self.jl_nominal, amin=amin, j_max=self.j_max, dt=self.m.dt)
+            x0_6, ref_v, self.jl_nominal, amin=amin, j_max=self.j_max, dt=self.m.dt, first_jerk_min=emergency_min)
         l[self.r_lat_jerk] = -jlat_cap; u[self.r_lat_jerk] = jlat_cap
         first_cap = self._first_jlat_fraction * jlat_cap
         l[self.r_lat_jerk[0]], u[self.r_lat_jerk[0]] = -first_cap, first_cap
@@ -841,7 +858,7 @@ class DirectCoupledOSQP:
         # only inflated the synchronous latency tail and the backstop share. A corridor
         # the frozen model cannot reach (corridor_unreachable) is skipped the same way.
         if np.any(l > u) or corridor_unreachable(
-                self.m, x0_6, self._true_rows, self.j_max, s_lb, s_ub, l[self.r_tail], kh):
+            self.m, x0_6, self._true_rows, self.j_max, s_lb, s_ub, l[self.r_tail], kh, first_jerk_min=emergency_min):
             self.obj_val = np.inf
             return None, "infeasible_fast", time.perf_counter() - t0
         self.prob.update(q=q, l=l, u=u)
@@ -878,7 +895,8 @@ class DirectCoupledOSQP:
         if not backstop:
             self.obj_val = np.inf
             return None, "infeasible_fast", time.perf_counter() - t0
-        return self._backstop(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0, s_lb_hard)
+        kw = {'sharp_braking': True} if sharp_braking else {}
+        return self._backstop(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0, s_lb_hard, **kw)
 
     solve = steering_checked(_solve_once)
 
@@ -899,7 +917,7 @@ class DirectCoupledOSQP:
             _BACKSTOP_CACHE[key] = bk
         return bk
 
-    def _backstop(self, x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0, s_lb_hard=None):
+    def _backstop(self, x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0, s_lb_hard=None, *, sharp_braking=False):
         """Exact CVXPY/OSQP+SCS solve, identical to CoupledQP, for the rare states
         the first-order fast path cannot certify. The exact problem is constructed
         once and cached at module level (keyed by horizon and weights): in a
@@ -918,7 +936,7 @@ class DirectCoupledOSQP:
         # direct OSQP fast path had just failed (fourteenth code review)
         self._bk.alat_offset = self.alat_offset       # the same centripetal offsets
         Xb, st, _ = self._bk.solve(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, s_lb_hard,
-                                   exact_only=True)
+                                   exact_only=True, sharp_braking=sharp_braking)
         self.obj_val = self._bk.obj_val
         return Xb, st, time.perf_counter() - t0
 
@@ -945,13 +963,13 @@ def hard_tail(s_lb_hard, s0, k_hard, N):
     return np.maximum(np.asarray(s_lb_hard, float)[k_hard:N], floor)
 
 
-def corridor_unreachable(model, x0_6, true_rows, j_max, s_lb, s_ub, tail, k_hard):
+def corridor_unreachable(model, x0_6, true_rows, j_max, s_lb, s_ub, tail, k_hard, *, first_jerk_min=None):
     """No plan of the frozen model can meet the hard corridor rows (the hard window and
     the whole-horizon tail bound) within the acceptance tolerance, whatever the solver
     does: the QP would only spend its iteration cap (and the exact backstop) to say
     infeasible. Uses the true dynamic limits, which are looser than the solved rows,
     so it never rejects a corridor the QP could satisfy."""
-    lo, hi = model.reach_envelope(np.asarray(x0_6, float)[:3], true_rows[0], true_rows[1], j_max)
+    lo, hi = model.reach_envelope(np.asarray(x0_6, float)[:3], true_rows[0], true_rows[1], j_max, first_jerk_min=first_jerk_min)
     if k_hard and (np.any(s_lb[:k_hard] > hi[:k_hard] + ROLLOUT_TOL)
                    or np.any(s_ub[:k_hard] < lo[:k_hard] - ROLLOUT_TOL)):
         return True
@@ -972,23 +990,33 @@ def corridor_satisfied(qp, X, homo, tol=5e-3):
 
 
 def solve_footprint_consistent(qp, build, x6, l_target, ref_v, amin=-5.0, c_hae=None,
-                               max_iter=FOOTPRINT_ITERS, **kw):
+                               max_iter=FOOTPRINT_ITERS, *, check_forward_aeb=False, **kw):
     """Solve on build(None) (lane membership), then rebuild the corridor from the
     plan's own lateral path (build(X[3, 1:]), see build_homotopy ego_l_path) and
     re-solve until the plan satisfies the corridor of the path it drives. A plan
     whose lateral path never crosses into another obstacle's reach is accepted
     after one solve (no extra cost). Returns (homo, X or None, status)."""
     homo = build(None)
+    min_station = None
+    if check_forward_aeb and x6[1] > 0. and qp.k_hard:
+        min_station, _ = qp.m.reach_envelope(x6[:3], min(amin, x6[2]), max(qp.a_max, x6[2]), qp.j_max)
+
+    def needs_sharp(corridor):
+        return min_station is not None and bool(np.any(
+            np.asarray(corridor.s_ub)[:qp.k_hard] + ROLLOUT_TOL < min_station[:qp.k_hard]))
+
     for _ in range(max_iter):
         if squeezed(homo):
             return homo, None, "squeezed"
+        sharp = needs_sharp(homo)
+        options = dict(kw, sharp_braking=True) if sharp else kw
         X, st, _ = qp.solve(x6, homo.s_lb, homo.s_ub, l_target, ref_v, amin, c_hae,
-                            s_lb_hard=getattr(homo, "s_lb_hard", None), **kw)
+                            s_lb_hard=getattr(homo, "s_lb_hard", None), **options)
         if X is None:
             return homo, None, st
         h2 = build(X[3, 1:])
-        if corridor_satisfied(qp, X, h2):
-            return h2, X, st
+        if corridor_satisfied(qp, X, h2) and (not sharp or needs_sharp(h2)):
+            return h2, X, 'aeb_qp' if sharp else st
         homo = h2
     return homo, None, "infeasible"
 
@@ -1130,6 +1158,10 @@ class CoupledSingleStage:
                 homo, X, status, level = self._escape(scn, X0_lon, X0_lat, t0, x6)
                 info["escaped"] = level > 0
                 info["escape_level"] = level
+                if level == 4 and X is not None:
+                    info['brake_intent'] = 'l4_stop'
+                elif level == 3 and status == 'aeb_qp' and X is not None:
+                    info['brake_intent'] = 'aeb_qp'
 
         # L2: replace a feasible-but-slow topology with a reconstructed merge
         if (self.use_hae and self.max_escape_level >= 2 and feas
@@ -1183,6 +1215,8 @@ class CoupledSingleStage:
         info["status"] = "shared_budget_brake" if braked else status
         if braked:
             info["aeb"] = True
+            info['brake_intent'] = 'aeb_active'
+        info['sharp_braking'] = info.get('brake_intent') == 'aeb_qp'
         info["latency_ms"] = (time.perf_counter() - t_start) * 1e3
         return lon_traj, lat_traj, info
 
@@ -1198,9 +1232,12 @@ class CoupledSingleStageHAE(CoupledSingleStage):
     name = "Coupled single-stage QP + HAE"
     use_hae = True
 
-    def __init__(self, model, v_des=16.7, max_escape_level=4):
+    def __init__(self, model, v_des=16.7, max_escape_level=4, *, sharp_aeb=False):
+        if not isinstance(sharp_aeb, (bool, np.bool_)):
+            raise ValueError('sharp_aeb must be boolean')
         super().__init__(model, v_des)
         self.max_escape_level = max_escape_level
+        self.sharp_aeb = sharp_aeb
 
     def _topology(self, scn, X0_lon, t0, x6, ref_v):
         ego_s = X0_lon[0]
@@ -1232,9 +1269,9 @@ class CoupledSingleStageHAE(CoupledSingleStage):
                                             rear=rear, ego_l_path=path)
         if self.max_escape_level >= 3:
             h3, X, st = solve_footprint_consistent(self.qp, build, x6, cur,
-                                                   ref_v=0.0, amin=A_EMERGENCY)
+                                                   ref_v=0.0, amin=A_EMERGENCY, check_forward_aeb=self.sharp_aeb)
             if X is not None:
-                return h3, X, "l3_emergency", 3
+                return h3, X, 'aeb_qp' if st == 'aeb_qp' else 'l3_emergency', 3
         # the corridor for the L4 / failure return only (it was built on every L3
         # cycle too; thirteenth code review)
         homo = build(None)

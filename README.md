@@ -146,6 +146,33 @@ This opt-in experiment compares warning-only against skipping the next eligible 
 
 Use a new output directory. The manifest freezes the experiment, source digest and log split. `corner_reset.json` records actual changed entries, newly failed and newly compliant road scenarios, at-fault transitions and events, and paired comparisons for CLS, TTC, progress and comfort. The dedicated planner config does not enable the intervention in normal runs. See the [English trial results](hae_vs_ssc.md#97-does-resetting-the-next-replan-prevent-a-departure).
 
+### AEB onset trials
+
+The project tracker normally delegates to LQR. On explicitly tagged emergency trajectories it removes positive drive and, for moving positive-acceleration entries, requests at most -0.5 m/s^2. It preserves stronger braking and steering; a request is not a measurement of vehicle acceleration. This does not turn ordinary slowing into AEB.
+
+The separate first-step QP experiment is **off by default**. In synthetic HAE use `CoupledSingleStageHAE(model, sharp_aeb=True)` or `CoupledAsyncHAE(model, sharp_aeb=True)`; in official simulation use `planner.hae_planner.sharp_aeb=true` (or `planner.async_hae_planner.sharp_aeb=true`). On each confirmed forward emergency, only the first longitudinal jerk lower bound becomes -1000 m/s^3, not the commanded jerk. A new replan must qualify again. The deterministic stop is unchanged. The trial introduced a new at-fault collision and road failure in both traffic modes.
+
+With the same devkit and Hydra setup as above, use a completed corner-warning matrix to generate the actuator-only control, or use its existing frozen onset matrix for the second command:
+
+```bash
+~/nuplan-env/bin/python -m nuplan_official.onset_trial \
+  --source-root "$CORNER_TRIAL_MATRIX" --root "$ACTUATOR_TRIAL_MATRIX" --workers 9
+~/nuplan-env/bin/python -m nuplan_official.onset_trial --compare-sharp \
+  --source-root "$ACTUATOR_TRIAL_MATRIX" --root "$NEW_SHARP_MATRIX" --workers 9
+```
+
+`--prepare-only` freezes the cohort without running it. The sharp comparison reuses the control's worker count and verifies configuration, successful scenario IDs, raw controller histories and QP endpoints. `sharp.json` separates same-entry speed response from safety scores on the entire selected cohort. See [AEB QP results](hae_vs_ssc.md#99-first-step-jerk-in-a-confirmed-aeb-qp).
+
+For measured travel at one and two seconds, observed sustained stops, and the optional fixed-traffic path diagnostic, run the three-arm audit on those same outputs:
+
+```bash
+~/nuplan-env/bin/python -m nuplan_official.aeb_distance_audit \
+  --guard-root "$ACTUATOR_TRIAL_MATRIX" --sharp-root "$NEW_SHARP_MATRIX" \
+  --geometry-case 8789b0d3e4535806 --out "$NEW_DISTANCE_AUDIT"
+```
+
+`distances.json` and `safety.json` distinguish observed stops from incomplete follow-up and at-fault events from affected scenarios. See [the stopping-distance comparison](hae_vs_ssc.md#910-does-earlier-braking-shorten-stopping-distance).
+
 ### Partial runs and provenance
 
 - A partial nuPlan replay needs its own output, e.g. `python3 nuplan_replay.py --logs 1 --out /tmp/replay-smoke.json`. Analyse it with `python3 nuplan_analysis.py /tmp/replay-smoke.json`; add `--out /tmp/analysis-smoke.json` to save that summary. Running analysis without input arguments updates the canonical report.

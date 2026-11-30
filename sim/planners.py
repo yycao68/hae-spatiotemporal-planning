@@ -193,6 +193,18 @@ def cruise_reference(ego_s, v_des, model):
 
 
 A_EMERGENCY = -8.0             # emergency-brake authority (beyond comfort a_min=-5); every planner's stop law
+AEB_RELEASE_REQUEST = -0.5     # net acceleration demand at detection, never a limit on stronger braking
+AEB_FIRST_JERK_MIN = -1000.0
+
+
+def first_jerk_bounds(accel, dt, j_max, sharp_braking):
+    """For a confirmed AEB step, enforce a braking endpoint and nonpositive mean acceleration."""
+    if not isinstance(sharp_braking, (bool, np.bool_)):
+        raise ValueError('sharp_braking must be boolean')
+    if not sharp_braking:
+        return -j_max, j_max
+    target_ceiling = min(AEB_RELEASE_REQUEST, -float(accel))
+    return AEB_FIRST_JERK_MIN, min(j_max, (target_ceiling - accel) / dt)
 
 
 def brake_primitive(model, X0, a_target=A_EMERGENCY, j_limit=5.0):
@@ -230,8 +242,8 @@ def brake_primitive(model, X0, a_target=A_EMERGENCY, j_limit=5.0):
 
 
 def coast_trajectory(model, X0):
-    """No new command: hold the last acceleration (one cycle of reaction latency /
-    the no-HAE failure mode), stopping at zero speed without reversing -- the
+    """No new command: hold the last acceleration (including ongoing braking),
+    stopping at zero speed without reversing -- the
     same model as common.hold_acceleration. Before 2026-11-26 it returned a = 0,
     i.e. a brake at -5 m/s^2 was released instantly when the QP failed."""
     from common import hold_acceleration
@@ -440,10 +452,14 @@ class DecoupledBaseline:
         info = {"homotopy": homo.name, "escaped": False, "aeb": False}
         if lon_traj is None:                  # speed-stage infeasible
             if not self.aeb_latched:
-                # one cycle of detection latency before the reactive AEB engages
                 self.aeb_latched = True
-                lon_traj = coast_trajectory(self.m, X0_lon)
-                status = "aeb_detect_latency"
+                info['brake_intent'] = 'aeb_detection'
+                if X0_lon[2] >= 0.:
+                    lon_traj = brake_primitive(self.m, X0_lon, a_target=AEB_RELEASE_REQUEST, j_limit=8.)
+                    status = 'aeb_detect_release'
+                else:
+                    lon_traj = coast_trajectory(self.m, X0_lon)
+                    status = 'aeb_detect_latency'
             else:
                 lon_traj = brake_primitive(self.m, X0_lon, j_limit=8.0)  # harsh AEB
                 info["aeb"] = True
@@ -464,6 +480,8 @@ class DecoupledBaseline:
             else:
                 status = "shared_budget_brake"
                 info["aeb"] = True
+        if info['aeb']:
+            info['brake_intent'] = 'aeb_active'
         info["status"] = status
         info["latency_ms"] = (time.perf_counter() - t_start) * 1e3
         return lon_traj, lat_traj, info

@@ -42,6 +42,70 @@ class WrapperPlanner(unittest.TestCase):
         with self.assertRaises(ValueError):
             wrapper.HAENuPlanPlanner(variant="oracle")
 
+    def test_brake_tag_survives_cache_and_pickle_and_never_weakens_native_command(self):
+        from nuplan.planning.simulation.controller.tracker.lqr import LQRTracker
+        from nuplan.planning.simulation.simulation_time_controller.simulation_iteration import SimulationIteration
+        from nuplan_official.brake_intent import AEBReleaseTracker, BrakeIntentTrajectory, command_at, guarded_brake_request
+        from nuplan_official.longitudinal_onset import initial_state
+        state = initial_state(10., 2.)
+        lon = self.planner()._brake(np.array([0., 10., 2.]), np.zeros(3))[0]
+        planner = self.planner()
+        normal = planner._to_trajectory(state, lon, np.zeros_like(lon))
+        brake = pickle.loads(pickle.dumps(planner._to_trajectory(state, lon, np.zeros_like(lon), brake_intent='l4_stop')))
+        self.assertIsInstance(brake, BrakeIntentTrajectory)
+        self.assertEqual(brake.brake_intent, 'l4_stop')
+        sharp = pickle.loads(pickle.dumps(planner._to_trajectory(state, lon, np.zeros_like(lon), brake_intent='aeb_qp')))
+        self.assertEqual(sharp.brake_intent, 'aeb_qp')
+        tracker = object.__new__(AEBReleaseTracker)
+        for callback in (0, 1):
+            current, following = [SimulationIteration(TimePoint(100_000 * tick), tick) for tick in (callback, callback + 1)]
+            for native, expected in ((2., -.5), (-.2, -.5), (-.5, -.5), (-6., -6.), (-8., -8.)):
+                original = command_at(state, native, .31)
+                with unittest.mock.patch.object(LQRTracker, 'track_trajectory', return_value=original):
+                    result = tracker.track_trajectory(current, following, state, brake)
+                    self.assertEqual((result.rear_axle_acceleration_2d.x, result.tire_steering_rate), (expected, .31))
+                    self.assertIs(tracker.track_trajectory(current, following, state, normal), original)
+        self.assertEqual(guarded_brake_request(1., 0., 0., .1), 0.)
+        self.assertEqual(guarded_brake_request(1., .01, 2., .1), 0.)
+        self.assertEqual(guarded_brake_request(-.2, .4, .3, .1), -.2)
+        self.assertEqual(guarded_brake_request(-.2, 10., -.3, .1), -.2)
+        self.assertEqual(guarded_brake_request(.2, 10., -.3, .1), 0.)
+        self.assertEqual(guarded_brake_request(-.2, .5, .3, .1), -.5)
+        self.assertEqual(guarded_brake_request(-3., .1, -3., .1), -3.)
+        self.assertEqual(guarded_brake_request(.3, -.05, 0., .1), .3)
+        self.assertEqual(guarded_brake_request(.3, .01, -.5, .1), .3)
+
+    def test_onset_pairs_keep_lag_and_count_peak_before_first_nonpositive_tick(self):
+        from nuplan_official.longitudinal_onset import bench_case, coast_request, onset_metrics
+        ramp, direct = [bench_case(10., 2., -.5, arm) for arm in ('ramp', 'direct')]
+        self.assertAlmostEqual(ramp['demands'][0], 1.5)
+        self.assertAlmostEqual(direct['demands'][0], -.5)
+        self.assertAlmostEqual(direct['accelerations'][1], 2. + (-.5 - 2.) / 3.)
+        self.assertAlmostEqual(direct['metrics']['peak_gain_mps'], .20185185185)
+        self.assertEqual(direct['metrics']['nonpositive_s'], .4)
+        self.assertLess(direct['metrics']['peak_gain_mps'], ramp['metrics']['peak_gain_mps'])
+        self.assertGreater(direct['metrics']['peak_abs_jerk_mps3'], ramp['metrics']['peak_abs_jerk_mps3'])
+        self.assertIsNone(onset_metrics([5., 5.1], [1., .5])['nonpositive_s'])
+        self.assertAlmostEqual(onset_metrics([5., 5.1, 5., 5.5], [1., .5, -.5, 5.])['peak_gain_mps'], .1)
+        self.assertLess(bench_case(0., 0., 3., 'direct', ticks=20)['metrics']['time_to_90pct_target_s'],
+                        bench_case(0., 0., 3., 'ramp', ticks=20)['metrics']['time_to_90pct_target_s'])
+
+    def test_slowdown_gate_needs_new_intent_and_preserves_stronger_braking(self):
+        from nuplan_official.longitudinal_onset import ARMS, SlowdownGate, coast_request, onset_request
+        gate = SlowdownGate()
+        self.assertEqual(gate.update(0, 10., 2., 8.), (False, None))
+        self.assertEqual(gate.update(200_000, 10., 2., 12.), (False, None))
+        self.assertEqual(gate.update(300_000, 10., 2., None), (False, None))
+        self.assertEqual(gate.update(400_000, 10., 2., 9.5), (True, 0.))
+        self.assertAlmostEqual(gate.update(500_000, 10., .3, None)[1], .1)
+        self.assertEqual(gate.update(600_000, 10., .3, 10.), (False, None))
+        self.assertEqual(gate.update(800_000, 10., .5, 9.), (False, None))
+        for policy in ARMS:
+            self.assertEqual(onset_request(policy, -6., 10., 0.), -6.)
+            self.assertEqual(onset_request(policy, 1., 10., None), 1.)
+        self.assertAlmostEqual(onset_request('lift', 1., 10., 0.), coast_request(10.))
+        self.assertEqual(onset_request('step05', 1., 10., 0.), -.5)
+
     def test_corner_reset_is_opt_in_fresh_and_consumed_once(self):
         from nuplan_official.corner_reset_planner import CornerResetPlanner
         measured_lon, measured_lat = np.array([3., 9., -.5]), np.array([.1, .2, 0.])

@@ -20,6 +20,7 @@ from nuplan.planning.simulation.controller.motion_model.kinematic_bicycle import
 from nuplan.planning.simulation.controller.tracker.lqr import LQRTracker
 from nuplan.planning.simulation.simulation_time_controller.simulation_iteration import SimulationIteration
 
+from .brake_intent import AEBReleaseTracker
 from .road_departure_audit import configured_threshold, corner_flags, official_event_indices, paired_cohort, read_history, road_union
 
 TICK_US = 100_000
@@ -42,7 +43,11 @@ def controller_settings(controller):
     result = {}
     for key, cls in (('tracker', LQRTracker), ('motion_model', KinematicBicycleModel)):
         params = dict(controller[key])
-        if params.pop('_target_') != f'{cls.__module__}.{cls.__name__}':
+        target = params.pop('_target_')
+        if key == 'tracker' and target == f'{AEBReleaseTracker.__module__}.{AEBReleaseTracker.__name__}':
+            cls = AEBReleaseTracker
+            result['brake_intent_interlock'] = True
+        if target != f'{cls.__module__}.{cls.__name__}':
             raise ValueError(f'Unsupported archived {key}')
         params.pop('_convert_', None)
         if params.pop('vehicle', '${scenario_builder.vehicle_parameters}') != '${scenario_builder.vehicle_parameters}':
@@ -197,7 +202,8 @@ def evaluate_scenario(simulation, archive, passed, threshold, tiles, *, controll
         raise ValueError('Invalid or unmatched archived execution times and corner flags')
     vehicle = samples[0].ego_state.car_footprint.vehicle_parameters
     model = KinematicBicycleModel(vehicle, **controller['motion_model']) if controller else KinematicBicycleModel(vehicle)
-    tracker = LQRTracker(vehicle=vehicle, **controller['tracker']) if controller else None
+    tracker_cls = AEBReleaseTracker if controller and controller.get('brake_intent_interlock') else LQRTracker
+    tracker = tracker_cls(vehicle=vehicle, **controller['tracker']) if controller else None
     masks = geometric_masks(samples, tiles, threshold, model=model, tracker=tracker)
     fidelity = controller_replay_check(samples, tracker, model) if tracker is not None else None
     fresh = np.array([sample.trajectory.start_time.time_us == sample.ego_state.time_us for sample in samples])

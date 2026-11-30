@@ -3,3 +3,4 @@ async_hae_planner:
   _convert_: 'all'
   variant: async_hae
   map_radius: 50.0
+  sharp_aeb: false

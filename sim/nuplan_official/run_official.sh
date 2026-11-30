@@ -24,6 +24,18 @@ else
   SCENARIOS=(scenario_filter=mini_val14_types scenario_builder=nuplan_mini
              scenario_builder.db_files="$NUPLAN_DATA_ROOT/cache/mini")
 fi
+case "$PLANNER" in
+  hae_planner|async_hae_planner|no_hae_planner|ssc_planner|corner_trial_planner)
+    use_project_tracker=true
+    for argument in "$@"; do
+      case "$argument" in
+        ego_controller=*|ego_controller.tracker=*|ego_controller.tracker._target_=*) use_project_tracker=false ;;
+      esac
+    done
+    if [[ $use_project_tracker == true ]]; then
+      set -- 'ego_controller.tracker._target_=nuplan_official.brake_intent.AEBReleaseTracker' "$@"
+    fi ;;
+esac
 exec "$PY" "$DEVKIT/nuplan/planning/script/run_simulation.py" \
   +simulation="$CHALLENGE" planner="$PLANNER" \
   "${SCENARIOS[@]}" \

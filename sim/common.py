@@ -94,9 +94,9 @@ class TripleIntegrator:
         a = self.Ma_free @ X0 + self.Ma_u @ U
         return np.stack([p, v, a], axis=1)
 
-    def reach_envelope(self, x0, a_floor, a_ceil, j_max):
+    def reach_envelope(self, x0, a_floor, a_ceil, j_max, *, first_jerk_min=None):
         """(N,) lowest and highest station at steps 1..N of any plan from x0 = (p, v, a)
-        with |jerk| <= j_max, a_k within [a_floor_k, a_ceil_k] (N+1 entries, k = 0 the
+        with |jerk| <= j_max (optional first-step lower bound), a_k within [a_floor_k, a_ceil_k] (N+1 entries, k = 0 the
         entry) and v >= 0 at the grid states. Both extremes are the greedy jerk
         sequences pushed through the frozen batch maps (two matvecs, no solve). The
         speed limit is ignored, so the upper envelope is a bound, not tight; after the
@@ -106,7 +106,8 @@ class TripleIntegrator:
         k = np.arange(self.N + 1)
         step = j_max * self.dt * k
         u_up = np.diff(np.minimum(x0[2] + step, a_ceil)) / self.dt
-        u_dn = np.diff(np.maximum(x0[2] - step, a_floor)) / self.dt
+        down = step if first_jerk_min is None else np.r_[0., -first_jerk_min * self.dt + step[:-1]]
+        u_dn = np.diff(np.maximum(x0[2] - down, a_floor)) / self.dt
         hi = self.Mp_free @ x0 + self.Mp_u @ u_up
         lo = self.Mp_free @ x0 + self.Mp_u @ u_dn
         stopped = np.flatnonzero(self.Mv_free @ x0 + self.Mv_u @ u_dn <= 0.0)

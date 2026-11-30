@@ -57,6 +57,7 @@ class Attempt(NamedTuple):
     offsets: np.ndarray
     first_fraction: float
     digest: bytes
+    sharp_braking: bool = False
 
 
 def vector_digest(q, l, u):
@@ -69,18 +70,18 @@ def vector_digest(q, l, u):
 def record_attempts(qp, sequence):
     solve, update = qp.solve, qp.prob.update
 
-    def recorded(entry, s_lb, s_ub, l_target, ref_v, amin=-5., c_hae=None, backstop=True, s_lb_hard=None):
+    def recorded(entry, s_lb, s_ub, l_target, ref_v, amin=-5., c_hae=None, backstop=True, s_lb_hard=None, *, sharp_braking=False):
         def capture(q, l, u):
             sequence.append(Attempt(np.array(entry, float), np.array(s_lb, float), np.array(s_ub, float),
                                     float(l_target), float(ref_v), float(amin),
                                     None if c_hae is None else np.array(c_hae, float),
                                     None if s_lb_hard is None else np.array(s_lb_hard, float),
-                                    qp.alat_offset.copy(), qp._first_jlat_fraction, vector_digest(q, l, u)))
+                                    qp.alat_offset.copy(), qp._first_jlat_fraction, vector_digest(q, l, u), sharp_braking))
             return update(q=q, l=l, u=u)
 
         qp.prob.update = capture
         try:
-            return solve(entry, s_lb, s_ub, l_target, ref_v, amin, c_hae, backstop, s_lb_hard)
+            return solve(entry, s_lb, s_ub, l_target, ref_v, amin, c_hae, backstop, s_lb_hard, sharp_braking=sharp_braking)
         finally:
             qp.prob.update = update
 
@@ -185,7 +186,7 @@ def replay_mode(seqs, mode):
         for attempt in seq:
             qp.alat_offset = attempt.offsets.copy()
             qp._first_jlat_fraction = attempt.first_fraction
-            X, st, _ = qp._solve_once(*attempt[:7], backstop=False, s_lb_hard=attempt.tail)
+            X, st, _ = qp._solve_once(*attempt[:7], backstop=False, s_lb_hard=attempt.tail, sharp_braking=attempt.sharp_braking)
             inf = px.info
             if inf is None or vector_digest(*px.qlu) != attempt.digest:
                 raise ValueError(f'{mode}: OSQP vectors differ from recorded attempt {len(rows)}')

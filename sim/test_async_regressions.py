@@ -415,6 +415,31 @@ class AsyncRegressionTests(unittest.TestCase):
         np.testing.assert_array_equal(lon, brake_primitive(self.model, self.lon, -8., 8.))
         np.testing.assert_array_equal(lat, np.zeros((self.model.N, 3)))
 
+    def test_decoupled_detection_releases_drive_without_weakening_active_aeb(self):
+        from planners import AEB_RELEASE_REQUEST
+        planner = DecoupledBaseline(self.model)
+        scene = Scenario('release', 0., 10., [], False, 2., 10.)
+        entry = np.array([0., 10., 2.])
+        lateral = np.zeros(3)
+        with patch.object(planner.lon, 'solve', return_value=(None, 'infeasible', 0.)):
+            lon, lat, info = planner.plan(scene, entry, lateral, 0.)
+            self.assertEqual((info['brake_intent'], info['status'], info['aeb']), ('aeb_detection', 'aeb_detect_release', False))
+            expected = brake_primitive(self.model, entry, a_target=AEB_RELEASE_REQUEST, j_limit=8.)
+            np.testing.assert_allclose(lon, expected)
+            self.assertAlmostEqual(lon[0, 1], 10.24)
+            active, _, info = planner.plan(scene, lon[0], lat[0], self.model.dt)
+            self.assertTrue(info['aeb'])
+            self.assertEqual(info['brake_intent'], 'aeb_active')
+            np.testing.assert_allclose(active, brake_primitive(self.model, lon[0], j_limit=8.))
+            self.assertLess(active[:, 2].min(), -7.9)
+            planner.aeb_latched = False
+            braking, _, _ = planner.plan(scene, np.array([0., 10., -3.]), lateral, 0.)
+            self.assertAlmostEqual(braking[0, 2], -3.)
+            planner.aeb_latched = False
+            blocked, _, info = planner.plan(scene, np.array([0., 0., 2.]), lateral, 0.)
+            self.assertEqual(info['brake_intent'], 'aeb_detection')
+            np.testing.assert_array_equal(blocked, np.zeros_like(blocked))
+
     def test_decoupled_failed_axes_share_aeb_budget(self):
         planner = DecoupledBaseline(self.model)
         planner.aeb_latched = True

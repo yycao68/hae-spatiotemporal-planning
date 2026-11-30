@@ -446,6 +446,97 @@ class LegacySingleStage(unittest.TestCase):
 
 
 class QPBackends(unittest.TestCase):
+    def test_confirmed_sharp_brake_only_relaxes_first_negative_jerk(self):
+        from coupled_planner import CoupledQP, DirectCoupledOSQP
+        model = TripleIntegrator()
+        entry = np.array([0., 10., 2., 0., 0., 0.])
+        free = np.full(model.N, 190.)
+        wall = free.copy()
+        wall[0] = 2.012
+        for backend in (DirectCoupledOSQP, CoupledQP):
+            with self.subTest(backend=backend.__name__):
+                qp = backend(model)
+                def solve(upper, sharp=False):
+                    return qp.solve(entry, -free, upper, 0., 0., amin=-8., sharp_braking=sharp)[0]
+                self.assertIsNone(solve(wall))
+                states = solve(wall, True)
+                self.assertIsNotNone(states)
+                np.testing.assert_array_equal(states[:, 0], entry)
+                jerk = np.diff(states[2]) / model.dt
+                self.assertGreaterEqual(jerk[0], -1000. - 1e-6)
+                self.assertLess(jerk[0], -5.)
+                self.assertTrue(np.all(np.abs(jerk[1:]) <= 5. + 1e-6))
+                self.assertTrue(np.all(np.abs(np.diff(states[5]) / model.dt) <= qp.jl_nominal + 1e-6))
+                self.assertLessEqual(states[2, 1], -.5 + 1e-6)
+                self.assertLessEqual(states[1, 1], entry[1] + 1e-6)
+                self.assertGreaterEqual(states[2].min(), -8. - .005)
+                self.assertIsNone(solve(wall))
+                ordinary = solve(free)
+                self.assertIsNotNone(ordinary)
+                self.assertAlmostEqual(ordinary[1, 1], 10.3, places=3)
+
+    def test_sharp_backstop_keeps_budget_and_rejects_an_unreachable_stop(self):
+        from types import SimpleNamespace
+        from common import budget_norm
+        from coupled_planner import DirectCoupledOSQP
+        qp = DirectCoupledOSQP(MODEL)
+        qp.alat_offset[:] = 3.
+        free = np.full(MODEL.N, 190.)
+        wall = free.copy()
+        wall[0] = 2.012
+        missing = SimpleNamespace(info=SimpleNamespace(status_val=3), x=None, y=None)
+        with patch.object(qp.prob, 'solve', return_value=missing):
+            states, status, _ = qp.solve(np.array([0., 10., 2., 0., 0., 0.]), -free, wall, 0., 0.,
+                                         amin=-8., sharp_braking=True)
+            self.assertIsNotNone(states, status)
+            self.assertLessEqual(states[1, 1], 10.)
+            self.assertLess(states[2, 1], -2.)
+            self.assertTrue(np.all(budget_norm(states[2], states[5] + qp.alat_offset) <= 8.005))
+            states, _, _ = qp.solve(np.array([0., .01, -3., 0., 0., 0.]), -free, free, 0., 0.,
+                                    amin=-8., sharp_braking=True)
+            self.assertIsNone(states)
+
+    def test_front_gate_is_withdrawn_when_the_actual_footprint_clears(self):
+        from types import SimpleNamespace
+        from coupled_planner import DirectCoupledOSQP, solve_footprint_consistent
+        qp = DirectCoupledOSQP(MODEL)
+        free = np.full(MODEL.N, 190.)
+        upper = free.copy()
+        upper[0] = 2.012
+        wall = SimpleNamespace(s_lb=-free, s_ub=upper)
+        clear = SimpleNamespace(s_lb=-free, s_ub=free)
+        with patch.object(qp, 'solve', wraps=qp.solve) as solve:
+            _, states, status = solve_footprint_consistent(qp, lambda path: wall if path is None else clear,
+                np.array([0., 10., 2., 0., 0., 0.]), 0., 0., -8., check_forward_aeb=True)
+        self.assertEqual([call.kwargs.get('sharp_braking', False) for call in solve.call_args_list], [True, False])
+        self.assertNotEqual(status, 'aeb_qp')
+        self.assertAlmostEqual(states[1, 1], 10.3, places=3)
+
+    def test_only_issued_forward_aeb_cut_in_uses_sharp_qp(self):
+        from async_coupled_planner import CoupledAsyncHAE
+        from coupled_planner import CoupledSingleStageHAE
+        from scenarios import Scenario, make_scenario_B
+        entry = np.array([0., 16.7, 2.])
+        for backend in (CoupledSingleStageHAE, CoupledAsyncHAE):
+            with self.subTest(planner=backend.__name__):
+                default = backend(MODEL)
+                lon, _, info = default.plan(make_scenario_B(), entry, np.zeros(3), 0.)
+                self.assertFalse(info['sharp_braking'])
+                self.assertEqual(info['brake_intent'], 'l4_stop')
+                self.assertAlmostEqual(lon[0, 1], 16.94, places=3)
+                planner = backend(MODEL, sharp_aeb=True)
+                if isinstance(planner, CoupledAsyncHAE):
+                    planner.mode = 3
+                lon, _, info = planner.plan(make_scenario_B(), entry, np.zeros(3), 0.)
+                self.assertEqual((info['escape_level'], info['sharp_braking'], info['brake_intent']), (3, True, 'aeb_qp'))
+                self.assertLess(lon[0, 1], entry[1])
+                self.assertLessEqual(lon[0, 2], -.5)
+                clear = Scenario('open', 0., 16.7, [], False, 2., 0.)
+                lon, _, info = planner.plan(clear, entry, np.zeros(3), .2)
+                self.assertFalse(info['sharp_braking'])
+                self.assertNotIn('brake_intent', info)
+                self.assertAlmostEqual(lon[0, 1], 17., places=3)
+
     def test_lateral_entry_rows_unchanged_for_admissible_entry(self):
         from coupled_planner import lateral_entry_rows, LAT_ROAD_LO, LAT_ROAD_HI
         lo, hi, ex = lateral_entry_rows(np.array([0., 10., 0., 0.2, 0.5, 0.]), np.full(41, 5.), 8., 0.2, 40)
