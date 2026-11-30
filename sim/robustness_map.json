@@ -1589,47 +1589,6 @@
     "level": 0,
     "stop": false,
     "jerk": 8.0,
-    "min_gap": 8.349
-   },
-   "hae": {
-    "ok": true,
-    "level": 0,
-    "stop": false,
-    "jerk": 5.0,
-    "min_gap": 6.606
-   }
-  },
-  {
-   "gap": 8.0,
-   "dv": 2.0,
-   "tc": 1.2,
-   "ve": 16.7,
-   "max_brake": {
-    "ok": true,
-    "level": 0,
-    "stop": true,
-    "jerk": 8.0,
-    "min_gap": 8.671
-   },
-   "decoupled": {
-    "ok": true,
-    "level": 0,
-    "stop": true,
-    "jerk": 8.0,
-    "min_gap": 7.423
-   },
-   "coupled": {
-    "ok": true,
-    "level": 0,
-    "stop": false,
-    "jerk": 5.0,
-    "min_gap": 6.606
-   },
-   "ssc": {
-    "ok": true,
-    "level": 0,
-    "stop": false,
-    "jerk": 8.0,
     "min_gap": 8.666
    },
    "hae": {
@@ -1644,6 +1603,47 @@
    "gap": 8.0,
    "dv": 2.0,
    "tc": 1.2,
+   "ve": 16.7,
+   "max_brake": {
+    "ok": true,
+    "level": 0,
+    "stop": true,
+    "jerk": 8.0,
+    "min_gap": 8.671
+   },
+   "decoupled": {
+    "ok": true,
+    "level": 0,
+    "stop": true,
+    "jerk": 8.0,
+    "min_gap": 7.423
+   },
+   "coupled": {
+    "ok": true,
+    "level": 0,
+    "stop": false,
+    "jerk": 5.0,
+    "min_gap": 6.606
+   },
+   "ssc": {
+    "ok": true,
+    "level": 0,
+    "stop": false,
+    "jerk": 8.0,
+    "min_gap": 8.671
+   },
+   "hae": {
+    "ok": true,
+    "level": 0,
+    "stop": false,
+    "jerk": 5.0,
+    "min_gap": 6.606
+   }
+  },
+  {
+   "gap": 8.0,
+   "dv": 2.0,
+   "tc": 1.2,
    "ve": 20.0,
    "max_brake": {
     "ok": true,
@@ -4252,9 +4252,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.04
+    "min_gap": 0.033
    },
    "hae": {
     "ok": false,
@@ -4293,7 +4293,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.04
    },
@@ -4334,7 +4334,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.04
    },
@@ -4375,7 +4375,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.04
    },
@@ -4457,9 +4457,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.04
+    "min_gap": 0.033
    },
    "hae": {
     "ok": false,
@@ -4498,7 +4498,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.04
    },
@@ -4539,7 +4539,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.04
    },
@@ -4580,7 +4580,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.04
    },
@@ -4662,9 +4662,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.033
    },
    "hae": {
     "ok": false,
@@ -4703,9 +4703,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.04
    },
    "hae": {
     "ok": false,
@@ -4744,9 +4744,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.042
    },
    "hae": {
     "ok": false,
@@ -4785,9 +4785,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.042
    },
    "hae": {
     "ok": false,
@@ -4867,9 +4867,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.014
    },
    "hae": {
     "ok": false,
@@ -4908,9 +4908,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.013
    },
    "hae": {
     "ok": false,
@@ -4949,9 +4949,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.028
    },
    "hae": {
     "ok": false,
@@ -4990,9 +4990,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.028
    },
    "hae": {
     "ok": false,
@@ -5031,7 +5031,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.057
    },
@@ -5195,7 +5195,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.057
    },
@@ -6303,7 +6303,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 2.835,
+    "jerk": 2.836,
     "min_gap": 10.364
    },
    "hae": {
@@ -7983,9 +7983,9 @@
    "ssc": {
     "ok": true,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 7.906
+    "min_gap": 7.911
    },
    "hae": {
     "ok": true,
@@ -10445,7 +10445,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.022
+    "min_gap": 0.005
    },
    "hae": {
     "ok": false,
@@ -10486,7 +10486,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.022
+    "min_gap": 0.005
    },
    "hae": {
     "ok": false,
@@ -10527,7 +10527,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.022
+    "min_gap": 0.005
    },
    "hae": {
     "ok": false,
@@ -10568,7 +10568,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.022
+    "min_gap": 0.005
    },
    "hae": {
     "ok": false,
@@ -10607,9 +10607,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.085
+    "min_gap": 0.01
    },
    "hae": {
     "ok": false,
@@ -10648,9 +10648,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.085
+    "min_gap": 0.016
    },
    "hae": {
     "ok": false,
@@ -10689,9 +10689,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.085
+    "min_gap": 0.034
    },
    "hae": {
     "ok": false,
@@ -10730,9 +10730,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.085
+    "min_gap": 0.059
    },
    "hae": {
     "ok": false,
@@ -10771,9 +10771,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.085
+    "min_gap": 0.01
    },
    "hae": {
     "ok": false,
@@ -10812,9 +10812,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.085
+    "min_gap": 0.016
    },
    "hae": {
     "ok": false,
@@ -10853,9 +10853,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.085
+    "min_gap": 0.034
    },
    "hae": {
     "ok": false,
@@ -10894,9 +10894,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.085
+    "min_gap": 0.059
    },
    "hae": {
     "ok": false,
@@ -10935,9 +10935,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.01
    },
    "hae": {
     "ok": false,
@@ -10976,9 +10976,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.016
    },
    "hae": {
     "ok": false,
@@ -11017,9 +11017,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.034
    },
    "hae": {
     "ok": false,
@@ -11058,9 +11058,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.059
    },
    "hae": {
     "ok": false,
@@ -11099,9 +11099,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.014
    },
    "hae": {
     "ok": false,
@@ -11140,9 +11140,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.006
    },
    "hae": {
     "ok": false,
@@ -11181,9 +11181,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.035
    },
    "hae": {
     "ok": false,
@@ -11222,9 +11222,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.088
    },
    "hae": {
     "ok": false,
@@ -11510,7 +11510,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 2.139,
+    "jerk": 2.141,
     "min_gap": 12.028
    },
    "hae": {
@@ -11674,7 +11674,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.003,
+    "jerk": 0.002,
     "min_gap": 12.0
    },
    "hae": {
@@ -11920,7 +11920,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 1.057,
+    "jerk": 1.06,
     "min_gap": 12.044
    },
    "hae": {
@@ -11961,7 +11961,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 4.579,
+    "jerk": 4.58,
     "min_gap": 12.814
    },
    "hae": {
@@ -16183,9 +16183,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.023
+    "min_gap": 0.015
    },
    "hae": {
     "ok": false,
@@ -16224,7 +16224,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.023
    },
@@ -16265,7 +16265,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.023
    },
@@ -16306,7 +16306,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.023
    },
@@ -16347,9 +16347,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.023
+    "min_gap": 0.015
    },
    "hae": {
     "ok": false,
@@ -16388,7 +16388,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.023
    },
@@ -16429,7 +16429,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.023
    },
@@ -16470,7 +16470,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.023
    },
@@ -16511,9 +16511,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.023
+    "min_gap": 0.015
    },
    "hae": {
     "ok": false,
@@ -16552,7 +16552,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.023
    },
@@ -16593,7 +16593,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.023
    },
@@ -16634,7 +16634,7 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
     "min_gap": 0.023
    },
@@ -16675,9 +16675,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.006
    },
    "hae": {
     "ok": false,
@@ -16716,9 +16716,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.031
    },
    "hae": {
     "ok": false,
@@ -16757,9 +16757,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.05
    },
    "hae": {
     "ok": false,
@@ -16798,9 +16798,9 @@
    "ssc": {
     "ok": false,
     "level": 0,
-    "stop": false,
+    "stop": true,
     "jerk": 8.0,
-    "min_gap": null
+    "min_gap": 0.05
    },
    "hae": {
     "ok": false,
@@ -16881,7 +16881,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.009,
+    "jerk": 0.008,
     "min_gap": 14.0
    },
    "hae": {
@@ -16922,7 +16922,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.012,
+    "jerk": 0.008,
     "min_gap": 14.0
    },
    "hae": {
@@ -17045,7 +17045,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.003,
+    "jerk": 0.002,
     "min_gap": 14.0
    },
    "hae": {
@@ -17086,7 +17086,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.005,
+    "jerk": 0.009,
     "min_gap": 14.0
    },
    "hae": {
@@ -17127,7 +17127,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.01,
+    "jerk": 0.007,
     "min_gap": 14.0
    },
    "hae": {
@@ -17250,7 +17250,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.003,
+    "jerk": 0.002,
     "min_gap": 14.0
    },
    "hae": {
@@ -17373,7 +17373,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 3.363,
+    "jerk": 3.372,
     "min_gap": 14.293
    },
    "hae": {
@@ -17496,7 +17496,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.009,
+    "jerk": 0.005,
     "min_gap": 14.0
    },
    "hae": {
@@ -21761,7 +21761,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.0
+    "min_gap": 0.001
    },
    "hae": {
     "ok": false,
@@ -21925,7 +21925,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.0
+    "min_gap": 0.001
    },
    "hae": {
     "ok": false,
@@ -22089,7 +22089,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.0
+    "min_gap": 0.001
    },
    "hae": {
     "ok": false,
@@ -22253,7 +22253,7 @@
     "level": 0,
     "stop": true,
     "jerk": 8.0,
-    "min_gap": 0.0
+    "min_gap": 0.001
    },
    "hae": {
     "ok": false,
@@ -22580,7 +22580,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.01,
+    "jerk": 0.005,
     "min_gap": 16.0
    },
    "hae": {
@@ -22744,7 +22744,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.004,
+    "jerk": 0.005,
     "min_gap": 16.0
    },
    "hae": {
@@ -22785,7 +22785,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.016,
+    "jerk": 0.006,
     "min_gap": 16.0
    },
    "hae": {
@@ -22908,7 +22908,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.007,
+    "jerk": 0.008,
     "min_gap": 16.0
    },
    "hae": {
@@ -22949,7 +22949,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.005,
+    "jerk": 0.004,
     "min_gap": 16.0
    },
    "hae": {
@@ -22990,7 +22990,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.014,
+    "jerk": 0.008,
     "min_gap": 16.0
    },
    "hae": {
@@ -23113,7 +23113,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.008,
+    "jerk": 0.004,
     "min_gap": 16.0
    },
    "hae": {
@@ -23195,7 +23195,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.01,
+    "jerk": 0.007,
     "min_gap": 16.0
    },
    "hae": {
@@ -23770,7 +23770,7 @@
     "level": 0,
     "stop": false,
     "jerk": 5.0,
-    "min_gap": 14.131
+    "min_gap": 14.132
    },
    "hae": {
     "ok": true,
@@ -23975,7 +23975,7 @@
     "level": 0,
     "stop": false,
     "jerk": 5.0,
-    "min_gap": 14.132
+    "min_gap": 14.131
    },
    "hae": {
     "ok": true,
@@ -28074,7 +28074,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.006,
+    "jerk": 0.007,
     "min_gap": 18.0
    },
    "hae": {
@@ -28156,7 +28156,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.005,
+    "jerk": 0.009,
     "min_gap": 18.0
    },
    "hae": {
@@ -28279,7 +28279,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.004,
+    "jerk": 0.005,
     "min_gap": 18.0
    },
    "hae": {
@@ -28361,7 +28361,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.01,
+    "jerk": 0.006,
     "min_gap": 18.0
    },
    "hae": {
@@ -28443,7 +28443,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.006,
+    "jerk": 0.003,
     "min_gap": 18.0
    },
    "hae": {
@@ -28484,7 +28484,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.006,
+    "jerk": 0.005,
     "min_gap": 18.0
    },
    "hae": {
@@ -28525,7 +28525,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.004,
+    "jerk": 0.005,
     "min_gap": 18.0
    },
    "hae": {
@@ -28566,7 +28566,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.005,
+    "jerk": 0.004,
     "min_gap": 18.0
    },
    "hae": {
@@ -28689,7 +28689,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.008,
+    "jerk": 0.006,
     "min_gap": 18.0
    },
    "hae": {
@@ -28730,7 +28730,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.006,
+    "jerk": 0.012,
     "min_gap": 18.0
    },
    "hae": {
@@ -28771,7 +28771,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.005,
+    "jerk": 0.02,
     "min_gap": 18.0
    },
    "hae": {
@@ -33937,7 +33937,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.014,
+    "jerk": 0.015,
     "min_gap": 20.0
    },
    "hae": {
@@ -34142,7 +34142,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.011,
+    "jerk": 0.006,
     "min_gap": 20.0
    },
    "hae": {
@@ -34306,7 +34306,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.005,
+    "jerk": 0.006,
     "min_gap": 20.0
    },
    "hae": {
@@ -34635,7 +34635,7 @@
     "level": 0,
     "stop": false,
     "jerk": 4.543,
-    "min_gap": 14.213
+    "min_gap": 14.212
    },
    "hae": {
     "ok": true,
@@ -34757,7 +34757,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 4.998,
+    "jerk": 4.999,
     "min_gap": 16.257
    },
    "hae": {
@@ -39431,7 +39431,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.003,
+    "jerk": 0.004,
     "min_gap": 22.0
    },
    "hae": {
@@ -39513,7 +39513,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.006,
+    "jerk": 0.005,
     "min_gap": 22.0
    },
    "hae": {
@@ -39677,7 +39677,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.004,
+    "jerk": 0.005,
     "min_gap": 22.0
    },
    "hae": {
@@ -39718,7 +39718,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.006,
+    "jerk": 0.005,
     "min_gap": 22.0
    },
    "hae": {
@@ -39882,7 +39882,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.012,
+    "jerk": 0.006,
     "min_gap": 22.0
    },
    "hae": {
@@ -42384,7 +42384,7 @@
     "level": 0,
     "stop": false,
     "jerk": 5.0,
-    "min_gap": 14.251
+    "min_gap": 14.25
    },
    "hae": {
     "ok": true,
@@ -44843,7 +44843,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.004,
+    "jerk": 0.006,
     "min_gap": 24.0
    },
    "hae": {
@@ -45007,7 +45007,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.004,
+    "jerk": 0.003,
     "min_gap": 24.0
    },
    "hae": {
@@ -45048,7 +45048,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.007,
+    "jerk": 0.005,
     "min_gap": 24.0
    },
    "hae": {
@@ -45212,7 +45212,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.002,
+    "jerk": 0.009,
     "min_gap": 24.0
    },
    "hae": {
@@ -45253,7 +45253,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.004,
+    "jerk": 0.005,
     "min_gap": 24.0
    },
    "hae": {
@@ -45458,7 +45458,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.005,
+    "jerk": 0.004,
     "min_gap": 24.0
    },
    "hae": {
@@ -45499,7 +45499,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.011,
+    "jerk": 0.01,
     "min_gap": 24.0
    },
    "hae": {
@@ -45704,7 +45704,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 4.364,
+    "jerk": 4.363,
     "min_gap": 17.795
    },
    "hae": {
@@ -45745,7 +45745,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 2.627,
+    "jerk": 2.626,
     "min_gap": 14.779
    },
    "hae": {
@@ -45909,7 +45909,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 4.363,
+    "jerk": 4.365,
     "min_gap": 17.795
    },
    "hae": {
@@ -46114,7 +46114,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 4.364,
+    "jerk": 4.363,
     "min_gap": 17.795
    },
    "hae": {
@@ -47263,7 +47263,7 @@
     "level": 0,
     "stop": false,
     "jerk": 5.0,
-    "min_gap": 13.852
+    "min_gap": 13.851
    },
    "hae": {
     "ok": true,
@@ -48329,7 +48329,7 @@
     "level": 0,
     "stop": false,
     "jerk": 5.0,
-    "min_gap": 12.652
+    "min_gap": 12.651
    },
    "hae": {
     "ok": true,
@@ -50665,7 +50665,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.005,
+    "jerk": 0.009,
     "min_gap": 26.0
    },
    "hae": {
@@ -50952,7 +50952,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.007,
+    "jerk": 0.008,
     "min_gap": 26.0
    },
    "hae": {
@@ -50993,7 +50993,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.004,
+    "jerk": 0.005,
     "min_gap": 26.0
    },
    "hae": {
@@ -51075,7 +51075,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.009,
+    "jerk": 0.008,
     "min_gap": 26.0
    },
    "hae": {
@@ -51116,7 +51116,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.912,
+    "jerk": 0.913,
     "min_gap": 15.514
    },
    "hae": {
@@ -51321,7 +51321,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.912,
+    "jerk": 0.911,
     "min_gap": 15.514
    },
    "hae": {
@@ -51526,7 +51526,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.913,
+    "jerk": 0.915,
     "min_gap": 15.514
    },
    "hae": {
@@ -51567,7 +51567,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 2.581,
+    "jerk": 2.58,
     "min_gap": 16.505
    },
    "hae": {
@@ -51772,7 +51772,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 2.578,
+    "jerk": 2.577,
     "min_gap": 16.505
    },
    "hae": {
@@ -56159,7 +56159,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.006,
+    "jerk": 0.004,
     "min_gap": 28.0
    },
    "hae": {
@@ -56200,7 +56200,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.014,
+    "jerk": 0.004,
     "min_gap": 28.0
    },
    "hae": {
@@ -56241,7 +56241,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.007,
+    "jerk": 0.006,
     "min_gap": 28.0
    },
    "hae": {
@@ -56364,7 +56364,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.007,
+    "jerk": 0.005,
     "min_gap": 28.0
    },
    "hae": {
@@ -56405,7 +56405,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.005,
+    "jerk": 0.004,
     "min_gap": 28.0
    },
    "hae": {
@@ -56569,7 +56569,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.008,
+    "jerk": 0.005,
     "min_gap": 28.0
    },
    "hae": {
@@ -56610,7 +56610,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.004,
+    "jerk": 0.005,
     "min_gap": 28.0
    },
    "hae": {
@@ -56897,7 +56897,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.92,
+    "jerk": 0.913,
     "min_gap": 16.309
    },
    "hae": {
@@ -56979,7 +56979,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 1.128,
+    "jerk": 1.127,
     "min_gap": 17.947
    },
    "hae": {
@@ -57020,7 +57020,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 2.625,
+    "jerk": 2.626,
     "min_gap": 18.779
    },
    "hae": {
@@ -57225,7 +57225,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 2.627,
+    "jerk": 2.626,
     "min_gap": 18.779
    },
    "hae": {
@@ -57266,7 +57266,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 2.836,
+    "jerk": 2.835,
     "min_gap": 19.326
    },
    "hae": {
@@ -57307,7 +57307,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.913,
+    "jerk": 0.912,
     "min_gap": 16.309
    },
    "hae": {
@@ -61694,7 +61694,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.004,
+    "jerk": 0.003,
     "min_gap": 30.0
    },
    "hae": {
@@ -61776,7 +61776,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.004,
+    "jerk": 0.005,
     "min_gap": 30.0
    },
    "hae": {
@@ -61940,7 +61940,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.004,
+    "jerk": 0.005,
     "min_gap": 30.0
    },
    "hae": {
@@ -62022,7 +62022,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.007,
+    "jerk": 0.006,
     "min_gap": 30.0
    },
    "hae": {
@@ -62145,7 +62145,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.007,
+    "jerk": 0.009,
     "min_gap": 30.0
    },
    "hae": {
@@ -62227,7 +62227,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.005,
+    "jerk": 0.007,
     "min_gap": 30.0
    },
    "hae": {
@@ -62268,7 +62268,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.913,
+    "jerk": 0.916,
     "min_gap": 17.215
    },
    "hae": {
@@ -62473,7 +62473,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.915,
+    "jerk": 0.913,
     "min_gap": 17.215
    },
    "hae": {
@@ -62596,7 +62596,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.91,
+    "jerk": 0.911,
     "min_gap": 19.515
    },
    "hae": {
@@ -62760,7 +62760,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 1.092,
+    "jerk": 1.09,
     "min_gap": 18.707
    },
    "hae": {
@@ -62801,7 +62801,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.907,
+    "jerk": 0.913,
     "min_gap": 19.515
    },
    "hae": {
@@ -62842,7 +62842,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 1.718,
+    "jerk": 1.722,
     "min_gap": 20.075
    },
    "hae": {
@@ -62883,7 +62883,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.913,
+    "jerk": 0.914,
     "min_gap": 17.215
    },
    "hae": {
@@ -62965,7 +62965,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 1.098,
+    "jerk": 1.096,
     "min_gap": 18.707
    },
    "hae": {
@@ -63006,7 +63006,7 @@
     "ok": true,
     "level": 0,
     "stop": false,
-    "jerk": 0.928,
+    "jerk": 0.921,
     "min_gap": 19.515
    },
    "hae": {
@@ -66410,7 +66410,7 @@
     "level": 0,
     "stop": false,
     "jerk": 5.0,
-    "min_gap": 9.432
+    "min_gap": 9.431
    },
    "hae": {
     "ok": true,
@@ -66738,7 +66738,7 @@
     "level": 0,
     "stop": false,
     "jerk": 5.0,
-    "min_gap": 9.432
+    "min_gap": 9.431
    },
    "hae": {
     "ok": true,
@@ -66999,16 +66999,16 @@
   "0.2": {
    "success": 1376,
    "n": 1376,
-   "stops": 275,
-   "ssc_stops_hae_not": 195,
+   "stops": 276,
+   "ssc_stops_hae_not": 196,
    "hae_stops_ssc_not": 4,
    "median_jerk": 5.0
   },
   "0.4": {
    "success": 1376,
    "n": 1376,
-   "stops": 176,
-   "ssc_stops_hae_not": 96,
+   "stops": 177,
+   "ssc_stops_hae_not": 97,
    "hae_stops_ssc_not": 4,
    "median_jerk": 5.0
   },

@@ -35,8 +35,8 @@
         0.0,
         7.135003417431873
       ],
-      "median_jerk": 0.007104646490166265,
-      "fallback_previous_pct": 15.0,
+      "median_jerk": 0.002378704792783828,
+      "fallback_previous_pct": 20.0,
       "fallback_previous_stop_pct": 0.0,
       "fallback_stop_pct": 0.0
     },
@@ -48,7 +48,7 @@
         81.1614974549363,
         96.84509967442094
       ],
-      "median_jerk": 4.999999998957776,
+      "median_jerk": 4.999999999022329,
       "fallback_previous_pct": 0.16,
       "fallback_previous_stop_pct": 0.16,
       "fallback_stop_pct": 0.32
@@ -84,17 +84,17 @@
   "adversarial": {
     "F": {
       "collided": false,
-      "min_gap": 15.660053493439527,
-      "final_v": 15.715271018542111
+      "min_gap": 15.660053103559115,
+      "final_v": 14.156305312950082
     },
     "G1": {
       "collided": false,
-      "min_gap": 6.543391116079604,
-      "final_v": 1.3430678791337414e-10
+      "min_gap": 6.543400567145351,
+      "final_v": 8.788414440630277e-12
     },
     "G2": {
       "collided": false,
-      "min_gap": 5.533815333614996,
+      "min_gap": 5.533821661495871,
       "final_v": 0.0
     },
     "mc": {
