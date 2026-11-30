@@ -90,6 +90,16 @@ The planners also run inside the devkit's own closed-loop simulation (`run_simul
 - With nuPlan's nominal comfort limits (`c2.4_4.13_m4.05`), sync HAE scored 0.847 / 0.851 (NR comfort 0.770) and no HAE 0.850 / 0.852 (0.795). Inner primary p50/p99 NR: sync 14.3/196 ms, async 13.7/47 ms (async including escape p99 131 ms); complete replanning callback p50/p99: sync 28.5/222 ms, async 27.0/178 ms; cached callbacks under 3 ms.
 
 
+### interPlan benchmark (`sim/nuplan_official/run_interplan.sh`)
+
+[interPlan](https://github.com/mh0797/interPlan) (Hallgarten et al., IROS 2024) augments nuPlan scenarios with extra agents and changed goals so that lane changes, nudging and overtaking are required; its official split has 80 scenarios (10 per type). Our planners run in it unchanged through the devkit wrapper.
+
+1. Install it into the devkit environment: `git clone https://github.com/mh0797/interPlan ~/interPlan && ~/nuplan-env/bin/pip install -e ~/interPlan --no-deps`.
+2. Its 80 scenarios come from 13 base scenarios of the full nuPlan v1.1 databases (none is in the mini split or in Val14); put the `.db` files under `$NUPLAN_DATA_ROOT/nuplan-v1.1/trainval` and check with `~/nuplan-env/bin/python sim/nuplan_official/check_interplan_data.py` (exits nonzero if any base scenario is missing; pass other directories as arguments).
+3. One planner: `sim/nuplan_official/run_interplan.sh hae_planner ip_hae_planner worker=ray_distributed worker.threads_per_node=9 "~main_callback.metric_summary_callback"`; all six (PDM-Closed, IDM, HAE, async HAE, no HAE, SSC): `sim/nuplan_official/run_interplan_matrix.sh`. `SCENARIOS=benchmark_scenarios` runs all 335.
+
+Published interPlan scores for reference: PDM-Closed 42, IDM 31 (interPlan README). `summarize.py` is specific to the 435-scenario mini cohort; read interPlan results from each run's aggregator parquet or with nuBoard.
+
 ### Positive acceleration and rising-reference trial
 
 This opt-in experiment compares four **synchronous HAE** configurations on the official mini cohort. Every arm has a separate nominal/L1 QP so its warm-start history is not shared with escape solves. The control explicitly sets the factory upper acceleration bound (3.0); the cap-only arm uses 2.4 m/s². Independently, the ramp-only and combined arms use a speed-tracking target `min(requested_speed, max(entry_speed, 0) + 1.5 * k * dt)` at predicted states `k=1..N`. A lower requested speed is applied immediately. The ramp changes the objective, not the physical jerk limit. The nominal braking bound (-5 m/s²), longitudinal jerk limit (5 m/s³), scenario speed intent, and L2–L4 controls are unchanged. The production defaults are not changed by this experiment.
