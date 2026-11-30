@@ -90,6 +90,61 @@ The planners also run inside the devkit's own closed-loop simulation (`run_simul
 - With nuPlan's nominal comfort limits (`c2.4_4.13_m4.05`), sync HAE scored 0.847 / 0.851 (NR comfort 0.770) and no HAE 0.850 / 0.852 (0.795). Inner primary p50/p99 NR: sync 14.3/196 ms, async 13.7/47 ms (async including escape p99 131 ms); complete replanning callback p50/p99: sync 28.5/222 ms, async 27.0/178 ms; cached callbacks under 3 ms.
 
 
+### Positive acceleration and rising-reference trial
+
+This opt-in experiment compares four **synchronous HAE** configurations on the official mini cohort. Every arm has a separate nominal/L1 QP so its warm-start history is not shared with escape solves. The control explicitly sets the factory upper acceleration bound (3.0); the cap-only arm uses 2.4 m/s². Independently, the ramp-only and combined arms use a speed-tracking target `min(requested_speed, max(entry_speed, 0) + 1.5 * k * dt)` at predicted states `k=1..N`. A lower requested speed is applied immediately. The ramp changes the objective, not the physical jerk limit. The nominal braking bound (-5 m/s²), longitudinal jerk limit (5 m/s³), scenario speed intent, and L2–L4 controls are unchanged. The production defaults are not changed by this experiment.
+
+From the repository root, with the devkit environment and its Hydra overlay on `PYTHONPATH`:
+
+```bash
+export PYTHONPATH="$PWD/sim${PYTHONPATH:+:$PYTHONPATH}"
+~/nuplan-env/bin/python -m nuplan_official.positive_comfort \
+  --cohort "$PRIOR_MINI_RUN/runner_report.parquet" --root "$NEW_TRIAL_ROOT" --prepare-only
+~/nuplan-env/bin/python -m nuplan_official.positive_comfort \
+  --cohort "$PRIOR_MINI_RUN/runner_report.parquet" --root "$NEW_TRIAL_ROOT" --workers 9
+```
+
+Use a new directory for `NEW_TRIAL_ROOT`. The prior runner report supplies only canonical IDs, log membership and success status; all four arms are simulated afresh in both traffic modes. The fixed split has 34 development logs (297 scenarios) and 17 held-out logs (138 scenarios), shared across arms and modes. The separate `--pilot` option uses one scenario from each of eight development logs, non-reactive only; it cannot select a winner. The manifest locks the configurations, source digest, IDs, split and decision rule before runs start. Split estimates are paired means of official per-scenario scores, with 5,000 paired log-bootstrap draws. An arm qualifies on development only if CLS and comfort improve in each mode, no new scenario incurs an at-fault collision, TTC and drivable-area compliance do not decline, and absolute progress loss is at most 0.01. The best eligible arm is then checked without reselection on held-out logs. No qualifying arm means keep the control. This is a retrospective mini benchmark, not external validation; the trial never writes the canonical official archive.
+
+### Offline road-departure audit
+
+For a completed official non-reactive mini matrix with simulation logs, compare the **issued** synchronous HAE trajectory with the tracked Pacifica footprint on every HAE-only drivable-area failure. From the repository root, using the devkit environment with `sim/` on `PYTHONPATH`:
+
+```bash
+~/nuplan-env/bin/python -m nuplan_official.road_departure_audit \
+  --exp-root "$NUPLAN_EXP_ROOT" --out "$NEW_AUDIT_DIR"
+```
+
+The audit checks the 435 paired IDs, the effective road tolerance, per-frame corner flags for HAE and IDM, and their map and clocks. It distinguishes the first corner outside from the first official penalty. At each event it evaluates the previous controller command at the tracked timestamp, not the new plan anchored at that timestamp. `summary.md` lists cases; `cases.json` includes signed four-corner clearances over the preceding second, earlier forecasts, and tracking and stitching context. Positive clearance is inside the union of drivable-area, lane and lane-connector polygons. Official tolerance decisions use the devkit metric itself. An initial departure has no preceding command. Use repeated `--case TOKEN` arguments for a named subset and a fresh output directory for each report.
+
+On the independent **pre-repair** 435-scenario NR run, HAE and IDM each failed 33 scenarios, nine in common. Of the 24 HAE-only cases, at the first 0.3 m penalty the applied plan was entirely inside in 10, outside but within tolerance in 12, and itself over tolerance in two. All 24 triggering corners were front corners (17 right, seven left). For the 22 not already penalizable in plan space, swapping the center and heading separately gave a larger geometric heading contribution in all 22 (median heading loss 0.228 m; translation 0.112 m). These are selected historical failures, not population rates or evidence that changing a controller improves CLS. They are separate from the 161-scenario standalone study and the positive-acceleration trial.
+
+### Front-corner shadow test
+
+With the same devkit environment and the same archived non-reactive matrix as the road-departure audit, run the warning **without modifying the planner or controller**:
+
+```bash
+~/nuplan-env/bin/python -m nuplan_official.front_corner_warning \
+  --exp-root "$NUPLAN_EXP_ROOT" --out "$NEW_SHADOW_DIR"
+```
+
+The 100 and 200 ms forecasts hold measured rear-axle speed and tire angle fixed. The baseline uses the plan available at the same callback, including cache returns. Both use the same local map and geometric outside-distance threshold; outcomes are the first official breach and its offending corners. Ground truth uses the next one or two observations only when their elapsed time is within 20 ms of the forecast horizon. A warning on a different corner or after the first breach does not earn a hit. `summary.md` and `shadow.json` report detections before any raw departure separately from detections before the official penalty, and false warnings per scenario and per callback on the compliant cohort. A repeated `--case TOKEN` flag limits a diagnostic run; existing output directories are never replaced.
+
+For the 300/400/500 ms actuator-aware follow-up, add `--actuator-aware` and use a **new** `--out` directory. This mode compares the issued plan, constant measured speed and steering, and the archived LQR with the steering and acceleration lags. All five forecast steps use the same plan known at issue time. The report measures signed time to the **first raw corner exit**, separately from time to the official 0.30 m penalty. It counts distinct failures with at least two control ticks of notice, whether a new plan was being issued, and distinct compliant scenarios warned at any tested horizon. It does not apply the predicted commands to the logged vehicle. On the historical non-reactive cohort, 870 independent one-step replay checks validated tracker reconstruction; two ticks of notice are not a guarantee of prevention.
+
+### Closed-loop corner reset trial
+
+This opt-in experiment compares warning-only against skipping the next eligible stitch after the same front-corner warning. Both arms run in the official simulator with the factory HAE limits. From the repository root, use the devkit environment with `sim/` and its Hydra overlay on `PYTHONPATH`:
+
+```bash
+~/nuplan-env/bin/python -m nuplan_official.corner_reset_trial \
+  --cohort "$PRIOR_MINI_RUN/runner_report.parquet" --root "$NEW_TRIAL_ROOT" --prepare-only
+~/nuplan-env/bin/python -m nuplan_official.corner_reset_trial \
+  --cohort "$PRIOR_MINI_RUN/runner_report.parquet" --root "$NEW_TRIAL_ROOT" --workers 9
+```
+
+Use a new output directory. The manifest freezes the experiment, source digest and log split. `corner_reset.json` records actual changed entries, newly failed and newly compliant road scenarios, at-fault transitions and events, and paired comparisons for CLS, TTC, progress and comfort. The dedicated planner config does not enable the intervention in normal runs. See the [English trial results](hae_vs_ssc.md#97-does-resetting-the-next-replan-prevent-a-departure).
+
 ### Partial runs and provenance
 
 - A partial nuPlan replay needs its own output, e.g. `python3 nuplan_replay.py --logs 1 --out /tmp/replay-smoke.json`. Analyse it with `python3 nuplan_analysis.py /tmp/replay-smoke.json`; add `--out /tmp/analysis-smoke.json` to save that summary. Running analysis without input arguments updates the canonical report.

@@ -51,9 +51,9 @@ def run_keys():
     return keys + sorted(m.groups() for m in found if m)
 
 
-def load(name):
+def load(name, *, exp=None):
     """Read only the newest run; require complete and matching runner and metric reports."""
-    runs = sorted(glob.glob(os.path.join(EXP, name, "*", "*", "")))
+    runs = sorted(glob.glob(os.path.join(EXP if exp is None else exp, name, "*", "*", "")))
     if not runs:
         return None, None
     run = runs[-1]

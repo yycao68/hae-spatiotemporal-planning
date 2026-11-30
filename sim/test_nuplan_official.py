@@ -42,6 +42,195 @@ class WrapperPlanner(unittest.TestCase):
         with self.assertRaises(ValueError):
             wrapper.HAENuPlanPlanner(variant="oracle")
 
+    def test_corner_reset_is_opt_in_fresh_and_consumed_once(self):
+        from nuplan_official.corner_reset_planner import CornerResetPlanner
+        measured_lon, measured_lat = np.array([3., 9., -.5]), np.array([.1, .2, 0.])
+        stitched_lon, stitched_lat = np.array([3., 9.2, 1.]), np.array([.1, -.1, .3])
+        for mode, delay, eligible, reset in [('warn', 100_000, True, False), ('reset', 100_000, True, True),
+                                              ('reset', 250_000, False, False), ('reset', 0, False, False)]:
+            with self.subTest(mode=mode, delay=delay):
+                planner = CornerResetPlanner(mode, None, None)
+                planner._t0_us = 1_000_000
+                planner._last_warning_us = 2_000_000 - delay
+                planner.stats = {'corner_trial': {'decisions': []}}
+                with unittest.mock.patch.object(wrapper.HAENuPlanPlanner, '_stitch', return_value=(stitched_lon, stitched_lat, True)):
+                    lon, lat, used = planner._stitch(1., measured_lon, measured_lat)
+                    self.assertIs(lon, measured_lon if reset else stitched_lon)
+                    self.assertIs(lat, measured_lat if reset else stitched_lat)
+                    self.assertEqual(used, not reset)
+                    self.assertTrue(planner._stitch(1.2, measured_lon, measured_lat)[2])
+                decision, = planner.stats['corner_trial']['decisions']
+                self.assertEqual((decision['eligible'], decision['reset'], decision['age_us']), (eligible, reset, delay))
+                self.assertEqual(decision['different_derivatives'], eligible)
+
+    def test_corner_trial_rejects_offsetting_new_failures_and_unexposed_differences(self):
+        from nuplan_official.corner_reset_trial import comparison
+        import pandas as pd
+        index = ['one', 'two', 'three', 'four']
+        control = pd.DataFrame(dict(road=[0., 0., 1., 1.], fault=0., fault_events=0, cls=.8, ttc=.9, comfort=.7,
+                                    progress=.9, log=index, eligible=1, first_eligible=100_000, warning_calls=1,
+                                    applied=0, changed=0, fallback_calls=0), index=index)
+        active = control.assign(road=[1., 1., 0., 1.], applied=1, changed=1)
+        row = comparison(control, active)
+        self.assertEqual((row['avoided_road'], row['new_road']), (['one', 'two'], ['three']))
+        self.assertFalse(row['eligible'])
+        active.loc['three', 'road'] = 1.
+        self.assertTrue(comparison(control, active)['eligible'])
+        active.loc['one', 'changed'] = 0
+        active.loc['two', 'first_eligible'] += 100_000
+        row = comparison(control, active)
+        self.assertEqual(row['unattributed_safety_changes'], ['one', 'two'])
+        self.assertFalse(row['eligible'])
+
+    def test_corner_detector_survives_worker_transfer_without_solver_or_pending_warning(self):
+        from nuplan_official.corner_reset_planner import CornerResetPlanner
+        from nuplan.planning.simulation.controller.motion_model.kinematic_bicycle import KinematicBicycleModel
+        planner = CornerResetPlanner('warn', 'test-tracker', KinematicBicycleModel(get_pacifica_parameters()))
+        planner._tiles, planner._last_warning_us = lambda: None, 123
+        restored = pickle.loads(pickle.dumps(planner))
+        self.assertEqual((restored._corner_mode, restored._forecast_tracker), ('warn', 'test-tracker'))
+        self.assertIsInstance(restored._forecast_model, KinematicBicycleModel)
+        self.assertFalse(hasattr(restored, '_tiles') or hasattr(restored, '_last_warning_us'))
+
+    def test_departure_audit_uses_preceding_controller_plan_at_actual_time(self):
+        from types import SimpleNamespace
+        from nuplan_official.road_departure_audit import prior_plan
+        first = unittest.mock.Mock(start_time=TimePoint(0), end_time=TimePoint(1_000_000))
+        next_plan = unittest.mock.Mock(start_time=TimePoint(200_000), end_time=TimePoint(1_200_000))
+        rows = [SimpleNamespace(ego_state=ego(t_us=stamp), trajectory=plan) for stamp, plan in
+                ((0, first), (100_010, first), (200_000, next_plan), (299_990, next_plan))]
+        self.assertIsNone(prior_plan(rows, 0))
+        index, issued, _ = prior_plan(rows, 2)
+        self.assertEqual(index, 1)
+        self.assertIs(issued, first)
+        first.get_state_at_time.assert_called_once_with(rows[2].ego_state.time_point)
+        next_plan.get_state_at_time.assert_not_called()
+        self.assertIs(prior_plan(rows, 3)[1], next_plan)
+        self.assertIs(prior_plan(rows, 3, min_lead_us=200_000)[1], first)
+
+    def test_shadow_forecast_uses_only_measured_state_and_current_command(self):
+        from types import SimpleNamespace
+        from nuplan.planning.simulation.controller.motion_model.kinematic_bicycle import KinematicBicycleModel
+        from nuplan_official.front_corner_warning import forecasts_at_callback
+        vehicle = get_pacifica_parameters()
+        model = KinematicBicycleModel(vehicle)
+        plan = unittest.mock.Mock(start_time=TimePoint(0), end_time=TimePoint(8_000_000))
+        for steer in (0., .15):
+            measured = EgoState.build_from_rear_axle(rear_axle_pose=StateSE2(3., -2., 0.),
+                rear_axle_velocity_2d=StateVector2D(9., 0.), rear_axle_acceleration_2d=StateVector2D(2., 0.),
+                tire_steering_angle=steer, time_point=TimePoint(100_013), vehicle_parameters=vehicle)
+            plan.reset_mock()
+            result = forecasts_at_callback(SimpleNamespace(ego_state=measured, trajectory=plan), model)
+            for horizon in (100_000, 200_000):
+                state = result[horizon]['measured']
+                self.assertEqual(state.time_us, 100_013 + horizon)
+                self.assertAlmostEqual(state.dynamic_car_state.rear_axle_velocity_2d.x, 9.)
+                self.assertAlmostEqual(state.rear_axle.heading, horizon * 1e-6 * 9. * np.tan(steer) / vehicle.wheel_base)
+            self.assertAlmostEqual(result[100_000]['measured'].rear_axle.x, 3.9)
+            self.assertEqual([call.args[0].time_us for call in plan.get_state_at_time.call_args_list], [200_013, 300_013])
+
+    def test_actuator_forecast_keeps_current_plan_and_applies_both_lags(self):
+        from types import SimpleNamespace
+        from nuplan.common.actor_state.dynamic_car_state import DynamicCarState
+        from nuplan.planning.simulation.controller.motion_model.kinematic_bicycle import KinematicBicycleModel
+        from nuplan_official.front_corner_warning import forecasts_at_callback
+        measured = ego(v=9., t_us=100_013)
+        model = KinematicBicycleModel(get_pacifica_parameters(), accel_time_constant=.2, steering_angle_time_constant=.05)
+        command = DynamicCarState.build_from_rear_axle(measured.car_footprint.rear_axle_to_center_dist,
+            measured.dynamic_car_state.rear_axle_velocity_2d, StateVector2D(-3., 0.), tire_steering_rate=.4)
+        tracker = unittest.mock.Mock()
+        tracker.track_trajectory.return_value = command
+        plan = unittest.mock.Mock(start_time=TimePoint(0), end_time=TimePoint(8_000_000))
+        sample = SimpleNamespace(ego_state=measured, trajectory=plan, iteration=SimpleNamespace(index=7))
+        predicted = forecasts_at_callback(sample, model, tracker=tracker)
+        calls = tracker.track_trajectory.call_args_list
+        self.assertEqual(list(predicted), [300_000, 400_000, 500_000])
+        self.assertEqual(len(calls), 5)
+        self.assertIs(calls[0].args[2], measured)
+        self.assertTrue(all(call.args[3] is plan for call in calls))
+        self.assertEqual([(call.args[0].index, call.args[1].time_point.time_us) for call in calls],
+                         [(7 + step, 200_013 + step * 100_000) for step in range(5)])
+        after_tick = calls[1].args[2]
+        self.assertAlmostEqual(after_tick.dynamic_car_state.rear_axle_acceleration_2d.x, -1.)
+        self.assertAlmostEqual(after_tick.tire_steering_angle, .04 * .1 / .15)
+        self.assertLess(predicted[500_000]['actuator'].dynamic_car_state.rear_axle_velocity_2d.x, 9.)
+        self.assertGreater(predicted[500_000]['actuator'].rear_axle.heading, 0.)
+        self.assertEqual(predicted[500_000]['measured'].tire_steering_angle, 0.)
+
+    def test_long_shadow_counts_real_lead_and_unique_scenarios(self):
+        from nuplan_official.front_corner_warning import ACTUATOR_METHODS, LONG_HORIZONS_US, score_horizon, aggregate
+        stamps = np.arange(9) * 100_000
+        stamps[2], stamps[4] = 199_995, 400_020
+        fresh = np.arange(9) % 2 == 0
+        cases = []
+        for passed in (False, True):
+            case = dict(log=str(passed), compliant=passed, frames=9, group='compliant' if passed else 'hae_only',
+                        offending=[] if passed else ['FR'], observed_geometric_breach_frames=0,
+                        controller_replay_max_error={'position_m': 0.}, horizons={})
+            inside = np.ones(9, dtype=bool) if passed else np.arange(9) < 4
+            for horizon in LONG_HORIZONS_US:
+                masks = {(method, horizon): np.zeros(9, dtype=np.uint8) for method in ACTUATOR_METHODS}
+                origin = 0 if passed else 7 - horizon // 100_000
+                masks['actuator', horizon][origin] = 2
+                masks['measured', horizon][origin] = 1
+                case['horizons'][str(horizon // 1000)] = score_horizon(stamps, inside, masks, horizon,
+                                                    None if passed else 7, 0 if passed else 2, fresh, ACTUATOR_METHODS)
+            cases.append(case)
+        report = aggregate(cases, actuator=True)
+        self.assertEqual(report['horizons']['300']['actuator']['hits_before_any_exit'], 0)
+        self.assertEqual(report['horizons']['400']['actuator']['hits_two_ticks_early'], 0)
+        combined = report['across_horizons']['actuator']
+        self.assertEqual((combined['hits'], combined['before_first_exit'], combined['two_ticks_early'],
+                          combined['two_ticks_early_on_replan'], combined['false_alert_scenarios']), (1, 1, 1, 1, 1))
+        self.assertAlmostEqual(combined['earliest_positive_raw_lead_ms']['median'], 200.025)
+        self.assertEqual(report['across_horizons']['measured']['hits'], 0)
+
+    def test_shadow_hit_requires_correct_corner_and_aligned_preceding_callback(self):
+        from nuplan_official.front_corner_warning import score_horizon
+        stamps = np.array([0, 100_000, 198_000, 330_000, 430_100])
+        inside = np.array([True, False, False, False, False])
+        fresh = np.array([True, False, True, False, True])
+        masks = {('measured', 100_000): np.array([0, 1, 2, 2, 0]),
+                 ('plan', 100_000): np.array([0, 2, 0, 0, 0])}
+        result = score_horizon(stamps, inside, masks, 100_000, 2, 2, fresh)
+        self.assertEqual((result['valid_callbacks'], result['misaligned'], result['event_source']), (3, 1, 1))
+        self.assertFalse(result['measured']['hit'])
+        self.assertTrue(result['plan']['hit'])
+        self.assertFalse(result['before_first_raw_exit'])
+        self.assertEqual(result['measured']['alert_frames'], 2)
+        for event in (0, 3):
+            missing = score_horizon(stamps, inside, masks, 100_000, event, 2, fresh)
+            self.assertIsNone(missing['event_source'])
+            self.assertIsNone(missing['measured']['hit'])
+
+    def test_shadow_front_bitmask_includes_threshold_but_not_raw_boundary(self):
+        from shapely.geometry import box
+        from nuplan_official.front_corner_warning import MapTiles
+        tiles = MapTiles(None)
+        coordinates = np.array([[[1., 0.], [1.5, 0.]], [[-1.6, 0.], [1.49, 0.]]])
+        with unittest.mock.patch.object(tiles, 'tile', return_value=((-5., -5., 5., 5.), box(-1., -1., 1., 1.))):
+            np.testing.assert_array_equal(tiles.masks((0, 0), coordinates, .5), [2, 1])
+            with self.assertRaisesRegex(ValueError, 'map crop'):
+                tiles.masks((0, 0), coordinates + 5., .5)
+
+    def test_departure_audit_signed_margin_and_geometric_split(self):
+        from shapely.geometry import box
+        from nuplan_official.road_departure_audit import RoadSurface, footprint_class, margin_split
+        surface = RoadSurface.__new__(RoadSurface)
+        surface.window = box(-50., -50., 50., 50.)
+        surface.surface = box(-20., -12., 0., 2.).union(box(0., -12., 20., 2.))
+        surface.boundary = surface.surface.boundary
+        plan = ego()
+        nominal = surface.clearances(plan)['FL']
+        self.assertGreater(nominal, 0.)
+        for actual, expected_zero in ((ego(y=2.3), 'heading_loss_m'), (ego(heading=.4), 'center_loss_m')):
+            tracked = surface.clearances(actual)['FL']
+            self.assertLess(tracked, 0.)
+            parts = margin_split(surface, actual, plan, 'FL', tracked, nominal)
+            self.assertAlmostEqual(parts[expected_zero], 0.)
+            self.assertAlmostEqual(parts['center_loss_m'] + parts['heading_loss_m'], nominal - tracked)
+        self.assertEqual(footprint_class(dict(outside=['FR'], over_tolerance=[])), 'plan_outside_within_tolerance')
+
     def test_worker_rejects_conflicting_settings(self):
         with unittest.mock.patch.object(wrapper, '_PROCESS_SETTINGS', None), unittest.mock.patch.object(nr, '_init') as init:
             wrapper._init_project(.5, 20.)
@@ -133,6 +322,42 @@ class WrapperPlanner(unittest.TestCase):
         for variant in ("async_hae", "ssc"):
             with self.assertRaises(ValueError):
                 wrapper.HAENuPlanPlanner(variant=variant, comfort_a_max=2.2)
+
+    def test_positive_reference_ramp_only_shapes_nominal_speed_cost(self):
+        model = TripleIntegrator(N=40, dt=wrapper.DT_PLAN)
+        limits = self.planner('hae', comfort_ref_rise=1.5, comfort_a_max=2.4)._qp_limits
+        planner = wrapper._planner_class('hae', limits)(model)
+        entry = np.array([0., 4., 0., 0., 0., 0.])
+        bounds = np.full(model.N, 200.)
+        ramp = np.minimum(8., 4. + 1.5 * model.dt * np.arange(1, model.N + 1))
+        nominal = planner.qp_comfort
+        for requested, expected in ((8., ramp), (8., ramp), (2., np.full(model.N, 2.))):
+            states, status, _ = nominal.solve(entry, -bounds, bounds, 0., requested)
+            self.assertIsNotNone(states, status)
+            np.testing.assert_allclose(nominal.q[nominal.iq_v] / (-2. * nominal.w_v), expected)
+        self.assertEqual((nominal.a_max, nominal.j_max), (2.4, 5.))
+        full = planner.qp
+        full.solve(entry, -bounds, bounds, 0., 8.)
+        np.testing.assert_allclose(full.q[full.iq_v] / (-2. * full.w_v), 8.)
+        self.assertEqual((full.a_max, full.j_max), (3., 5.))
+
+    def test_comfort_trial_selects_on_development_and_flags_new_collisions(self):
+        import pandas as pd
+        from nuplan_official import positive_comfort as trial
+        cases = {str(token): {'log': str(token), 'split': 'dev' if token < 2 else 'holdout'} for token in range(4)}
+        control = pd.DataFrame({metric: [.5] * 4 for metric in trial.COLUMNS}, index=list(cases))
+        control['log'], control['fault'] = list(cases), [0., 0., 0., 1.]
+        runs = {(arm, mode): control.copy() for arm in trial.ARMS for mode in trial.MODES}
+        for mode in trial.MODES:
+            runs['accel_only', mode][['comfort', 'cls']] += .05
+            runs['accel_only', mode].loc[['2', '3'], 'fault'] = [1., 0.]
+            runs['both', mode].loc[['2', '3'], ['comfort', 'cls']] += .3
+        result = trial.report(dict(scenarios=cases, modes=list(trial.MODES), source_sha256='test', pilot=False), runs)
+        self.assertEqual(result['selected_on_development'], 'accel_only')
+        self.assertFalse(result['passes_holdout'])
+        self.assertEqual(result['holdout']['accel_only']['nr']['new_faults'], ['2'])
+        self.assertEqual(result['holdout']['accel_only']['nr']['delta']['fault'], 0.)
+        self.assertEqual([trial.ARMS[arm]['comfort_a_max'] for arm in trial.ARMS], [3., 2.4, 3., 2.4])
 
     def test_pickle_drops_solver_state_and_keeps_the_settings(self):
         p = self.planner("hae", comfort_a_max=2.2)
