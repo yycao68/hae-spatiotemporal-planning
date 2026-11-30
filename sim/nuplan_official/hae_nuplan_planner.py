@@ -153,16 +153,18 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
     def __init__(self, variant: str = "hae", map_radius: float = 50.0,
                  d0: float = R.DEFAULT_D0, escape_ms: float = R.ESCAPE_MS_DEFAULT,
                  comfort_a_max: Optional[float] = None, comfort_j_max: Optional[float] = None,
-                 comfort_a_min: Optional[float] = None):
+                 comfort_a_min: Optional[float] = None, comfort_ref_rise: Optional[float] = None):
         super().__init__(map_radius)
         if variant not in _VARIANTS:
             raise ValueError(f"variant must be one of {_VARIANTS}, got {variant!r}")
-        if (comfort_a_max, comfort_j_max, comfort_a_min) != (None, None, None) and variant not in _COMFORT_VARIANTS:
+        if variant not in _COMFORT_VARIANTS and any(value is not None for value in
+                                (comfort_a_max, comfort_j_max, comfort_a_min, comfort_ref_rise)):
             raise ValueError(f"comfort limits are implemented for {_COMFORT_VARIANTS}, not {variant!r}")
         self._variant = variant
         self._d0, self._escape_ms = d0, escape_ms
         self._qp_limits = {key: float(val) for key, val in
-                           (("a_max", comfort_a_max), ("j_max", comfort_j_max), ("a_min", comfort_a_min))
+                           (("a_max", comfort_a_max), ("j_max", comfort_j_max), ("a_min", comfort_a_min),
+                            ("ref_rise", comfort_ref_rise))
                            if val is not None}
 
     def __getstate__(self):

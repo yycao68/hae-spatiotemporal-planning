@@ -332,12 +332,27 @@ def road_clear(scn, t0, ego_s, ego_l, clear_lat, clear_range):
     return True
 
 
+def reference_increments(model, ref_rise):
+    if ref_rise is None:
+        return None
+    if not np.isfinite(ref_rise) or ref_rise <= 0.:
+        raise ValueError('ref_rise must be positive and finite')
+    return float(ref_rise) * model.dt * np.arange(1, model.N + 1)
+
+
+def tracking_speed(ref_v, entry_speed, increments):
+    requested = max(0., float(ref_v))
+    return requested if increments is None else np.minimum(requested, max(0., float(entry_speed)) + increments)
+
+
 def obj_constant(N, w_v, w_l, ref_v, l_target):
     """Constant part of the tracking cost sum_k w_v (v_k - v_ref)^2 + w_l (l_k - L)^2
     (k = 1..N, the predicted states) that the QP drops (it only changes q). Candidate lanes are ranked
     by objective value, so it must be added back: without it the l_target = -3.5 m
     candidate was credited N w_l L^2 = 1960 and won even on an empty road, i.e. the
     coupled planners changed lane without any reason (found 2026-11-25)."""
+    if np.ndim(ref_v):
+        return w_v * float(ref_v @ ref_v) + N * w_l * l_target ** 2
     return N * (w_v * ref_v ** 2 + w_l * l_target ** 2)
 
 
@@ -351,8 +366,9 @@ class CoupledQP:
 
     def __init__(self, model: TripleIntegrator, k_hard=10,
                  v_max=33.33, a_max=3.0, j_max=5.0, jl_max=8.0,
-                 w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3, warm_exact=False):
+                 w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3, warm_exact=False, *, ref_rise=None):
         self.m = model
+        self._ref_increments = reference_increments(model, ref_rise)
         N = model.N
         self.N, self.k_hard = N, k_hard
         self.jl_nominal = jl_max
@@ -372,7 +388,7 @@ class CoupledQP:
         self.s_min = cp.Parameter(N)
         self.s_max = cp.Parameter(N)
         self.l_tgt = cp.Parameter(N)                    # lateral target per step
-        self.ref_v = cp.Parameter(nonneg=True)
+        self.ref_v = cp.Parameter(nonneg=True) if ref_rise is None else cp.Parameter(N, nonneg=True)
         self.amin = cp.Parameter(N + 1, nonpos=True)
         self.amax = cp.Parameter(N + 1, nonneg=True)
         self.budget = cp.Parameter(N + 1, nonneg=True)
@@ -406,7 +422,8 @@ class CoupledQP:
             # On the PREDICTED states X[:, 1..N], like the corridor rows: before
             # 2026-11-27 the fixed X[:, 0] was penalized and X[:, N] untracked
             # (the last jerk was free of any tracking term; code review).
-            cost += self.w(w_v) * (cp.square(self.X[1, k + 1]) - 2 * self.ref_v * self.X[1, k + 1])
+            target_v = self.ref_v if ref_rise is None else self.ref_v[k]
+            cost += self.w(w_v) * (cp.square(self.X[1, k + 1]) - 2 * target_v * self.X[1, k + 1])
             cost += w_l * (cp.square(self.X[3, k + 1]) - 2 * self.l_tgt[k] * self.X[3, k + 1])
             cost += w_j * cp.sum_squares(self.U[:, k])
             cons += [self.X[:, k + 1] == self.A @ self.X[:, k] + self.B @ self.U[:, k]]
@@ -457,7 +474,7 @@ class CoupledQP:
         objectives of different candidates are comparable only with it added back
         (see DirectCoupledOSQP.obj_constant)."""
         return obj_constant(self.N, self._w_v, self._w_l,
-                            float(self.ref_v.value), float(self.l_tgt.value[0]))
+                            self.ref_v.value, float(self.l_tgt.value[0]))
 
     def _rollout_solution(self, s_lb, s_ub):
         """Replace the solver's states by its clipped jerks rolled out from x0
@@ -529,11 +546,11 @@ class CoupledQP:
         self.s_min.value = s_lb
         self.s_max.value = s_ub
         self.l_tgt.value = np.full(N, float(l_target))
-        self.ref_v.value = max(0.0, float(ref_v))
+        self.ref_v.value = tracking_speed(ref_v, x0_6[1], self._ref_increments)
         self.c_hae.value = np.zeros(N) if c_hae is None else np.asarray(c_hae, float)
         amin = min(0.0, float(amin))
         alat_cap, jlat_cap = steering_caps(
-            x0_6, self.ref_v.value, self.jl_nominal, amin=amin,
+            x0_6, ref_v, self.jl_nominal, amin=amin,
             j_max=self.j_max, dt=self.m.dt)
         self.jl_abs_max.value = jlat_cap
         self.first_jl_max.value = jlat_cap * self._first_jlat_fraction
@@ -601,9 +618,10 @@ class DirectCoupledOSQP:
 
     def __init__(self, model, k_hard=10, v_max=33.33, a_max=3.0,
                  j_max=5.0, jl_max=8.0, w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3, *, solver=None,
-                 prepare_backstop=True):
+                 prepare_backstop=True, ref_rise=None):
         import osqp
         self.m = model
+        self._ref_increments = reference_increments(model, ref_rise)
         N = model.N
         self.N, self.k_hard = N, k_hard
         self.w_v, self.w_l, self.w_slack = w_v, w_l, w_slack
@@ -612,7 +630,7 @@ class DirectCoupledOSQP:
         self.a_max = a_max
         self._bk = None                       # CVXPY backstop, attached on first use
         self._bk_kw = dict(k_hard=k_hard, v_max=v_max, a_max=a_max, j_max=j_max,
-                           jl_max=jl_max, w_v=w_v, w_l=w_l, w_j=w_j, w_slack=w_slack)
+                           jl_max=jl_max, w_v=w_v, w_l=w_l, w_j=w_j, w_slack=w_slack, ref_rise=ref_rise)
         if prepare_backstop:                  # build + compile now, outside any cycle
             self._backstop_problem()          # (not for a QP that never uses it)
         self.obj_val = np.inf
@@ -789,7 +807,8 @@ class DirectCoupledOSQP:
         ref_v = max(0.0, float(ref_v)); amin = min(0.0, float(amin))
         t0 = time.perf_counter()
         q = self.q; q.fill(0.0)
-        q[self.iq_v] = -2 * self.w_v * ref_v
+        target_v = tracking_speed(ref_v, x0_6[1], self._ref_increments)
+        q[self.iq_v] = -2 * self.w_v * target_v
         q[self.iq_l] = -2 * self.w_l * float(l_target)
         q[self.iq_s] = c_hae
         if self.M:
@@ -854,7 +873,7 @@ class DirectCoupledOSQP:
             # res.info.obj_val may be nan -- it was replaced by 0 before, i.e. the
             # best possible score) plus the dropped tracking constant (obj_constant)
             self.obj_val = (0.5 * float(xr @ (self.Pd * xr)) + float(q @ xr)
-                            + obj_constant(N, self.w_v, self.w_l, ref_v, float(l_target)))
+                            + obj_constant(N, self.w_v, self.w_l, target_v, float(l_target)))
             return X, "optimal", time.perf_counter() - t0
         if not backstop:
             self.obj_val = np.inf

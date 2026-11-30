@@ -1,0 +1,6 @@
+corner_trial_planner:
+  _target_: nuplan_official.corner_reset_planner.CornerResetPlanner
+  _convert_: 'all'
+  mode: warn
+  tracker: ${ego_controller.tracker}
+  motion_model: ${ego_controller.motion_model}
