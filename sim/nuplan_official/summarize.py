@@ -210,7 +210,7 @@ def main(argv=None):
         final = d[d.scenario == "final_score"].iloc[0]
         types = d[d.log_name.isna() & (d.scenario != "final_score")]
         out["runs"][f"{p}/{c}"] = dict(
-            run=run, n=int(len(sc)), score=float(final.score),
+            run=os.path.relpath(run, EXP), n=int(len(sc)), score=float(final.score),   # relative: no local paths in the archive
             mean_scenario_score=float(sc.score.mean()),
             metrics={m: float(sc[m].mean()) for m in METRICS},
             zeroed_by={m: float((sc[m] == 0).mean()) for m in MULTIPLIERS},

@@ -1,7 +1,7 @@
 """
 SSC baseline: a reimplementation of the core of the spatio-temporal semantic
 corridor planner of Ding, Zhang, Chen and Shen (IEEE RA-L 4(3), 2019) in this
-simulator, for the TVT review's request for an integrated spatiotemporal baseline.
+simulator, as the integrated spatiotemporal baseline.
 
 What is reproduced (the planner's core):
   * a corridor of axis-aligned (s, l) boxes, one per time segment of fixed

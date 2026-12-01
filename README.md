@@ -149,7 +149,7 @@ If you use this code, please cite the manuscript:
 ```bibtex
 @misc{cao2026hae,
   title  = {Time-Aware Spatiotemporal Corridor Planning with Hybrid Asynchronous Escape},
-  author = {Cao, Y.},
+  author = {Cao, Yongyan and Chen, Jianliang and Tang, Jinshan},
   year   = {2026},
   note   = {Manuscript. Code: https://github.com/yycao68/hae-spatiotemporal-planning}
 }

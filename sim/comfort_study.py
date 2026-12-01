@@ -1,8 +1,8 @@
 """Larger-sample, wider-perturbation benchmark with extended comfort metrics.
 
-For every Table I planner (plus asynchronous HAE and SSC), scenario A-E, and
+For every planner of the main benchmark (plus asynchronous HAE and SSC), scenario A-E, and
 perturbation level (+-20 % as in the paper, +-30 %), runs n episodes (default
-100, seeds 0..n-1; seeds 0-49 at +-20 % are the paper's Table I episodes) and the
+100, seeds 0..n-1; seeds 0-49 at +-20 % are the main benchmark's episodes) and the
 mixed-event benchmark with n_per_level episodes per family (default 20, seed
 2026) including the post-hoc oracle.
 

@@ -2,7 +2,7 @@
  "note": "official nuPlan CLS on the Val14 scenario types of the nuPlan mini logs",
  "runs": {
   "pdm_closed_planner/nr": {
-   "run": "~/data/nuplan/exp/exp/off_pdm_closed_planner_nr/closed_loop_nonreactive_agents/2026.11.28.19.52.34/",
+   "run": "off_pdm_closed_planner_nr/closed_loop_nonreactive_agents/2026.11.28.19.52.34",
    "n": 435,
    "score": 0.9424246217680207,
    "mean_scenario_score": 0.9424246217680207,
@@ -519,7 +519,7 @@
    }
   },
   "pdm_closed_planner/r": {
-   "run": "~/data/nuplan/exp/exp/off_pdm_closed_planner_r/closed_loop_reactive_agents/2026.11.28.20.09.59/",
+   "run": "off_pdm_closed_planner_r/closed_loop_reactive_agents/2026.11.28.20.09.59",
    "n": 435,
    "score": 0.9353209892300872,
    "mean_scenario_score": 0.9353209892300871,
@@ -1036,7 +1036,7 @@
    }
   },
   "idm_planner/nr": {
-   "run": "~/data/nuplan/exp/exp/off_idm_planner_nr/closed_loop_nonreactive_agents/2026.11.28.20.30.42/",
+   "run": "off_idm_planner_nr/closed_loop_nonreactive_agents/2026.11.28.20.30.42",
    "n": 435,
    "score": 0.7944754004679249,
    "mean_scenario_score": 0.7944754004679251,
@@ -1553,7 +1553,7 @@
    }
   },
   "idm_planner/r": {
-   "run": "~/data/nuplan/exp/exp/off_idm_planner_r/closed_loop_reactive_agents/2026.11.28.20.39.59/",
+   "run": "off_idm_planner_r/closed_loop_reactive_agents/2026.11.28.20.39.59",
    "n": 435,
    "score": 0.805350354835788,
    "mean_scenario_score": 0.8053503548357878,
@@ -2070,7 +2070,7 @@
    }
   },
   "hae_planner/nr": {
-   "run": "~/data/nuplan/exp/exp/off_hae_planner_nr/closed_loop_nonreactive_agents/2026.11.29.19.08.53/",
+   "run": "off_hae_planner_nr/closed_loop_nonreactive_agents/2026.11.29.19.08.53",
    "n": 435,
    "score": 0.8381548630751768,
    "mean_scenario_score": 0.838154863075177,
@@ -2640,7 +2640,7 @@
    }
   },
   "hae_planner/r": {
-   "run": "~/data/nuplan/exp/exp/off_hae_planner_r/closed_loop_reactive_agents/2026.11.29.19.15.15/",
+   "run": "off_hae_planner_r/closed_loop_reactive_agents/2026.11.29.19.15.15",
    "n": 435,
    "score": 0.8454562850214581,
    "mean_scenario_score": 0.845456285021458,
@@ -3210,7 +3210,7 @@
    }
   },
   "async_hae_planner/nr": {
-   "run": "~/data/nuplan/exp/exp/off_async_hae_planner_nr/closed_loop_nonreactive_agents/2026.11.29.19.24.41/",
+   "run": "off_async_hae_planner_nr/closed_loop_nonreactive_agents/2026.11.29.19.24.41",
    "n": 435,
    "score": 0.8413007550885429,
    "mean_scenario_score": 0.8413007550885429,
@@ -3779,7 +3779,7 @@
    }
   },
   "async_hae_planner/r": {
-   "run": "~/data/nuplan/exp/exp/off_async_hae_planner_r/closed_loop_reactive_agents/2026.11.29.19.30.45/",
+   "run": "off_async_hae_planner_r/closed_loop_reactive_agents/2026.11.29.19.30.45",
    "n": 435,
    "score": 0.8497449260953868,
    "mean_scenario_score": 0.8497449260953867,
@@ -4348,7 +4348,7 @@
    }
   },
   "no_hae_planner/nr": {
-   "run": "~/data/nuplan/exp/exp/off_no_hae_planner_nr/closed_loop_nonreactive_agents/2026.11.29.19.39.53/",
+   "run": "off_no_hae_planner_nr/closed_loop_nonreactive_agents/2026.11.29.19.39.53",
    "n": 435,
    "score": 0.837091218002742,
    "mean_scenario_score": 0.837091218002742,
@@ -4913,7 +4913,7 @@
    }
   },
   "no_hae_planner/r": {
-   "run": "~/data/nuplan/exp/exp/off_no_hae_planner_r/closed_loop_reactive_agents/2026.11.29.19.45.51/",
+   "run": "off_no_hae_planner_r/closed_loop_reactive_agents/2026.11.29.19.45.51",
    "n": 435,
    "score": 0.8388508339856148,
    "mean_scenario_score": 0.8388508339856149,
@@ -5478,7 +5478,7 @@
    }
   },
   "ssc_planner/nr": {
-   "run": "~/data/nuplan/exp/exp/off_ssc_planner_nr/closed_loop_nonreactive_agents/2026.11.29.19.55.08/",
+   "run": "off_ssc_planner_nr/closed_loop_nonreactive_agents/2026.11.29.19.55.08",
    "n": 435,
    "score": 0.8299613050377993,
    "mean_scenario_score": 0.8299613050377993,
@@ -6043,7 +6043,7 @@
    }
   },
   "ssc_planner/r": {
-   "run": "~/data/nuplan/exp/exp/off_ssc_planner_r/closed_loop_reactive_agents/2026.11.29.20.02.49/",
+   "run": "off_ssc_planner_r/closed_loop_reactive_agents/2026.11.29.20.02.49",
    "n": 435,
    "score": 0.8309154555109339,
    "mean_scenario_score": 0.8309154555109339,
@@ -6608,7 +6608,7 @@
    }
   },
   "hae_planner_c2.4_4.13_m4.05/nr": {
-   "run": "~/data/nuplan/exp/exp/off_hae_planner_c2.4_4.13_m4.05_nr/closed_loop_nonreactive_agents/2026.11.29.20.13.47/",
+   "run": "off_hae_planner_c2.4_4.13_m4.05_nr/closed_loop_nonreactive_agents/2026.11.29.20.13.47",
    "n": 435,
    "score": 0.8468360364817057,
    "mean_scenario_score": 0.8468360364817055,
@@ -7178,7 +7178,7 @@
    }
   },
   "hae_planner_c2.4_4.13_m4.05/r": {
-   "run": "~/data/nuplan/exp/exp/off_hae_planner_c2.4_4.13_m4.05_r/closed_loop_reactive_agents/2026.11.29.20.19.58/",
+   "run": "off_hae_planner_c2.4_4.13_m4.05_r/closed_loop_reactive_agents/2026.11.29.20.19.58",
    "n": 435,
    "score": 0.8514551999230563,
    "mean_scenario_score": 0.8514551999230563,
@@ -7748,7 +7748,7 @@
    }
   },
   "no_hae_planner_c2.4_4.13_m4.05/nr": {
-   "run": "~/data/nuplan/exp/exp/off_no_hae_planner_c2.4_4.13_m4.05_nr/closed_loop_nonreactive_agents/2026.11.29.20.29.15/",
+   "run": "off_no_hae_planner_c2.4_4.13_m4.05_nr/closed_loop_nonreactive_agents/2026.11.29.20.29.15",
    "n": 435,
    "score": 0.8501379862453594,
    "mean_scenario_score": 0.8501379862453593,
@@ -8313,7 +8313,7 @@
    }
   },
   "no_hae_planner_c2.4_4.13_m4.05/r": {
-   "run": "~/data/nuplan/exp/exp/off_no_hae_planner_c2.4_4.13_m4.05_r/closed_loop_reactive_agents/2026.11.29.20.35.16/",
+   "run": "off_no_hae_planner_c2.4_4.13_m4.05_r/closed_loop_reactive_agents/2026.11.29.20.35.16",
    "n": 435,
    "score": 0.8515081916657327,
    "mean_scenario_score": 0.8515081916657324,
