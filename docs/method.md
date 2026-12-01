@@ -106,6 +106,12 @@ jerk plans.
 
 ## 5. Hybrid Asynchronous Escape
 
+The name: *hybrid* because the ladder mixes optimization levels (L1-L3, each a QP solve) with a solver-free
+control law (L4); *asynchronous* because it is designed to run off the control loop. The ladder is evaluated in
+two schedules on the same QP: **HAE-sync** runs it inside the loop, so a cycle waits for the escape (the reference
+schedule, `CoupledSingleStageHAE`); **HAE-async** runs it off the loop as described below (`CoupledAsyncHAE`). Both
+use the same levels, triggers and constants. **Coupled, no HAE** (`CoupledSingleStage`) is the QP without the ladder.
+
 Escalation is ordered by how much of the problem each level changes.
 
 **Remark (why a linear cost first).** For a convex QP $\min_z \frac12 z^\top Pz+q^\top z$ subject to $Gz\le h$ with $P$
@@ -124,7 +130,7 @@ L1 can only relocate the optimum inside a nonempty feasible set; L2 and L3 chang
 Neither L2 nor L3 is guaranteed to restore feasibility; L4 always supplies an action. The nine trigger constants are
 fixed across all scenarios and are varied by $\pm50\%$ in the experiments.
 
-### Asynchronous schedule
+### Asynchronous schedule (HAE-async)
 
 The primary loop never waits for the ladder (`CoupledAsyncHAE`):
 

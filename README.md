@@ -17,6 +17,17 @@ Escape** (HAE) supervisor.
 How it works: **[docs/method.md](docs/method.md)** (model, equations, recovery ladder, L4 guarantee). What is
 evaluated and how: **[docs/experiments.md](docs/experiments.md)**.
 
+### Names
+
+**HAE** is the recovery ladder (L1-L4), not a planner by itself. It is evaluated in two schedules on the same
+coupled QP:
+
+| Name | Schedule | Code | Result key | nuPlan planner |
+|---|---|---|---|---|
+| **HAE-sync** | The ladder runs inside the control loop; a cycle waits for it. Reference schedule. | `CoupledSingleStageHAE` | `hae` | `hae_planner` |
+| **HAE-async** | The ladder runs off the loop; only its level is adopted after a delay, behind a checked hold (the "asynchronous" in the name). | `CoupledAsyncHAE` | `async_hae` | `async_hae_planner` |
+| **Coupled, no HAE** | The same QP without the ladder. | `CoupledSingleStage` | `no_hae` | `no_hae_planner` |
+
 Everything here is **simulation** (point-mass axes, a kinematic-bicycle replay, nuPlan closed loop) with a
 single-process **Python** prototype. Timings validate the algorithm on the host they were measured on; they are
 not real-time or hardware results.
@@ -27,12 +38,12 @@ Full tables, intervals and every setting: **[RESULTS.md](RESULTS.md)**.
 
 | Evaluation | Finding |
 |---|---|
-| Designed stress scenarios (50 episodes each) | HAE 100 % on A-D and 92 % on E, the maximum-braking ceiling; the reimplemented SSC planner fails the stale-intent case (0 %) and passes D in 92 %. |
-| Mixed-event benchmark (50 / 100 episodes) | HAE 100 %, SSC 80 %, decoupled 60 %; runtime escalation matches the post-hoc minimum successful level in every episode. |
-| Cut-in grid (1,632 cells) | HAE and SSC solve all 1,376 avoidable cells; SSC comes to a full stop in 97 cells where HAE does not (4 the other way). |
-| nuPlan replay (1,050 windows, 64 mini logs, custom protocol) | At-fault windows, main setting: HAE 5, async HAE 4, SSC 7, no HAE 9, devkit IDM 8. Intervals overlap: no safety ranking. HAE has more margin violations, concentrated in lane-change windows. |
-| Official nuPlan simulation (435 mini scenarios, Val14 types) | CLS-NR / CLS-R: PDM-Closed 0.942 / 0.935, async HAE 0.841 / 0.850, HAE 0.838 / 0.845, SSC 0.830 / 0.831, devkit IDM 0.794 / 0.805. HAE is ahead of IDM, level with the coupled planner without HAE, and about 0.1 behind PDM-Closed (mostly comfort and drivable area in turns). |
-| interPlan (80 interactive scenarios) | HAE 34.6, SSC 33.2; published scores PDM-Closed 42, IDM 31 (not paired). |
+| Designed stress scenarios (50 episodes each) | HAE-sync and HAE-async 100 % on A-D and 92 % on E, the maximum-braking ceiling; the reimplemented SSC planner fails the stale-intent case (0 %) and passes D in 92 %. |
+| Mixed-event benchmark (50 / 100 episodes) | HAE-sync and HAE-async 100 %, SSC 80 %, decoupled 60 %; runtime escalation matches the post-hoc minimum successful level in every episode. |
+| Cut-in grid (1,632 cells) | HAE-sync and SSC solve all 1,376 avoidable cells; SSC comes to a full stop in 97 cells where HAE-sync does not (4 the other way). |
+| nuPlan replay (1,050 windows, 64 mini logs, custom protocol) | At-fault windows, main setting: HAE-sync 5, HAE-async 4, SSC 7, coupled without HAE 9, devkit IDM 8. Intervals overlap: no safety ranking. HAE-sync has more margin violations, concentrated in lane-change windows. |
+| Official nuPlan simulation (435 mini scenarios, Val14 types) | CLS-NR / CLS-R: PDM-Closed 0.942 / 0.935, HAE-async 0.841 / 0.850, HAE-sync 0.838 / 0.845, SSC 0.830 / 0.831, devkit IDM 0.794 / 0.805. HAE-sync is ahead of IDM, level with the coupled planner without HAE, and about 0.1 behind PDM-Closed (mostly comfort and drivable area in turns). |
+| interPlan (80 interactive scenarios) | HAE-sync 34.6, SSC 33.2; published scores PDM-Closed 42, IDM 31 (not paired). |
 
 The official nuPlan scores are on the Val14 scenario **types** taken from the mini logs, not on the Val14 split
 (see [docs/nuplan.md](docs/nuplan.md#val14)).
@@ -117,8 +128,8 @@ D=$(mktemp -d) && git archive HEAD | tar -x -C "$D" && cd "$D" && python run_bat
 |---|---|
 | `common.py` | Triple integrator with precomputed batch matrices, collision geometry, comfort metrics. |
 | `scenarios.py` | Scenarios A-E, obstacle model, the time-aware corridor (`build_homotopy`). |
-| `coupled_planner.py` | The coupled QP (`DirectCoupledOSQP`: OSQP fast path; `CoupledQP`: CVXPY/Clarabel backstop), the first-step steering check, the synchronous HAE ladder (`CoupledSingleStageHAE`) and the coupled baselines. |
-| `async_coupled_planner.py` | Asynchronous schedule (`CoupledAsyncHAE`): only the escape level is reused, re-solved from the current state. |
+| `coupled_planner.py` | The coupled QP (`DirectCoupledOSQP`: OSQP fast path; `CoupledQP`: CVXPY/Clarabel backstop), the first-step steering check, HAE-sync (`CoupledSingleStageHAE`) and the coupled baselines. |
+| `async_coupled_planner.py` | HAE-async (`CoupledAsyncHAE`): only the escape level is reused, re-solved from the current state. |
 | `planners.py` | Decoupled DP + piecewise-jerk baseline, the L4 brake primitive. |
 | `ssc_planner.py` | Reimplementation of the core of the spatio-temporal semantic corridor planner (Ding et al., RA-L 2019). |
 | `reachability.py` | Closed-form L4 stopping distance and the robust safe set. |

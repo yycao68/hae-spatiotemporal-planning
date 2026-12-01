@@ -27,7 +27,7 @@ def ci_pct(r, digits=0):
     return f"{r['rate']:.{digits}f} [{r['ci'][0]:.{digits}f}, {r['ci'][1]:.{digits}f}]"
 
 
-NAMES = {"hae": "HAE (sync)", "async_hae": "HAE (async)", "no_hae": "No HAE", "ssc": "SSC", "pdm_closed": "PDM-Closed",
+NAMES = {"hae": "HAE-sync", "async_hae": "HAE-async", "no_hae": "Coupled, no HAE", "ssc": "SSC", "pdm_closed": "PDM-Closed",
          "idm": "IDMPlanner", "decoupled": "Decoupled"}
 
 
@@ -49,17 +49,17 @@ SYN_PLANNERS = ["Decoupled DP+PJ (classical)", "Coupled soft-constrained QP", "C
                 "Coupled, no HAE", "SSC (reimplemented)", "Coupled + HAE", "Coupled + async HAE"]
 SHORT = {"Decoupled DP+PJ (classical)": "Decoupled DP+PJ", "Coupled soft-constrained QP": "Soft-constrained QP",
          "Coupled single fallback": "Single fallback", "Coupled, no HAE": "Coupled, no HAE",
-         "SSC (reimplemented)": "SSC (reimpl.)", "Coupled + HAE": "HAE (sync)", "Coupled + async HAE": "HAE (async)"}
+         "SSC (reimplemented)": "SSC (reimpl.)", "Coupled + HAE": "HAE-sync", "Coupled + async HAE": "HAE-async"}
 REPLAY_SETTINGS = [("cv_log_d01.66", "CV, logged agents, d0 = 1.66 m (main)"), ("cv_log_d01.00", "CV, logged, d0 = 1.0 m"),
                    ("cv_log_d00.50", "CV, logged, d0 = 0.5 m"), ("ca_log_d01.66", "CA prediction, logged"),
                    ("cv_idm_d01.66", "CV, IDM-reactive agents"), ("oracle_log_d01.66", "Oracle prediction, logged")]
 REPLAY_PLANNERS = [("simple_planner", "SimplePlanner (devkit, adapted)"), ("idm_planner", "IDMPlanner (devkit, adapted)"),
-                   ("decoupled", "Decoupled DP+PJ"), ("no_hae", "Coupled, no HAE"), ("hae", "HAE (sync)"),
-                   ("async_hae", "HAE (async)"), ("ssc", "SSC (reimpl.)")]
+                   ("decoupled", "Decoupled DP+PJ"), ("no_hae", "Coupled, no HAE"), ("hae", "HAE-sync"),
+                   ("async_hae", "HAE-async"), ("ssc", "SSC (reimpl.)")]
 OFFICIAL = [("pdm_closed_planner", "PDM-Closed"), ("idm_planner", "IDMPlanner (devkit)"), ("no_hae_planner", "Coupled, no HAE"),
-            ("ssc_planner", "SSC (reimpl.)"), ("hae_planner", "HAE (sync)"), ("async_hae_planner", "HAE (async)"),
-            ("hae_planner_c2.4_4.13_m4.05", "HAE, nuPlan comfort limits"),
-            ("no_hae_planner_c2.4_4.13_m4.05", "No HAE, nuPlan comfort limits")]
+            ("ssc_planner", "SSC (reimpl.)"), ("hae_planner", "HAE-sync"), ("async_hae_planner", "HAE-async"),
+            ("hae_planner_c2.4_4.13_m4.05", "HAE-sync, nuPlan comfort limits"),
+            ("no_hae_planner_c2.4_4.13_m4.05", "Coupled, no HAE, nuPlan comfort limits")]
 METRICS = [("no_ego_at_fault_collisions", "no-at-fault score"), ("drivable_area_compliance", "drivable area"),
            ("driving_direction_compliance", "driving direction"), ("ego_is_making_progress", "making progress"),
            ("time_to_collision_within_bound", "TTC"), ("ego_progress_along_expert_route", "route progress"),
@@ -81,7 +81,7 @@ def synthetic(out):
     ct, sc, at = load("coupled_tables.json"), load("ssc_compare.json"), load("async_tables.json")
     out.append("## 1. Designed stress scenarios (50 episodes per cell, +-20 % perturbation)\n")
     out.append("Success rate (%) with the Wilson 95 % interval; median per-episode peak longitudinal jerk (m/s^3) in parentheses. "
-               "Sources: `sim/coupled_tables.json`, `sim/ssc_compare.json` (SSC), `sim/async_tables.json` (async HAE). "
+               "Sources: `sim/coupled_tables.json`, `sim/ssc_compare.json` (SSC), `sim/async_tables.json` (HAE-async). "
                "A = parallel blocking, B = moderate cut-in, C = stale intent, D = slow-leader topology, E = minimum-risk stop.\n")
     t1 = ct["table1"]
     rows = []
@@ -154,8 +154,8 @@ def asynchronous(out):
                      [[k, f"{at['table1'][k]['rate']:.0f}", f"{at['table1'][k]['jerk']:.0f}", f"{v['p99']:.1f}", f"{v['max']:.1f}"]
                       for k, v in lat.items()]) + "\n")
     out.append("### Adversarial events under constant-velocity prediction (`sim/adversarial.py`)\n")
-    out.append(table(["Event", "Gap at threat, safe set", "Off-loop solve (ms)", "Max primary in hold (ms)", "HAE level",
-                      "HAE collision", "SSC collision"], ADVERSARIAL, ["---"] * 7) + "\n")
+    out.append(table(["Event", "Gap at threat, safe set", "Off-loop solve (ms)", "Max primary in hold (ms)", "HAE-async level",
+                      "HAE-async collision", "SSC collision"], ADVERSARIAL, ["---"] * 7) + "\n")
     out.append("24 randomized ghost reveals: inside the L4 safe set 0 of 11 collide, outside 11 of 13 (identical for SSC). "
                "With the former L2 trigger ratio 0.65, event F collided (min gap 0.27 m); the ratio 0.80 was chosen after seeing F.\n")
     out.append(f"L4 stopping certificate (`sim/reachability.py`): at {REACH['v0']} m/s the nominal stop is {REACH['nominal']} m, "
@@ -171,12 +171,12 @@ def robustness(out):
                f"{g['dvs'][0]:.0f}-{g['dvs'][-1]:.0f} m/s, cut-in time {g['tcuts']}, ego speed {g['vegos']} m/s: "
                f"{s['n_cells']} cells, {s['n_max_brake_safe']} avoidable by maximum braking.\n")
     rows = [[n, s[k]["success_max_brake_safe"], f"{s[k]['rate_max_brake_safe']:.1f} %", s[k]["success_when_max_brake_fails"]]
-            for k, n in (("decoupled", "Decoupled DP+PJ"), ("coupled", "Coupled, no HAE"), ("ssc", "SSC (0.4 s boxes)"), ("hae", "HAE"))]
+            for k, n in (("decoupled", "Decoupled DP+PJ"), ("coupled", "Coupled, no HAE"), ("ssc", "SSC (0.4 s boxes)"), ("hae", "HAE-sync"))]
     out.append(table(["Planner", "Avoidable cells solved", "Rate", "Unavoidable-by-braking cells solved"], rows) + "\n")
     lv = s["hae_levels_max_brake_safe"]
-    out.append("HAE level per avoidable cell: " + ", ".join(f"{k} {v}" for k, v in lv.items())
-               + f"; HAE comes to a full stop in {s['hae_stops_when_ok']} cells.\n")
-    out.append(table(["SSC box duration (s)", "Full stops", "SSC stops, HAE does not", "HAE stops, SSC does not"],
+    out.append("HAE-sync level per avoidable cell: " + ", ".join(f"{k} {v}" for k, v in lv.items())
+               + f"; HAE-sync comes to a full stop in {s['hae_stops_when_ok']} cells.\n")
+    out.append(table(["SSC box duration (s)", "Full stops", "SSC stops, HAE-sync does not", "HAE-sync stops, SSC does not"],
                      [[d, v["stops"], v["ssc_stops_hae_not"], v["hae_stops_ssc_not"]] for d, v in r["ssc_box_check"].items()]) + "\n")
     default = ts[0]
 
@@ -249,13 +249,13 @@ def replay(out):
     own = s6["cv_log_d01.66"]["own_lane_changes"]
     out.append("### Where the margin violations are (main setting)\n")
     cols = ["no_hae", "hae", "async_hae", "ssc"]
-    out.append(table(["Windows", "No HAE", "HAE (sync)", "HAE (async)", "SSC"], [
+    out.append(table(["Windows", "Coupled, no HAE", "HAE-sync", "HAE-async", "SSC"], [
         [f"lane change not allowed ({m['lane_change_not_allowed']['windows']})"] + [m["lane_change_not_allowed"][c] for c in cols],
         [f"lane change allowed ({m['lane_change_allowed']['windows']})"] + [m["lane_change_allowed"][c] for c in cols],
         ["own lane-change windows with a violation"] + ["-"] + [f"{own[c]['with_violation']} / {own[c]['n']}" for c in cols[1:]]]) + "\n")
     tr = main["triggers_hae"]
     pe = main["progress_escapes_hae"]
-    out.append("Safety escapes of sync HAE (L3, L4 or brake hold) classified against the no-HAE counterfactual: "
+    out.append("Safety escapes of HAE-sync (L3, L4 or brake hold) classified against the coupled planner without HAE: "
                + ", ".join(f"{k} {v['n']}" for k, v in tr.items() if isinstance(v, dict))
                + f". Progress escapes (L1/L2): {pe['n']} windows ({', '.join(f'{k} {v}' for k, v in pe['by_level'].items())}), "
                f"{pe['hae_collision']} of them with an at-fault contact.\n")
@@ -305,7 +305,7 @@ def official(out):
                       "Inner primary p50 / p99 (ms)", "Replanning callback p50 / p99 (ms)"], rows) + "\n")
     hae, pdm = runs["hae_planner/nr"]["per_type"], runs["pdm_closed_planner/nr"]["per_type"]
     out.append("### CLS-NR per scenario type\n")
-    out.append(table(["Scenario type", "n", "HAE (sync)", "PDM-Closed"],
+    out.append(table(["Scenario type", "n", "HAE-sync", "PDM-Closed"],
                      [[t.replace("_", " "), v["n"], f"{v['score']:.3f}", f"{pdm[t]['score']:.3f}"]
                       for t, v in sorted(hae.items(), key=lambda kv: -kv[1]["n"])]) + "\n")
 
@@ -317,9 +317,9 @@ def interplan(out):
                "The published baselines come from the interPlan authors' runs, not from this repository, so the comparison "
                "is not paired. Same-protocol PDM-Closed and IDM runs (`run_interplan_matrix.sh`) are pending.\n")
     out.append(table(["Planner", "Score", "With experimental static bypass"],
-                     [["HAE (sync)", i["hae_off"], i["hae_on"]], ["SSC (reimpl.)", i["ssc_off"], i["ssc_on"]]]
+                     [["HAE-sync", i["hae_off"], i["hae_on"]], ["SSC (reimpl.)", i["ssc_off"], i["ssc_on"]]]
                      + [[n + " (published)", v, "-"] for n, v in i["published"]]) + "\n")
-    out.append("The bypass changed one parked-vehicle case for HAE (0 to 95.6) and introduced no new at-fault or "
+    out.append("The bypass changed one parked-vehicle case for HAE-sync (0 to 95.6) and introduced no new at-fault or "
                "drivable-area failures; it stays off by default.\n")
 
 
@@ -333,7 +333,7 @@ def experiments(out):
          "Cap only: +0.9 / +0.4 CLS points on 17 held-out logs, intervals include zero, held-out at-fault scenarios 7 -> 9 (NR) "
          "and 4 -> 5 (R); ramp arms lose 1.3-4.4 points. Control kept."],
         ["nuPlan comfort limits in the nominal QP (+2.4 / -4.05 m/s^2, 4.13 m/s^3)", "`comfort_a_max/j_max/a_min`",
-         "Section 6: HAE 0.847 / 0.851, comfort 0.64 -> 0.77; ablation only."],
+         "Section 6: HAE-sync 0.847 / 0.851, comfort 0.64 -> 0.77; ablation only."],
         ["Reset the next replan after a front-corner warning", "`corner_trial_planner`",
          "Identical road compliance and CLS in every scenario; no departure avoided."],
         ["Release positive drive at braking onset (tracker)", "`AEB_TRACKER=1`",
@@ -354,6 +354,12 @@ def main():
            "IDMPlanner runs, which come from an earlier run of the same protocol; a complete rerun on `99d2fd6`, these two "
            "planners included, reproduced every non-timing number, and the golden regression of the current defaults "
            "matches it. Sections 7 and 8 were run separately on another host. Timings vary with the host and its load.\n",
+           "Names: **HAE** is the four-level recovery ladder. **HAE-sync** is the coupled QP with the ladder run inside "
+           "the control loop (`CoupledSingleStageHAE`, key `hae`, nuPlan planner `hae_planner`); **HAE-async** runs the same "
+           "ladder off the loop (`CoupledAsyncHAE`, `async_hae`, `async_hae_planner`); **Coupled, no HAE** is the same QP "
+           "without the ladder (`CoupledSingleStage`, `no_hae`, `no_hae_planner`). Sections 1 (except the HAE-async row), "
+           "4, 7 and the robustness map use HAE-sync; the adversarial events use HAE-async; sections 2, 5 and 6 report "
+           "both.\n",
            "Contents: 1 designed scenarios - 2 larger sample and comfort - 3 asynchronous schedule, adversarial events and the "
            "L4 certificate - 4 robustness map, threshold sensitivity, bicycle replay - 5 nuPlan replay - 6 official nuPlan "
            "simulation - 7 interPlan - 8 opt-in experiments.\n"]

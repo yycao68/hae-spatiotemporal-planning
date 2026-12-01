@@ -68,7 +68,8 @@ observations; IDM does not choose lane changes. These are custom-protocol scores
 
 ## Official closed-loop simulation (`sim/nuplan_official/`)
 
-`hae_nuplan_planner.py` wraps HAE, async HAE, the coupled planner without HAE and SSC as devkit planners, run by
+`hae_nuplan_planner.py` wraps HAE-sync (`hae_planner`), HAE-async (`async_hae_planner`), the coupled planner without
+HAE (`no_hae_planner`) and SSC (`ssc_planner`) as devkit planners, run by
 the devkit's `run_simulation` (LQR tracker on a kinematic bicycle, official metrics and CLS) next to PDM-Closed
 (tuPlan Garage) and the devkit IDMPlanner. The default scenario filter `mini_val14_types` takes Val14's 14
 scenario types, per-type cap and 15 s spacing from the mini logs: 435 scenarios.

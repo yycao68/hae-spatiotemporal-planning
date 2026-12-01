@@ -24,7 +24,8 @@ numbers in [RESULTS.md](../RESULTS.md), and the commands in the [README](../READ
 | Coupled, soft-constrained | The coupled QP with the longitudinal corridor penalized from the first predicted state; no recovery ladder. |
 | Coupled, single fallback | The coupled QP plus one deterministic stop when no topology is feasible. |
 | Coupled, no HAE | The coupled QP; when no candidate is feasible it holds acceleration while settling the lateral motion, or brakes both axes. |
-| Coupled + HAE (sync / async) | The coupled QP with the full L1-L4 ladder, synchronous or asynchronous. |
+| HAE-sync | The coupled QP with the full L1-L4 ladder run inside the control loop (`CoupledSingleStageHAE`). |
+| HAE-async | The same ladder run off the loop; only its level is adopted, behind a checked hold (`CoupledAsyncHAE`). |
 | SSC (reimplemented) | Core of the spatio-temporal semantic corridor planner (Ding et al., RA-L 2019): one axis-aligned (s, l) box per 0.4 s segment, degree-5 Bezier QPs per axis kept inside the boxes, behaviour chosen by cost, fallback to the previous plan and then a stop. The upstream behaviour planner (EUDM) and seed-and-inflate boxes are omitted. |
 | devkit SimplePlanner / IDMPlanner (nuPlan only) | nuPlan's reference planners, adapted to the replay. |
 | PDM-Closed (official nuPlan only) | The strongest rule-based nuPlan planner (Dauner et al., CoRL 2023), authors' code and configuration. |
@@ -57,6 +58,10 @@ Wilson 95 % intervals.
 
 ### Further synthetic studies
 
+The designed scenarios, the ablation, the L3 sweep, the robustness map, the threshold sensitivity and the
+vehicle-model replay use HAE-sync; the adversarial events use HAE-async; the 100-episode study, the nuPlan replay
+and the official simulation report both.
+
 | Study | Design | Question |
 |---|---|---|
 | Escape-level ablation | Lowest enabled level (nominal, through L1, ..., through L4) on the dedicated scenarios | Is each level required exactly when its failure cause appears? |
@@ -67,7 +72,7 @@ Wilson 95 % intervals.
 | Cut-in robustness map | Full grid: gap 8-30 m, relative speed 0-12 m/s, cut-in time 0-1.2 s, ego speed 10-22.2 m/s (1,632 cells, 8 s each); SSC also with 0.2 s and 1.0 s boxes | Whether conclusions hold beyond the designed geometries; full stops where the other planner keeps moving |
 | Threshold sensitivity | Each of the nine trigger constants at 0.5, 0.7, 1.3 and 1.5 times its value (stall count 2, 4, 5) | Whether results depend on tuned thresholds |
 | Vehicle-model replay | Deterministic A-E on a friction-limited kinematic bicycle (30 deg steering, 0.6 rad/s rate, mu = 0.85), the planner fed from the bicycle state | Whether point-mass plans are trackable |
-| Asynchronous schedule | A-E and mixed set with the asynchronous ladder; primary-loop latency per scenario | Success and bounded primary loop |
+| Asynchronous schedule | A-E and mixed set with HAE-async; primary-loop latency per scenario | Success and bounded primary loop |
 | Adversarial events | Constant-velocity prediction (the planner does not foresee the event). F: a lead at 16.7 m/s brakes at 9 m/s^2 with the lane open; G1 / G2: a stationary blocker revealed at 0.4 s inside / outside the L4 safe set; 24 randomized reveals | Asynchronous hold under surprise; agreement with the L4 certificate |
 | Solver structure | Hessian identity under the HAE cost term; warm start versus factorization reuse on 6,251 recorded nuPlan QP inputs | What the fixed structure buys computationally |
 
