@@ -155,5 +155,7 @@ If you use this code, please cite the manuscript:
 }
 ```
 
-The nuPlan dataset, the nuPlan devkit, tuPlan Garage (PDM-Closed) and interPlan are third-party projects under
+## License
+
+The code in this repository is released under the [MIT License](LICENSE). The nuPlan dataset, the nuPlan devkit, tuPlan Garage (PDM-Closed) and interPlan are third-party projects under
 their own licenses; they are not included here.
