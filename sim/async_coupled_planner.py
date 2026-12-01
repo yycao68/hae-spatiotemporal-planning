@@ -48,7 +48,7 @@ class CoupledAsyncHAE:
     CLEAR_CYCLES = 5        # consecutive nominal-feasible cycles before leaving L1 / L2
     CLEAR_CYCLES_L3 = 1     # ... before leaving L3 (no hysteresis; see _plan)
     L4_RELAUNCH = 5         # standing still in L4: cycles between oracle relaunches
-    PRIMARY_ITERS = 500     # OSQP iteration cap of the primary solve (~6 ms)
+    PRIMARY_ITERS = 500     # OSQP iteration cap of the primary solve (a few ms; not a wall-clock limit)
     COOLDOWN = 5            # cycles (1 s) without progress-triggered relaunch after a level-0 result
 
     def __init__(self, model, v_des=16.7, *, sharp_aeb=False):

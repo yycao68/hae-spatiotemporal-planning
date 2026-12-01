@@ -935,8 +935,13 @@ class DirectCoupledOSQP:
         # straight to the exact solver: the CVXPY-OSQP stage re-ran the QP the
         # direct OSQP fast path had just failed (fourteenth code review)
         self._bk.alat_offset = self.alat_offset       # the same centripetal offsets
-        Xb, st, _ = self._bk.solve(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, s_lb_hard,
-                                   exact_only=True, sharp_braking=sharp_braking)
+        # one exact solve at the caller's first lateral jerk fraction: the steering
+        # retry loop is this solver's (steering_checked on solve); the backstop's own
+        # loop would restart at the full bound on every outer retry
+        self._bk._first_jlat_fraction = getattr(self, '_first_jlat_fraction', 1.)
+        Xb, st, _ = type(self._bk).solve.__wrapped__(self._bk, x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae,
+                                                     s_lb_hard, exact_only=True, sharp_braking=sharp_braking)
+        self._bk._first_jlat_fraction = 1.
         self.obj_val = self._bk.obj_val
         return Xb, st, time.perf_counter() - t0
 
