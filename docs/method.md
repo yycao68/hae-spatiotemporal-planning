@@ -68,11 +68,14 @@ $$
 \text{s.t.}\quad & \text{triple-integrator dynamics of both axes},\\
 & s_{\min,k}-\sigma_k \le s_k \le s_{\max,k}+\sigma_k,\qquad \sigma_k = 0 \text{ for } 1\le k\le 10,\ \sigma_k\ge 0 \text{ for } k>10,\\
 & 0\le \dot s_k\le v_{\max},\quad a_{\min}\le \ddot s_k\le a_{\max},\quad |j_{s,k}|\le j_{s,\max},\quad |j_{l,k}|\le j_{l,\max},\\
-& |\dot l_k| \le 0.3\,\dot s_k \quad\text{(heading cone, about 17 deg)},\\
+& |\dot l_k| \le 0.3\,\dot s_k \quad\text{(heading cone, about 17 deg)},\qquad l_{\mathrm{lo}}\le l_k\le l_{\mathrm{hi}}\quad\text{(road edges)},\\
 & \max\{|\ddot s_k|+\tau|\ddot l_k+c_k|,\ \tau|\ddot s_k|+|\ddot l_k+c_k|\}\le B_k .
 \end{aligned}
 $$
 
+- **Road edges.** The lateral offset stays between the outer edges of the two lanes ($l_{\mathrm{lo}}=-4.5$ m,
+  $l_{\mathrm{hi}}=+1$ m with 3.5 m lanes); like the heading rows, these rows are relaxed to the entry state's
+  jerk-limited recovery envelope when a tracked vehicle enters outside them.
 - **Temporal stratification.** The corridor is hard for the first 10 samples (2 s), where predictions are trusted,
   and soft (linear exact-penalty slack) for the remaining 6 s, so far-horizon prediction errors do not make the
   whole problem infeasible.
@@ -182,8 +185,12 @@ time. Outside $\Gamma_0$ the worst admissible trajectory does, and L4 is a minim
 $T_w=\lceil t_{\mathrm{esc}}/\Delta t\rceil\Delta t$ and then switches to L4, clearance holds when
 
 $$
-g_0-\bar v\,T_w\ \ge\ d^{\mathrm{wc}}_{\mathrm{stop}}(\bar v,a_{\max})+L+\epsilon,\qquad \bar v=\hat v_0+e_v+(a_{\max}+\delta)\,T_w .
+g_0-\bar v\,T_w\ \ge\ d^{\mathrm{wc}}_{\mathrm{stop}}(\bar v,a_{\max})+L+\epsilon,\qquad \bar v=\hat v_0+e_v+(a_{\max}+\delta)\,T_w ,
 $$
+
+provided the executed acceleration stays at or below $a_{\max}$ while tracking ($a_{\max}=3$ m/s$^2$ for the nominal
+bound) and (A1)-(A3) hold when L4 starts. The condition ignores braking already done by the tracked plan, and it
+concerns the point-mass execution, not the tracking controller of the official simulation.
 
 With $a_{\min}=-8$ m/s$^2$, $j_e=8$ m/s$^3$, $\delta=0.5$ m/s$^2$, $e_s=0.2$ m and $e_v=0.3$ m/s, the stop from 16.7 m/s
 takes 25.5 m nominally and at most 28.3 m, so the critical gap is $g^\star=34.8$ m (`python3 sim/reachability.py`).

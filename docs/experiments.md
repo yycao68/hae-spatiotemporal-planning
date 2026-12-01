@@ -60,7 +60,7 @@ Wilson 95 % intervals.
 | Study | Design | Question |
 |---|---|---|
 | Escape-level ablation | Lowest enabled level (nominal, through L1, ..., through L4) on the dedicated scenarios | Is each level required exactly when its failure cause appears? |
-| L3 severity sweep | Cut-in gap 12-20 m at 16.7 m/s, 12 trials each | Where L3 is the minimum sufficient level |
+| L3 severity sweep | Cut-in gap 12-22 m at 16.7 m/s, 12 trials each | Where L3 is the minimum sufficient level |
 | Mixed-event benchmark | 50 episodes, ten from each of five families (nominal, stale intent, slow leader, intermediate cut-in, severe cut-in), no family label given to the planner | Overall success, and runtime level against the post-hoc lowest successful level (oracle) |
 | Larger sample and wider perturbation | 100 episodes per scenario at +-20 % and +-30 %; 100-episode mixed set | Robustness to sample size and perturbation band |
 | Extended comfort | RMS longitudinal jerk, peak and RMS lateral jerk, peak lateral acceleration, road-wheel steering rate (kinematic bicycle, 2.8 m wheelbase) in A and D | Lateral comfort of the lane changes |
