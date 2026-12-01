@@ -30,3 +30,12 @@ sim/nuplan_results/*_d0*.json
 sim/verification.json
 sim/verification.md
 sim/figs/verification_dashboard.png
+# local-only: Chinese manuscript, internal notes and review/debug history (kept on disk, not published)
+paper_rewritten_ieee_zh.tex
+paper_rewritten_ieee_zh.pdf
+hae_vs_ssc.md
+review_history.md
+lane_change_rules_vs_apollo.md
+world_model_joint_spatiotemporal_optimization.md
+notes/
+sim/nuplan_results/official_161_standalone.json
