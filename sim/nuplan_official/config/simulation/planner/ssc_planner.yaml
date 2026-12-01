@@ -3,3 +3,4 @@ ssc_planner:
   _convert_: 'all'
   variant: ssc
   map_radius: 50.0
+  static_bypass: false

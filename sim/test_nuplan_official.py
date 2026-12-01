@@ -42,6 +42,93 @@ class WrapperPlanner(unittest.TestCase):
         with self.assertRaises(ValueError):
             wrapper.HAENuPlanPlanner(variant="oracle")
 
+    def test_static_bypass_needs_room_for_the_whole_car_and_returns_to_route(self):
+        from shapely.geometry import LineString, box
+        from nuplan_official.static_bypass import find_bypass
+        ref = self.planner()._ref
+        parked = box(26., .45, 31., 2.45)
+        wide = box(-10., -3.4, 100., 2.5)
+        narrow = box(-10., -1.32, 100., 1.32)
+        path = find_bypass(ref, 0., [parked], wide, length=5.2, width=2.3)
+        self.assertIsNotNone(path)
+        np.testing.assert_allclose(path[0], [0., 0.], atol=1e-6)
+        self.assertGreater(path[-1, 0], 38.)
+        self.assertAlmostEqual(path[-1, 1], 0., places=6)
+        tube = LineString(path).buffer(1.15)
+        self.assertTrue(wide.covers(tube))
+        self.assertTrue(parked.disjoint(tube))
+        self.assertIsNone(find_bypass(ref, 0., [parked], narrow, length=5.2, width=2.3))
+        self.assertIsNone(find_bypass(ref, 0., [], wide, length=5.2, width=2.3))
+
+    def test_static_bypass_can_take_opposite_sides_without_leaving_its_lane(self):
+        import shapely
+        from nuplan_official.static_bypass import find_bypass, swept_footprints
+        parked = [shapely.box(20., .6, 24., 3.8), shapely.box(45., -3.8, 49., -.6)]
+        permitted = shapely.box(-10., -3.4, 100., 3.4)
+        route = shapely.box(-10., -1.9, 100., 1.9)
+        path = find_bypass(self.planner()._ref, 0., parked, permitted, length=5.2, width=2.3, center_area=route)
+        self.assertIsNotNone(path)
+        self.assertLess(np.interp(22., path[:, 0], path[:, 1]), -1.)
+        self.assertGreater(np.interp(47., path[:, 0], path[:, 1]), 1.)
+        swept = swept_footprints(path, length=5.2, width=2.3)
+        self.assertTrue(shapely.covers(permitted, swept).all())
+        self.assertTrue(shapely.disjoint(shapely.union_all(parked).buffer(.30), swept).all())
+
+    def test_bypass_observations_do_not_guess_a_parked_car_at_first_detection_or_in_a_queue(self):
+        from types import SimpleNamespace
+        import shapely
+        from nuplan_official.static_bypass import observed_boxes
+        ref = self.planner()._ref
+
+        def traffic(side, speed, frames, category='VEHICLE'):
+            actor = SimpleNamespace(center=StateSE2(22., side, 0.), velocity=StateVector2D(speed, 0.),
+                box=SimpleNamespace(geometry=shapely.box(20., side-1., 24., side+1.)),
+                track_token='test', tracked_object_type=SimpleNamespace(name=category))
+            history = SimpleNamespace(ego_states=[ego(t_us=100_000*tick) for tick in range(frames)],
+                observations=[SimpleNamespace(tracked_objects=[actor]) for _ in range(frames)])
+            return tuple(map(len, observed_boxes(history, ref, 0., 2.3)))
+
+        self.assertEqual(traffic(2., 0., 5), (1, 0))
+        self.assertEqual(traffic(2., 0., 1), (0, 1))
+        self.assertEqual(traffic(0., 0., 5), (0, 1))
+        self.assertEqual(traffic(2., 2., 5), (0, 1))
+        self.assertEqual(traffic(2., 0., 5, 'PEDESTRIAN'), (0, 1))
+
+    def test_bypass_step_rechecks_crossing_actor_and_center_permission(self):
+        from types import SimpleNamespace
+        import shapely
+        from nuplan_official.static_bypass import executable_step
+        start, end = ego(v=2.), ego(x=.4, v=2., t_us=200000)
+        road = shapely.box(-10., -4., 25., 4.)
+        actor = SimpleNamespace(box=SimpleNamespace(geometry=shapely.box(-1., 4., 1., 5.)), velocity=StateVector2D(0., -18.))
+        self.assertTrue(executable_step(start, end, road, []))
+        self.assertFalse(executable_step(start, end, road, [actor]))
+        self.assertFalse(executable_step(start, end, road, [], center_area=shapely.box(-10., -1., .2, 1.)))
+
+    def test_bypass_frame_switch_discards_old_station_state_and_remaps_red_stop(self):
+        import shapely
+        from nuplan_official.static_bypass import find_bypass, splice_reference, reference_xy
+        planner = self.planner(static_bypass=True)
+        base = planner._base_ref = planner._ref
+        planner._base_stops = {'signal': 95.}
+        path = find_bypass(base, 0., [shapely.box(25., -.1, 32., 2.)], shapely.box(-10., -6., 120., 4.), length=5.2, width=2.3)
+        detour, end = splice_reference(base, path)
+        self.assertGreater(end, 32.)
+        planner._prev_plan = ('old',)
+        with unittest.mock.patch.object(planner, '_new_planner', side_effect=[object(), object()]):
+            planner._set_reference(detour)
+            first = planner._planner
+            self.assertIsNone(planner._prev_plan)
+            np.testing.assert_allclose(reference_xy(detour, [planner._connector_s['signal']]), reference_xy(base, [95.]), atol=.01)
+            planner._set_reference(base)
+            self.assertEqual(planner._connector_s, {'signal': 95.})
+            self.assertIsNot(planner._planner, first)
+        for variant in ('hae', 'ssc'):
+            self.assertFalse(self.planner(variant)._static_bypass)
+            self.assertTrue(pickle.loads(pickle.dumps(self.planner(variant, static_bypass=True)))._static_bypass)
+        with self.assertRaises(ValueError):
+            self.planner('no_hae', static_bypass=True)
+
     def test_brake_tag_survives_cache_and_pickle_and_never_weakens_native_command(self):
         from nuplan.planning.simulation.controller.tracker.lqr import LQRTracker
         from nuplan.planning.simulation.simulation_time_controller.simulation_iteration import SimulationIteration

@@ -63,6 +63,7 @@ if SIM_DIR not in sys.path:
 import nuplan_replay as R                      # noqa: E402  (project modules)
 from common import TripleIntegrator           # noqa: E402
 from nuplan_official.brake_intent import BrakeIntentTrajectory, CREEP_V
+from nuplan_official import static_bypass as bypass
 
 DT_PLAN = 0.2
 # Trajectory stitching (as Apollo / Autoware): while the tracked ego stays within
@@ -154,13 +155,17 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
     def __init__(self, variant: str = "hae", map_radius: float = 50.0,
                  d0: float = R.DEFAULT_D0, escape_ms: float = R.ESCAPE_MS_DEFAULT,
                  comfort_a_max: Optional[float] = None, comfort_j_max: Optional[float] = None,
-                 comfort_a_min: Optional[float] = None, comfort_ref_rise: Optional[float] = None, *, sharp_aeb: bool = False):
+                 comfort_a_min: Optional[float] = None, comfort_ref_rise: Optional[float] = None, *, sharp_aeb: bool = False,
+                 static_bypass: bool = False):
         super().__init__(map_radius)
         if variant not in _VARIANTS:
             raise ValueError(f"variant must be one of {_VARIANTS}, got {variant!r}")
         if not isinstance(sharp_aeb, bool) or (sharp_aeb and variant not in ('hae', 'async_hae')):
             raise ValueError('sharp_aeb must be boolean and is only supported by HAE emergency QPs')
         self._sharp_aeb = sharp_aeb
+        if not isinstance(static_bypass, bool) or (static_bypass and variant not in ('hae', 'ssc')):
+            raise ValueError('static_bypass is supported only by the synchronous HAE and SSC adapters')
+        self._static_bypass = static_bypass
         if variant not in _COMFORT_VARIANTS and any(value is not None for value in
                                 (comfort_a_max, comfort_j_max, comfort_a_min, comfort_ref_rise)):
             raise ValueError(f"comfort limits are implemented for {_COMFORT_VARIANTS}, not {variant!r}")
@@ -174,7 +179,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
     def __getstate__(self):
         """The simulation log pickles the planner; solver objects (OSQP, Clarabel)
         and map handles cannot be pickled and are not needed to read the log."""
-        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_map_radius", "_iteration", "stats")
+        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass", "_map_radius", "_iteration", "stats")
         return {k: v for k, v in self.__dict__.items() if k in keep}
 
     # ------------------------------------------------------------------ API
@@ -191,8 +196,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         self._load_route_dicts(initialization.route_roadblock_ids)
         self._lmap = R.LaneMap(self._map_api.map_name)
         self._model = TripleIntegrator(N=40, dt=DT_PLAN)
-        options = {'sharp_aeb': True} if self._sharp_aeb else {}
-        self._planner = _planner_class(self._variant, self._qp_limits)(self._model, **options)
+        self._planner = self._new_planner()
         self._ref = None
         self._last_traj: Optional[InterpolatedTrajectory] = None
         self._prev_plan = None          # (t, lon, lat) of the last plan, planner frame
@@ -200,6 +204,10 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         self._home = SimpleNamespace(lane=0.0, since=-np.inf)
         self.stats = dict(cycles=0, latency_ms=[], levels=[], call_ms=[],
                   callback_replan_ms=[], callback_cached_ms=[])
+
+    def _new_planner(self):
+        options = {'sharp_aeb': True} if self._sharp_aeb else {}
+        return _planner_class(self._variant, self._qp_limits)(self._model, **options)
 
     def compute_planner_trajectory(self, current_input: PlannerInput) -> AbstractTrajectory:
         started = time.perf_counter()
@@ -277,6 +285,50 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         self._sgn = -1.0 if side == +1 else 1.0
         self.stats["ref_xy"] = self._ref.P[::4].tolist()
         self.stats["side"] = side
+        if self._static_bypass:
+            self._base_ref, self._base_stops = self._ref, self._connector_s.copy()
+            self._bypass_edges = tuple(route_plan)
+            self._bypass_end, self._bypass_check = None, -np.inf
+            self._bypass_map_center = None
+            self.stats['bypass_entered'] = self.stats['bypass_step_rejected'] = 0
+
+    def _set_reference(self, ref):
+        self._ref = ref
+        self._kappa = R.ref_curvature(ref)
+        self._connector_s = {key: float(ref.project(bypass.reference_xy(self._base_ref, [station]))[0][0])
+                             for key, station in self._base_stops.items()} if ref is not self._base_ref else self._base_stops.copy()
+        self._prev_plan = None
+        self._home = SimpleNamespace(lane=0., since=-np.inf)
+        self._planner = self._new_planner()
+
+    def _update_bypass(self, current_input, ego, t_now):
+        center = np.array([ego.center.x, ego.center.y])
+        along, lateral, _ = self._base_ref.project(center)
+        station = float(along[0])
+        if self._bypass_end is not None:
+            if station > self._bypass_end + ego.car_footprint.length / 2.:
+                self._set_reference(self._base_ref)
+                self._bypass_end = None
+            return
+        if t_now + .001 < self._bypass_check or abs(lateral[0]) > 1. or ego.dynamic_car_state.rear_axle_velocity_2d.x < 0.:
+            return
+        self._bypass_check = t_now + .4
+        length, width = ego.car_footprint.length, ego.car_footprint.width
+        blockers, occupied = bypass.observed_boxes(current_input.history, self._base_ref, station, width)
+        if not blockers or self._red_stops(current_input, station):
+            return
+        if self._bypass_map_center is None or np.linalg.norm(center - self._bypass_map_center) > 12.:
+            try:
+                self._bypass_center_area, self._bypass_surface = bypass.nudge_surface(self._map_api, ego.center, self._bypass_edges, width)
+            except (KeyError, ValueError, bypass.shapely.errors.GEOSException):
+                return
+            self._bypass_map_center = center
+        path = bypass.find_bypass(self._base_ref, station, blockers, self._bypass_surface,
+            length=length, width=width, occupied=occupied, center_area=self._bypass_center_area)
+        if path is not None:
+            ref, self._bypass_end = bypass.splice_reference(self._base_ref, path)
+            self._set_reference(ref)
+            self.stats['bypass_entered'] += 1
 
     @staticmethod
     def _end_heading(xy, first: bool, min_len: float = 0.5) -> float:
@@ -414,13 +466,20 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         if self._t0_us is None:
             self._t0_us = ego.time_point.time_us
         t_now = (ego.time_point.time_us - self._t0_us) * 1e-6
+        if self._static_bypass:
+            self._update_bypass(current_input, ego, t_now)
+        detouring = self._static_bypass and self._bypass_end is not None
         X_lon, X_lat = self._ego_sl(ego)
-        X_lon, X_lat, stitched = self._stitch(t_now, X_lon, X_lat)
+        stitched = False
+        if not detouring:
+            X_lon, X_lat, stitched = self._stitch(t_now, X_lon, X_lat)
         v_des = self._v_des(ego, current_input, X_lon[0])
+        if detouring:
+            v_des = min(3., v_des)
         scn = R.ReplayScenario(self._agents(current_input, t_now, X_lon[0]),
                                self._red_stops(current_input, X_lon[0]), "cv", name="N",
                                ego_s=float(X_lon[0]), ego_v=float(X_lon[1]),
-                               allow_lane_change=self._allow_lc(X_lon[0], v_des),
+                               allow_lane_change=not detouring and self._allow_lc(X_lon[0], v_des),
                                sim_T=R.SIM_T, desired_speed=v_des, min_avg_speed=0.0)
         scn.ref, scn.sgn = self._ref, self._sgn
         scn.curvature = R.curvature_function(self._ref, self._sgn)   # centripetal term of the budget
@@ -475,8 +534,25 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             # lets the heading wander and the creeping car slid sideways into a
             # neighbour (seen behind a stopped lead)
             lon, lat = self._standstill(X_lon, X_lat)
+        trajectory = self._to_trajectory(ego, lon, lat, brake_intent=brake_intent)
+        if detouring and not bypass.executable_step(ego, trajectory.get_sampled_trajectory()[1], self._bypass_surface,
+                                                    current_input.history.observations[-1].tracked_objects, center_area=self._bypass_center_area):
+            from coupled_planner import coupled_brake
+            lon, lat = coupled_brake(self._model, X_lon, X_lat)
+            trajectory = self._to_trajectory(ego, lon, lat, brake_intent='fallback_brake')
+            self.stats['bypass_step_rejected'] += 1
+            record = self.stats['trace'][-1]
+            record.pop('qp_first_va', None)
+            self.stats['levels'][-1] = 4 if self._variant == 'hae' else 0
+            record.update(status='bypass_step_brake', brake_intent='fallback_brake', sharp_braking=False,
+                          level=self.stats['levels'][-1], stitched=False,
+                          plan_l=lat[:6, 0].tolist(), plan_ld=lat[:4, 1].tolist(), plan_ldd=lat[:4, 2].tolist())
+            if self._variant == 'ssc':
+                self._planner.prev, self._planner._braking = (lon, lat), True
+        if self._static_bypass:
+            self.stats['trace'][-1]['static_bypass'] = detouring
         self._prev_plan = (t_now, lon, lat)
-        return self._to_trajectory(ego, np.asarray(lon), np.asarray(lat), brake_intent=brake_intent)
+        return trajectory
 
     def _stitch(self, t_now, X_lon, X_lat):
         """Previous plan's state at t_now (its first row: the cadence is DT_PLAN)
