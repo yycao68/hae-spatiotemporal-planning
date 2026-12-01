@@ -24,8 +24,11 @@ else
   SCENARIOS=(scenario_filter=mini_val14_types scenario_builder=nuplan_mini
              scenario_builder.db_files="$NUPLAN_DATA_ROOT/cache/mini")
 fi
-case "$PLANNER" in
-  hae_planner|async_hae_planner|no_hae_planner|ssc_planner|corner_trial_planner)
+# AEB_TRACKER=1 (opt-in, the AEB onset experiments): our planners' tagged emergency plans go through
+# brake_intent.AEBReleaseTracker. Off (default), every planner uses the devkit LQR tracker, as PDM-Closed and
+# IDM do and as in every reported official result.
+case "${AEB_TRACKER:-0}:$PLANNER" in
+  1:hae_planner|1:async_hae_planner|1:no_hae_planner|1:ssc_planner|1:corner_trial_planner)
     use_project_tracker=true
     for argument in "$@"; do
       case "$argument" in

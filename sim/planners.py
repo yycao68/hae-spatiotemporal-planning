@@ -365,7 +365,13 @@ class DecoupledBaseline:
     FIRST_SOLVE_COMPILES = True
     name = "Decoupled (DP + PJ-Path + PJ-Speed)"
 
-    def __init__(self, model, v_des=16.7):
+    def __init__(self, model, v_des=16.7, *, release_on_detection=False):
+        # release_on_detection (opt-in, the AEB onset experiments): in the detection cycle a
+        # non-negative acceleration ramps toward AEB_RELEASE_REQUEST instead of being held. Off,
+        # the baseline coasts one cycle before its AEB, as in every reported result.
+        if not isinstance(release_on_detection, (bool, np.bool_)):
+            raise ValueError('release_on_detection must be boolean')
+        self.release_on_detection = bool(release_on_detection)
         self.m = model
         self.v_des = v_des
         self.lon = AxisQP(model)
@@ -454,7 +460,7 @@ class DecoupledBaseline:
             if not self.aeb_latched:
                 self.aeb_latched = True
                 info['brake_intent'] = 'aeb_detection'
-                if X0_lon[2] >= 0.:
+                if self.release_on_detection and X0_lon[2] >= 0.:
                     lon_traj = brake_primitive(self.m, X0_lon, a_target=AEB_RELEASE_REQUEST, j_limit=8.)
                     status = 'aeb_detect_release'
                 else:

@@ -251,7 +251,8 @@ def run_emergency(root, design, mode, workers):
     source = yaml.safe_load((Path(design['source_runs'][mode]) / 'code/hydra/config.yaml').read_text())['ego_controller']
     for arm, target in design['emergency_trackers'].items():
         name = f'brake_{arm}_{mode}'
-        overrides = [f'ego_controller.tracker._target_={LQR}'] if arm == 'stock' else []
+        # the guard arm sets the AEB tracker explicitly: run_official.sh uses it only with AEB_TRACKER=1
+        overrides = [f'ego_controller.tracker._target_={LQR if arm == "stock" else AEB_TRACKER}']
         data, folder = official_run(root, name, 'hae_planner', mode, workers, overrides, sorted(cohort), progress_every=10)
         check_run_counts(root, name, len(cohort))
         cfg = yaml.safe_load((folder / 'code/hydra/config.yaml').read_text())

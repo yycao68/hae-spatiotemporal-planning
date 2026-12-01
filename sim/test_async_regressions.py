@@ -10,7 +10,7 @@ from common import TripleIntegrator
 from bicycle_closed_loop import BicyclePlant, _road_velocity
 from ssc_planner import SSCPlanner
 from coupled_planner import coupled_brake
-from planners import DecoupledBaseline, brake_primitive, lateral_settle
+from planners import DecoupledBaseline, brake_primitive, coast_trajectory, lateral_settle
 from scenarios import make_scenario_E
 from scenarios import Scenario
 from benchmark import rollout
@@ -417,7 +417,7 @@ class AsyncRegressionTests(unittest.TestCase):
 
     def test_decoupled_detection_releases_drive_without_weakening_active_aeb(self):
         from planners import AEB_RELEASE_REQUEST
-        planner = DecoupledBaseline(self.model)
+        planner = DecoupledBaseline(self.model, release_on_detection=True)
         scene = Scenario('release', 0., 10., [], False, 2., 10.)
         entry = np.array([0., 10., 2.])
         lateral = np.zeros(3)
@@ -439,6 +439,15 @@ class AsyncRegressionTests(unittest.TestCase):
             blocked, _, info = planner.plan(scene, np.array([0., 0., 2.]), lateral, 0.)
             self.assertEqual(info['brake_intent'], 'aeb_detection')
             np.testing.assert_array_equal(blocked, np.zeros_like(blocked))
+
+    def test_decoupled_detection_coasts_by_default(self):
+        planner = DecoupledBaseline(self.model)
+        scene = Scenario('coast', 0., 10., [], False, 2., 10.)
+        entry = np.array([0., 10., 2.])
+        with patch.object(planner.lon, 'solve', return_value=(None, 'infeasible', 0.)):
+            lon, _, info = planner.plan(scene, entry, np.zeros(3), 0.)
+        self.assertEqual((info['brake_intent'], info['status'], info['aeb']), ('aeb_detection', 'aeb_detect_latency', False))
+        np.testing.assert_allclose(lon, coast_trajectory(self.model, entry))
 
     def test_decoupled_failed_axes_share_aeb_budget(self):
         planner = DecoupledBaseline(self.model)
