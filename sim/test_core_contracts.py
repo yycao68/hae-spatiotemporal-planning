@@ -104,7 +104,7 @@ class DynamicsContracts(unittest.TestCase):
         raw.x[6 * (model.N + 1)] = 0.
         with patch.object(solver.prob, 'solve', return_value=raw):
             self.assertIsNone(solver.solve(*args, backstop=False)[0])
-        # the backstop goes straight to the exact solver (fourteenth code review)
+        # the backstop goes straight to the exact solver
         _, status, _ = solver._backstop(*args, -5., None, 0.)
         self.assertEqual((status, solver._bk.prob_exact.solver_stats.solver_name),
                          (f'optimal_{coupled.BACKSTOP_SOLVER}', coupled.BACKSTOP_SOLVER.upper()))
@@ -1120,7 +1120,7 @@ class ReportingContracts(unittest.TestCase):
                 self.assertGreaterEqual(value[0], 0.)
                 self.assertGreaterEqual(value[1], value[0])
         # every cycle of every instance counts, a one-cycle episode too: there is no
-        # warm-up instance any more (39e4743; twelfth code review)
+        # warm-up instance any more (39e4743)
         with patch.object(ssc_compare, 'INSTANCES', []):
             planner = ssc_compare.CountingSSC(common.TripleIntegrator())
             scene = scenarios.make_scenario_A()

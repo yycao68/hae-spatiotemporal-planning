@@ -128,7 +128,7 @@ def planner_table(W, key):
         # hold_brake_cycles counts every cycle: the denominator is the replay's
         # cycle count (n_cycles; older rows: lat_ms dropped the first cycle for every
         # planner, so len + 1). Since 8d439b0 only compiling planners drop it, so
-        # len(lat_ms) + 1 over-counted one cycle per window (fourteenth review).
+        # len(lat_ms) + 1 over-counted one cycle per window.
         hold_brake_cycle_frac=float(sum(r.get("hold_brake_cycles", 0) for r in rs)
                                     / max(1, sum(r.get("n_cycles", len(r["lat_ms"]) + 1) for r in rs))),
         level_windows={f"L{i}": int(sum(i in r["levels"] for r in rs)) for i in range(1, 5)},

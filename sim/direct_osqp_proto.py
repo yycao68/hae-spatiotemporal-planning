@@ -22,7 +22,7 @@ def exact_objective(qp):
         return None
     # on the exact problem object: switching qp.prob to CLARABEL re-canonicalized
     # it, and the next timed CVXPY-OSQP sample paid the rebuild (~0.2 s), which
-    # inflated the reference's tail in the speed-up section (fifteenth review)
+    # inflated the reference's tail in the speed-up section
     prob = getattr(qp, "prob_exact", qp.prob)
     try:
         prob.solve(solver=cp.CLARABEL)

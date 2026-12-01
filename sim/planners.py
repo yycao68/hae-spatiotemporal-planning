@@ -5,8 +5,7 @@ feed the paper results. The per-axis SingleStage / SingleStageHAE /
 SoftConstrained / SingleFallback planners are legacy (README) and are NOT kept to
 the coupled planners' rules: no |a_s| + |a_l| budget (lateral box +-8), no
 whole-horizon follower bound for lane changes (Homotopy.s_lb_hard), no own-lane
-follower cap (rear) or alongside rule in the L2 / L3 corridors. Full code review
-2026-11-27, findings 4 / 5 / 9 -- left as is by the user's choice.
+follower cap (rear) or alongside rule in the L2 / L3 corridors; these differences are deliberate.
 
 Three planners that share the SAME vehicle model and corridor front-end, so that
 the only thing being compared is the optimization architecture:
@@ -407,8 +406,7 @@ class DecoupledBaseline:
         ts = np.linspace(0.0, T, 12)
         # occupancy counts by broadcasting over (samples, stations, laterals); was
         # nested Python loops (~80k iterations per nuPlan cycle), which inflated
-        # this baseline's latency by interpreter overhead (full code review
-        # 2026-11-27, finding 16). Sums of 50.0 are exact: results unchanged.
+        # this baseline's latency by interpreter overhead. Sums of 50.0 are exact: results unchanged.
         cost = np.full((len(s_grid), len(lat_grid)), 0.0)
         for ob in scn.obstacles:
             sweep = np.array([ob.state(t0 + t)[:2] for t in ts], float)      # (12, 2)

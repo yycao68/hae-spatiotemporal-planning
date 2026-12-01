@@ -78,8 +78,7 @@ def rollout(planner, scn):
     max_escape_level = 0
     escape_levels_used = set()
     aeb_any = False
-    # comfort metrics on the EXECUTED acceleration (user's choice 2026-11-27, full
-    # code review finding 3). Before, the recorded acceleration was rate-limited
+    # comfort metrics on the EXECUTED acceleration (since 2026-11-27). Before, the recorded acceleration was rate-limited
     # to J_ACT = 8, so the reported peak jerk could never exceed 8 and the ISO
     # input was a lagged signal the vehicle never had.
     a0, v0 = float(X_lon[2]), float(X_lon[1])
@@ -162,7 +161,7 @@ def aggregate(planner_cls, scn_factory, n_mc=60, noise=0.20, seed0=0):
     # (FIRST_SOLVE_COMPILES: the CVXPY AxisQP ones) each episode's first cycle is
     # left out of the latency statistics; the others (DirectCoupledOSQP is set up
     # in __init__, SSC builds per call) keep every cycle -- dropping their t = 0
-    # cycle biased their tail low (twelfth code review, finding 7).
+    # cycle biased their tail low.
 
     succ = 0
     all_lat, jerks, iso_l, iso_t = [], [], [], []

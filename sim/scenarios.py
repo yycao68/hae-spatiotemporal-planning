@@ -475,7 +475,7 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
         # s_lb.min(), which dropped the bound when one step had no follower, and
         # not the min over constrained steps (3f8b311), which for a follower that
         # enters the lane test only late put its station at that late step -- far
-        # ahead of the ego -- in front of the ego from step 0 (fourteenth review)
+        # ahead of the ego -- in front of the ego from step 0
         lb = swept_lb
         s_ub[:] = ub
         s_lb[:] = lb
@@ -495,7 +495,7 @@ def reach_max(x_lon, model, a_max: float | None = None, j_max: float = 5.0,
               backoff: float = 0.1, v_max: float = 33.33) -> np.ndarray:
     """(N,) station the ego reaches at steps 1..N accelerating as hard as the
     QP allows, minus a small backoff so a lower bound capped at it stays strictly
-    feasible. 'As the QP allows' is the TIGHTENED QP (thirteenth code review): the
+    feasible. 'As the QP allows' is the TIGHTENED QP: the
     ceiling 3 - SOLVE_MARGIN, the budget (octagon, A_BUDGET - SOLVE_MARGIN) less the
     steering cap on |a_l| (so with any planned lateral acceleration), and the
     speed limit; with a_max = 3 and no speed limit the capped bound could exceed
@@ -514,8 +514,7 @@ def reach_max(x_lon, model, a_max: float | None = None, j_max: float = 5.0,
         if v_next > v_max:
             # at the speed limit: advance at most at the current speed (a lower
             # bound of any motion that stays <= v_max from here), a = 0. Before,
-            # v was clamped while s still integrated the acceleration on top
-            # (fourteenth code review)
+            # v was clamped while s still integrated the acceleration on top.
             s += v * model.dt
             v, a = v_max, 0.0
             out[k] = s - backoff * (k + 1)

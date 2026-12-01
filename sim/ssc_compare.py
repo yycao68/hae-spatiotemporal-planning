@@ -41,7 +41,7 @@ class CountingSSC(SSCPlanner):
     """Records the status of every cycle per instance (one instance per episode).
     scenario_success no longer warms up a throw-away instance (39e4743), so every
     instance is an episode and every cycle counts; the former single-call filter
-    would now drop a genuine one-cycle episode (twelfth code review)."""
+    would now drop a genuine one-cycle episode."""
     def plan(self, *a, **k):
         lon, lat, info = super().plan(*a, **k)
         if not hasattr(self, "_statuses"):
@@ -66,7 +66,7 @@ def main():
         tot = sum(status.values())
         # 'previous' = every replay of the previous plan, incl. replays of the
         # fallback stop ('fallback_previous_stop' since b967e55, which fell into
-        # neither bucket: B / E printed 0 % instead of 48 %; sixteenth review);
+        # neither bucket: B / E printed 0 % instead of 48 %);
         # the replayed stops are also reported on their own
         r["fallback_previous_pct"] = 100.0 * (status["fallback_previous"] + status["fallback_previous_stop"]) / tot
         r["fallback_previous_stop_pct"] = 100.0 * status["fallback_previous_stop"] / tot

@@ -172,7 +172,7 @@ class _AxisBezierQP:
             l[r] = u[r] = x0[order]
         # the first velocity control point equals the entry speed, which a plan
         # accepted to tolerance can leave slightly negative: its box must admit it
-        # (fourteenth code review; the coupled QPs relax their k = 0 speed row too)
+        # (the coupled QPs relax their k = 0 speed row too)
         rows_v = self.r_v_entry
         if rows_v:
             implied = (float(x0[1]), float(x0[1]) + self.h * float(x0[2]) / (DEG - 1))
@@ -322,7 +322,7 @@ class SSCPlanner:
             return None
         # the same weights as the axis QPs and the coupled QP, incl. the jerk term
         # w_j = 0.1 (left out before 2026-11-27, so the behaviour choice did not use
-        # the objective the QPs optimised; thirteenth code review). Jerk sampled on
+        # the objective the QPs optimised). Jerk sampled on
         # the planner grid from the entry acceleration, as the coupled QP's U.
         dt = self.m.dt
         jerk_s = np.diff(np.r_[float(X0_lon[2]), lon[:, 2]]) / dt
@@ -358,7 +358,7 @@ class SSCPlanner:
                 lon, lat = kept; info["status"] = "fallback_previous"
                 if getattr(self, "_braking", False):
                     # replaying the previous fallback STOP is still that native
-                    # emergency brake (it was aeb = False; fifteenth code review)
+                    # emergency brake (it was aeb = False)
                     info.update(status="fallback_previous_stop", aeb=True)
             else:
                 lon, lat = coupled_brake(self.m, X0_lon, X0_lat)

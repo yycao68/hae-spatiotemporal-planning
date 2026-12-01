@@ -48,7 +48,7 @@ class Watched:
     def __setattr__(self, name, value):
         # the harnesses reset planner state between episodes (stagnation, last_s,
         # l1_active, aeb_latched): those writes must reach the wrapped planner, not
-        # the wrapper (twelfth code review, finding 9)
+        # the wrapper
         if name in self._OWN:
             object.__setattr__(self, name, value)
         else:
@@ -66,12 +66,12 @@ class Watched:
         x_lon, x_lat = np.asarray(X0_lon, float), np.asarray(X0_lat, float)
         if self.prev is not None and t0 <= self.prev[4]:
             self.prev = None                 # a new episode / window on a reused planner
-            self.monitor.s_peak = None      # reverse_drift is per episode (13th review)
+            self.monitor.s_peak = None      # reverse_drift is per episode
         if self.prev is not None:
             lon0, lat0, plan_lon, plan_lat, t_prev = self.prev
             self.monitor.check(lon0, lat0, x_lon, x_lat, t0 - t_prev, t0)
             # the executed state must be the previous plan's first row (it was
-            # never compared before 2026-11-27; full code review finding 11)
+            # never compared before 2026-11-27)
             if plan_lon is not None and (
                     np.max(np.abs(x_lon[:3] - plan_lon[:3])) > self.OFF_PLAN_TOL
                     or np.max(np.abs(x_lat[:3] - plan_lat[:3])) > self.OFF_PLAN_TOL):

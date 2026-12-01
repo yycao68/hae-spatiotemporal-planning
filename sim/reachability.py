@@ -39,7 +39,7 @@ FIGS = os.path.join(HERE, "figs")
 os.makedirs(FIGS, exist_ok=True)
 
 # ---- parameters (identical to the planner; see coupled_planner.py / common.py)
-# imported, not copied (thirteenth code review): the planners' stop law and margin
+# imported, not copied: the planners' stop law and margin
 import common as _common
 from planners import A_EMERGENCY as A_MIN      # emergency deceleration authority [m/s^2]
 J_E = 8.0           # emergency jerk authority (planners.brake_primitive's j_limit) [m/s^3]
@@ -119,7 +119,7 @@ def contact_unavoidable(gap, speed, accel=0.0):
     (certified_stop) uses the worst case plus the planning margin L_MARG = 6.5, so
     between the two neither a certified stop nor an unavoidable contact holds.
     (3b8feea used the worst case here, which called contact unavoidable where a
-    nominal stop avoids it; full code review 2026-11-27.)"""
+    nominal stop avoids it.)"""
     from common import LON_HALF
     return gap < best_stop_distance(speed, accel) + LON_HALF
 

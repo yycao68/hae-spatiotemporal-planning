@@ -26,7 +26,7 @@ def preserve_replay_globals(test):
     """nuplan_replay._init / set_margin rescale module globals (the margin in four
     modules, the ego half-width and lane buffer, the async escape model); restore
     them after the test so later tests do not run with nuPlan geometry (the
-    combined run was order-dependent; fourteenth code review)."""
+    combined run was order-dependent)."""
     import common, scenarios, coupled_planner, ssc_planner
     from async_coupled_planner import CoupledAsyncHAE
     saved = [(m, "LON_MARGIN", m.LON_MARGIN) for m in (common, scenarios, coupled_planner, ssc_planner)]
@@ -160,7 +160,7 @@ class CorridorBounds(unittest.TestCase):
 
     def test_reach_max_is_an_upper_bound_of_feasible_motion(self):
         # upper bound of the motions within the TIGHTENED envelope reach_max models
-        # (ceiling 3 - SOLVE_MARGIN, budget less the steering cap; 13th review)
+        # (ceiling 3 - SOLVE_MARGIN, budget less the steering cap)
         from coupled_planner import SOLVE_MARGIN, A_BUDGET, steering_caps
         a_cap = min(3.0 - SOLVE_MARGIN, float(budget_room(steering_caps(np.zeros(6), 0., 8.)[0], A_BUDGET - SOLVE_MARGIN)))
         x = np.array([0., 10., -2.])
@@ -560,7 +560,7 @@ class QPBackends(unittest.TestCase):
         big = np.full(40, 1e4)
         # the last two: a braking entry (a0 = -4 at 3 m/s) with lateral speed outside
         # and just inside the heading cone; infeasible while the heading allowance was
-        # taken against the entry speed instead of the lowest reachable one (code review)
+        # taken against the entry speed instead of the lowest reachable one
         for x0 in ([16.6, 6.8, 3.1, 0.72, 1.18, 0.], [0.1, 3.2, -0.5, 0.36, -1.23, 0.78],
                    [0., 3.0, -4.0, 0.3, 1.0, 0.], [0., 3.0, -4.0, 0.3, 0.85, 0.]):
             plans = []
@@ -610,8 +610,8 @@ class QPBackends(unittest.TestCase):
         cap, jcap = steering_caps(np.array([0., 2., 0., 0., 0., 4.9]), 0., 8.)
         self.assertGreaterEqual(cap, 4.9)
         self.assertLessEqual(jcap, 8.)
-        # floor-speed caps for every solve (the plan may slow within the horizon;
-        # full code review 2026-11-27, finding 7): no growth with the entry speed
+        # floor-speed caps for every solve (the plan may slow within the horizon):
+        # no growth with the entry speed
         slow, _ = steering_caps(np.array([0., 1., 0., 0., 0., 0.]), 0., 8.)
         fast, fast_j = steering_caps(np.array([0., 20., 0., 0., 0., 0.]), 20., 8.)
         self.assertEqual(slow, fast)
@@ -1133,7 +1133,7 @@ class ReviewSmallFixes(unittest.TestCase):
         self.assertNotIn("shared_budget_brake", nuplan_analysis.FEASIBLE)
 
     def test_decoupled_brake_through_settle_or_brake_is_an_intervention(self):
-        # twelfth review: a coupled_brake stop after a feasible speed QP was labelled
+        # a coupled_brake stop after a feasible speed QP was labelled
         # 'optimal_shared_budget' (feasible) with aeb = False
         from planners import DecoupledBaseline
         p = DecoupledBaseline(MODEL)
@@ -1190,7 +1190,7 @@ class FifteenthReviewFixes(unittest.TestCase):
             _, _, first = p.plan(scn, np.array([0., 10., 0.]), np.zeros(3), 0.)
             _, _, second = p.plan(scn, p.prev[0][0], p.prev[1][0], .2)
         self.assertEqual(first["status"], "fallback_stop")
-        self.assertEqual(second["status"], "fallback_previous_stop")    # unconditional (16th review)
+        self.assertEqual(second["status"], "fallback_previous_stop")    # unconditional
         self.assertTrue(second["aeb"])
 
     def test_standing_l4_relaunches_the_oracle_only_every_few_cycles(self):
@@ -1277,7 +1277,7 @@ class FourteenthReviewFixes(unittest.TestCase):
         with patch.object(coupled_planner.DirectCoupledOSQP, "_backstop_problem") as build:
             CoupledAsyncHAE(MODEL)
         # the oracle's QP prepares one; the primary's must not (vacuous before:
-        # _bk stays None after construction either way; sixteenth review)
+        # _bk stays None after construction either way)
         self.assertEqual(build.call_count, 1)
 
 
@@ -1328,7 +1328,7 @@ class SweptFollowerBound(unittest.TestCase):
         self.assertGreater(h.s_lb[0], -100.)                               # the follower's bound
 
     def test_follower_entering_the_lane_late_is_frozen_at_its_t0_station(self):
-        # fourteenth review: a faster adjacent follower entering the ego-lane test at
+        # a faster adjacent follower entering the ego-lane test at
         # a late step became a wall ~60 m ahead of the ego from step 0
         follower = Obstacle(-10., 20., ADJ_LANE, t_cut=5., lane1=EGO_LANE)
         scn = Scenario("swept", 0., 10., [follower], False)
@@ -1462,7 +1462,7 @@ class LatencyWarmup(unittest.TestCase):
 
 class ExecutedJerkMetric(unittest.TestCase):
     def test_peak_jerk_is_not_capped_by_a_rate_limit(self):
-        # full code review 2026-11-27, finding 3: the recorded acceleration was
+        # the recorded acceleration was
         # rate-limited to 8, so an executed -5 step read as jerk 8
         from benchmark import rollout
         def plan(scn, lon, lat, t):
@@ -1503,7 +1503,7 @@ class NuplanEscapeTiming(unittest.TestCase):
 
 class CoupledCostIndexing(unittest.TestCase):
     """Tracking / HAE costs on the predicted states X[:, 1..N], like the corridor
-    rows (code review 2026-11-27: X[:, 0] was penalized and X[:, N] untracked)."""
+    rows (X[:, 0] was penalized and X[:, N] untracked)."""
 
     def test_direct_backend_tracks_the_predicted_states(self):
         from coupled_planner import DirectCoupledOSQP
@@ -1529,7 +1529,7 @@ class CoupledCostIndexing(unittest.TestCase):
 
 class CoupledBrakeStoppingDistance(unittest.TestCase):
     """L4 never gives up stopping distance for the heading bound or lateral
-    continuity (code review 2026-11-27: a reduced-braking variant stopped up to
+    continuity (a reduced-braking variant stopped up to
     48 m later, or not at all within the horizon, and was reverted)."""
 
     def test_random_entries_stop_close_to_the_straight_line_stop(self):

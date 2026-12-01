@@ -111,7 +111,7 @@ def _planner_class(variant: str, qp_limits: Optional[dict] = None):
     and L1 solves); self.qp keeps the default limits for L2 (merge_topology) and
     L3 (the emergency solve). Before, the limits were put into QP_KW, i.e. into
     the one QP every level solves, so an L3 stop could ramp only at the comfort
-    jerk (code review 2026-11-28)."""
+    jerk."""
     import inspect
     from coupled_planner import CoupledSingleStage, CoupledSingleStageHAE, make_qp
     from async_coupled_planner import CoupledAsyncHAE
@@ -277,7 +277,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         # adjacent lane at -l; mirror when it is on the left, as the replay does)
         # the same look-ahead as _allow_lc (from the desired speed, not the start
         # speed: from rest the side was chosen on 40 m and could be one whose lane
-        # ends just after, which then never allowed a lane change; code review)
+        # ends just after, which then never allowed a lane change)
         s_need = self._s_need(self._v_des(ego, current_input, 0.0))
         cov = {k: self._adjacent_fraction(0.0, s_need, k) for k in (+1, -1)}
         side = max(cov, key=lambda k: (cov[k], -k))
@@ -502,8 +502,8 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         # primary-loop latency: building the view plus the planner's own cycle time,
         # which for the asynchronous schedule excludes the off-loop escape solve
         # (CoupledAsyncHAE subtracts it as background_ms, as in nuplan_replay.py).
-        # Timing the whole call counted that solve in the primary loop for async HAE
-        # (code review 2026-11-29); call_ms covers view + inner plan, including escape.
+        # Timing the whole call counted that solve in the primary loop for async HAE;
+        # call_ms covers view + inner plan, including escape.
         toc = time.perf_counter()
         plan_ms = info.get("latency_ms", (toc - t_view) * 1e3)
         self.stats["latency_ms"].append((t_view - tic) * 1e3 + float(plan_ms))

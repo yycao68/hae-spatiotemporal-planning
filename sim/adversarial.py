@@ -96,7 +96,7 @@ def run(scn, reveal=None, event_t=0.0, *, planner_cls=None):
         max_lat = max(max_lat, info["latency_ms"])
         # escape launch cycle: report the MEASURED off-loop solve time (oracle_ms);
         # escape_ms is the delay model that sets the hold (fixed 100 ms by default),
-        # so reporting it made the t_esc column a constant (thirteenth code review)
+        # so reporting it made the t_esc column a constant
         if info.get("escape_ms", 0.0) > 0.0 and trig is None:
             gap = lead_gap(scn, X_lon[0], X_lat[0], t)
             # (step, measured t_esc, gap, v, hold window the planner applies: the

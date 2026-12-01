@@ -147,7 +147,7 @@ def hold_acceleration(lon_start, lat_start, dt):
                     max(0., speed + moving * accel), 0. if moving < dt else accel])
     if moving < dt:
         # the vehicle stops inside the step: no lateral motion at rest (it slid
-        # sideways at standstill before 2026-11-27; full code review finding 13).
+        # sideways at standstill before 2026-11-27).
         # Lateral integrates while moving, then holds.
         lat = np.array([offset + moving * (lateral_speed + .5 * moving * lateral_accel), 0., 0.])
     else:
@@ -246,7 +246,7 @@ def peak_jerk(accel: np.ndarray, dt: float, speed=None) -> float:
     vehicle comes to rest is excluded: the brake laws end a stop inside a step with
     a = 0 at standstill (the invariant checker exempts the same step), which is not
     a commanded jerk. The one comfort definition of every harness (synthetic,
-    nuPlan, bicycle; full code review 2026-11-27)."""
+    nuPlan, bicycle)."""
     a = np.asarray(accel, float)
     if len(a) < 2:
         return 0.0

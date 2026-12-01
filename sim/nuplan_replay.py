@@ -401,7 +401,7 @@ def axial_median(yaw, directed=False):
     """Axial (mod pi) median of a yaw series: robust to single-frame 180 deg label
     jumps. directed=True resolves the pi ambiguity by the MAJORITY of the frames
     (median cos(yaw - axis)), not by the latest frame, which a single flipped
-    label would otherwise turn by pi (full code review 2026-11-27: a moving
+    label would otherwise turn by pi (a moving
     follower became a non-follower)."""
     yaw = np.asarray(yaw, float)
     axis = np.angle(np.median(np.cos(2 * yaw)) + 1j * np.median(np.sin(2 * yaw))) / 2
@@ -460,7 +460,7 @@ class Predicted:
             return self.s0 + v0 * ts + 0.5 * a * ts ** 2 - self.sh, l, 0.0
         # the cap limits only the INCREASE: an agent already above V_CAP keeps its
         # observed speed (it was predicted at exactly 25 m/s from tau = 0 when its
-        # fitted a had the sign of v0, but uncapped otherwise; sixteenth review)
+        # fitted a had the sign of v0, but uncapped otherwise)
         vmax = max(self.V_CAP, abs(v0))
         cap = np.copysign(vmax, a) if a else 0.0
         if a and abs(v0 + a * tau) > vmax and (v0 + a * tau) * a > 0:
@@ -540,7 +540,7 @@ class ReplayScenario(Scenario):
         # axial (mod pi) median of the yaw OBSERVED over the last HEADING_WIN s, so a
         # single-frame label jump (a parked van labelled at 45 deg for one frame)
         # does not rotate the planner's box into the ego lane; past frames only.
-        # Before 2026-11-27 the raw per-frame yaw was used (full code review 8).
+        # Before 2026-11-27 the raw per-frame yaw was used.
         first = int(np.searchsorted(a.t, a.t[sample] - HEADING_WIN - 1e-9))
         yaw = np.asarray(a.observed_yaw[first:sample + 1], float)
         heading = axial_median(yaw, directed=True)
@@ -584,7 +584,7 @@ class ReplayScenario(Scenario):
                     # a static category is predicted to stay. Not the motion-based
                     # `static` flag: it is computed over the whole window incl. the
                     # future (a queued car that pulls away late would be predicted at
-                    # rest while moving; code review 2026-11-27)
+                    # rest while moving)
                     v0 = a0 = ld = 0.0
                 dpsi = self._rel_heading(a, s0, t)
                 p = Predicted(s0, v0, a0, l0, ld, a.L, stamp, a.W, dpsi)
@@ -893,7 +893,7 @@ def replay(planner, scn, meta):
         def counted_solve(*a, **k):
             res = orig_solve(*a, **k)
             # an OSQP result; with QP_BACKEND = 'cvxpy' prob is a cvxpy Problem
-            # whose solve returns a float (AttributeError before; 13th review)
+            # whose solve returns a float (AttributeError before)
             info = getattr(res, "info", None)
             it_acc[0] += int(getattr(info, "iter", 0)) if info is not None else 0
             return res
@@ -903,7 +903,7 @@ def replay(planner, scn, meta):
     # only for planners that compile on their first solve (FIRST_SOLVE_COMPILES:
     # the CVXPY AxisQP decoupled baseline). For the others it is a real, often the
     # hardest, cycle; dropping it for every planner biased their tails low
-    # (thirteenth code review; d915a93 fixed only the synthetic harness).
+    # (d915a93 fixed only the synthetic harness).
     skip = 1 if getattr(planner, "FIRST_SOLVE_COMPILES", False) else 0
     for cycle_index in range(n):
         Xp, Lp = X_lon.copy(), X_lat.copy()
@@ -1111,8 +1111,7 @@ def _init(cfg):
     # async HAE's escape delay: a fixed model (default 100 ms) so that the safety
     # matrix does not depend on machine load (9 workers, the other machine, the
     # backstop solver); escape_ms = 0 restores the measured wall-clock time. The
-    # reported latencies are wall-clock either way (user's choice 2026-11-27, full
-    # code review finding 2).
+    # reported latencies are wall-clock either way.
     from async_coupled_planner import CoupledAsyncHAE
     escape_ms = float(cfg.get("escape_ms", ESCAPE_MS_DEFAULT))
     CoupledAsyncHAE.ESCAPE_MS = escape_ms if escape_ms > 0 else None

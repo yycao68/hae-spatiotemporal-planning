@@ -2,7 +2,7 @@
 
 Every harness step goes from the state (lon0, lat0) to the executed state
 (lon1, lat1) = (s, v, a) per axis after dt. These checks catch the classes of
-defects that several review rounds found only by reading code: a state that
+defects that were found only by reading code: a state that
 jumps (lateral motion erased, an initial state rewritten), reversing, a budget
 overrun, an acceleration step beyond the emergency jerk, a heading beyond the
 kinematic bound. They do not change any planner behaviour.

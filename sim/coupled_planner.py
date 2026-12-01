@@ -97,7 +97,7 @@ def steering_caps(x0_6, ref_v, jl_nominal, *, amin=None, j_max=None, dt=None, fi
     # envelope max(cap, |a_l0| - j * dt * k) (k = 0 holds the entry), not by raising
     # the cap: since the cap became constant (83704eb), max(cap, |a_l0|) here lifted
     # the bound to the entry value for the WHOLE horizon (entry 7 -> 7 at all 41
-    # states; full code review 2026-11-27).
+    # states).
     return float(alat_cap), float(jlat_cap)
 
 
@@ -246,7 +246,7 @@ def lateral_entry_rows(x0_6, lat_cap, jlat_cap, dt, N, floor=None, j_max=5.0):
     The heading rows bind HEADING_TAN * v_s(k), and v_s may fall while the
     lateral speed is still being braked: a braking entry (a0 = -4 at 3 m/s) with
     lateral speed near the cone stayed infeasible when the allowance was taken
-    against the entry speed (code review 2026-11-28). The allowance is therefore
+    against the entry speed. The allowance is therefore
     taken against the LOWEST longitudinal speed reachable at step k (braking with
     jerk j_max down to the acceleration floor `floor`, the solve's lower
     acceleration rows), for every entry."""
@@ -407,7 +407,7 @@ class CoupledQP:
 
         # speed limits on the PREDICTED states: X[1, 0] is the fixed entry, which a
         # plan accepted to ROLLOUT_TOL can leave at v = -3e-3; binding it made the
-        # next QP infeasible by construction (fourteenth code review). The speed
+        # next QP infeasible by construction. The speed
         # rows are NOT solved tightened like the accel rows (SOLVE_MARGIN): v >= eps
         # would forbid standing still, so the entry relaxation is the fix.
         cons = [self.X[:, 0] == self.x0, self.X[1, 1:] >= 0., self.X[1, 1:] <= v_max,
@@ -423,7 +423,7 @@ class CoupledQP:
             # DPP-safe tracking: square(var) - 2*param*var (drop param^2 constant).
             # On the PREDICTED states X[:, 1..N], like the corridor rows: before
             # 2026-11-27 the fixed X[:, 0] was penalized and X[:, N] untracked
-            # (the last jerk was free of any tracking term; code review).
+            # (the last jerk was free of any tracking term).
             target_v = self.ref_v if ref_rise is None else self.ref_v[k]
             cost += self.w(w_v) * (cp.square(self.X[1, k + 1]) - 2 * target_v * self.X[1, k + 1])
             cost += w_l * (cp.square(self.X[3, k + 1]) - 2 * self.l_tgt[k] * self.X[3, k + 1])
@@ -458,12 +458,12 @@ class CoupledQP:
         # The exact solver gets its OWN Problem over the same variables, parameters
         # and constraints: CVXPY keeps one compiled chain per problem, so switching
         # one problem between OSQP and Clarabel re-canonicalized on every switch
-        # (~0.2 s each way, inside the cycle; fourteenth code review).
+        # (~0.2 s each way, inside the cycle).
         self.prob_exact = cp.Problem(cp.Minimize(cost), cons)
         self.osqp_max_iter = 6000
         if warm_exact:
             # the planner's OWN QP on the cvxpy backend: compile the exact chain now,
-            # not in the first planning cycle that needs it (fifteenth review)
+            # not in the first planning cycle that needs it
             free = np.full(N, 1e4)
             self.solve(np.array([0., 10., 0., 0., 0., 0.]), -free, free, 0., 10., exact_only=True)
 
@@ -829,8 +829,7 @@ class DirectCoupledOSQP:
             q[self.iq_sig] = self.w_slack
         l, u = self.l, self.u
         l[self.r_init:self.r_init + 6] = x0_6; u[self.r_init:self.r_init + 6] = x0_6
-        # the fixed entry speed may be the -3e-3 an accepted plan left (fourteenth
-        # code review: 0 <= v at k = 0 made the next QP infeasible by construction)
+        # the fixed entry speed may be the -3e-3 an accepted plan left (0 <= v at k = 0 made the next QP infeasible by construction)
         l[self.r_speed0] = min(0.0, float(x0_6[1])); u[self.r_speed0] = max(self.v_max, float(x0_6[1]))
         lower, upper = first_jerk_bounds(x0_6[2], self.m.dt, self.j_max, sharp_braking)
         l[self.r_first_lon_jerk], u[self.r_first_lon_jerk] = lower, upper
@@ -904,7 +903,7 @@ class DirectCoupledOSQP:
         """The process-wide cached exact problem, built AND compiled on first use
         (a throw-away solve: CVXPY canonicalizes on the first solve of a problem,
         ~0.2 s). Called from __init__, so that one-time cost is not charged to the
-        planning cycle that first needs the backstop (thirteenth code review: it
+        planning cycle that first needs the backstop (it
         inflated the synchronous planners' latency max / p99 on nuPlan)."""
         # keyed by horizon, step and weights, not id(model): a new model per log or
         # table cell rebuilt (~1 s) and kept another problem (2026-11-26)
@@ -933,7 +932,7 @@ class DirectCoupledOSQP:
             bk.prob_exact._solver_cache = {}  # the backstop only solves prob_exact
             self._bk = bk
         # straight to the exact solver: the CVXPY-OSQP stage re-ran the QP the
-        # direct OSQP fast path had just failed (fourteenth code review)
+        # direct OSQP fast path had just failed
         self._bk.alat_offset = self.alat_offset       # the same centripetal offsets
         # one exact solve at the caller's first lateral jerk fraction: the steering
         # retry loop is this solver's (steering_checked on solve); the backstop's own
@@ -1212,7 +1211,7 @@ class CoupledSingleStage:
             # settle_or_brake falls through to coupled_brake when no lateral ramp
             # keeps the budget against the held acceleration: that is a maximum
             # brake of both axes, reported as such (it was 'infeasible' with
-            # aeb = False -- the decoupled mislabel of 2da7978; thirteenth review)
+            # aeb = False -- the decoupled mislabel of 2da7978)
             braked = lon_traj is not coast
         else:
             lon_traj, lat_traj = _split(X)
@@ -1278,7 +1277,7 @@ class CoupledSingleStageHAE(CoupledSingleStage):
             if X is not None:
                 return h3, X, 'aeb_qp' if st == 'aeb_qp' else 'l3_emergency', 3
         # the corridor for the L4 / failure return only (it was built on every L3
-        # cycle too; thirteenth code review)
+        # cycle too)
         homo = build(None)
         # L4: deterministic minimum-risk stop (longitudinal), hold lateral
         if self.max_escape_level >= 4:
@@ -1483,7 +1482,7 @@ class CoupledSoftConstrained(CoupledSingleStage):
 
     def __init__(self, model, v_des=16.7):
         # the base constructor builds the QP from QP_KW (it built a k_hard = 10 QP
-        # that was then discarded; fifteenth code review)
+        # that was then discarded)
         super().__init__(model, v_des)
 
 

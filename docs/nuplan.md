@@ -139,7 +139,7 @@ The same command runs `hae_planner`, `async_hae_planner`, `no_hae_planner` and `
 
 ## Opt-in experiments
 
-All of these are off by default; the defaults reproduce every result in RESULTS.md and the paper. Outcomes are
+All of these are off by default; the defaults reproduce every result in RESULTS.md. Outcomes are
 summarized in [RESULTS.md, section 8](../RESULTS.md#8-opt-in-experiments-off-by-default). Each trial script
 freezes its configuration, source digest, scenario IDs and log split in a manifest before running; use a new
 output directory for every run.

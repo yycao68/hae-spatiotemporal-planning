@@ -42,8 +42,7 @@ class CoupledAsyncHAE:
     name = "Coupled QP + async HAE"
     use_hae = True
     # Escape delay model (ms): fixed by default so that results do not depend on
-    # machine load (nuPlan, synthetic tables, adversarial; full code review
-    # 2026-11-27, finding 2 / 6); None: the measured wall-clock time of the oracle.
+    # machine load (nuPlan, synthetic tables, adversarial); None: the measured wall-clock time of the oracle.
     ESCAPE_MS = 100.0
     CLEAR_CYCLES = 5        # consecutive nominal-feasible cycles before leaving L1 / L2
     CLEAR_CYCLES_L3 = 1     # ... before leaving L3 (no hysteresis; see _plan)
@@ -67,7 +66,7 @@ class CoupledAsyncHAE:
             self.qp.prob.update_settings(max_iter=self.PRIMARY_ITERS)
         else:
             self.qp.osqp_max_iter = self.PRIMARY_ITERS
-        # the cvxpy backend compiles on its first solve (fifteenth code review: only
+        # the cvxpy backend compiles on its first solve (only
         # CoupledSingleStage had the flag, so that cycle stayed in the async latency)
         self.FIRST_SOLVE_COMPILES = isinstance(self.qp, _cp.CoupledQP)
         # off-loop oracle: the synchronous stack, used only to DETERMINE which
@@ -146,7 +145,7 @@ class CoupledAsyncHAE:
 
     def _brake(self, X0_lon, X0_lat):
         # provenance stored with the plan, not inferred from a status string: any
-        # path that executes the coupled brake marks this cycle (sixteenth review)
+        # path that executes the coupled brake marks this cycle
         self._brake_cycle = getattr(self, "_cycle", 0)
         return coupled_brake(self.m, X0_lon, X0_lat)
 
@@ -191,8 +190,8 @@ class CoupledAsyncHAE:
         lon, lat, info = self._plan(scn, X0_lon, X0_lat, t0)
         # a 'hold_prev' that replays a BRAKE plan (from hold_brake / escape_brake /
         # an L4 stop) is a brake-hold too: it was counted as a plan continuation
-        # (hold_brake = False), so hold_brake_cycle_frac under-reported braking
-        # (fifteenth code review). Whether the executed plan is a brake is tracked
+        # (hold_brake = False), so hold_brake_cycle_frac under-reported braking.
+        # Whether the executed plan is a brake is tracked
         # where the brake is computed (_brake), not from status names.
         braked_now = getattr(self, "_brake_cycle", None) == self._cycle
         if info.get("status") == "hold_prev" and getattr(self, "_braking", False):
@@ -288,7 +287,7 @@ class CoupledAsyncHAE:
                         # execute the feasible NOMINAL plan in the exit cycle (as
                         # the L4 exit above and synchronous HAE do); it executed
                         # this cycle's escape-mode plan, one more L3 step at up to
-                        # -8 (thirteenth code review)
+                        # -8
                         lon, lat = self._issue_solution(Xn)
                         self.last_lon, self.last_lat = lon, lat
                         info.update(mode=0, escaped=False, escape_level=0)
@@ -305,15 +304,14 @@ class CoupledAsyncHAE:
         # Standing still in L4 the oracle was relaunched every other cycle although
         # nothing changes (adversarial G2: hold_brake / escape_brake alternated at
         # v = 0 to the end, each relaunch an oracle solve and possibly its exact
-        # backstop, inflating the backstop share; fifteenth code review). At
+        # backstop, inflating the backstop share). At
         # standstill in L4 it is relaunched every L4_RELAUNCH cycles only.
         standing_l4 = self.mode == 4 and float(X0_lon[1]) <= 0.0
         self.l4_wait = (self.l4_wait - 1) if standing_l4 and getattr(self, "l4_wait", 0) > 0 else 0
         if self.escape_left <= 0 and self.pending_mode is None and standing_l4 and self.l4_wait > 0:
             # between oracle relaunches still try the fast L2 / L3 solves, so an
             # opening adjacent lane or a changed prediction is taken at once (as the
-            # synchronous ladder does) rather than up to 4 cycles later (sixteenth
-            # code review); only if neither is feasible, keep braking
+            # synchronous ladder does) rather than up to 4 cycles later; only if neither is feasible, keep braking
             for mode in ((2, 3) if getattr(scn, "allow_lane_change", False) else (3,)):
                 Xm, bm = self._fast_solve(scn, X0_lon, t0, x6, mode, v_des)
                 if Xm is not None and not bm:
@@ -343,7 +341,7 @@ class CoupledAsyncHAE:
             info['background_ms'] = escape_ms
             # the MEASURED off-loop solve time, kept for reporting (background_ms
             # is removed from the primary latency in plan(); escape_ms below may be
-            # the fixed ESCAPE_MS model; thirteenth code review)
+            # the fixed ESCAPE_MS model)
             info['oracle_ms'] = escape_ms
             if self.ESCAPE_MS is not None:             # deterministic latency model
                 escape_ms = float(self.ESCAPE_MS)
@@ -369,7 +367,7 @@ class CoupledAsyncHAE:
             if self.mode == 0:
                 # +1: the counter is decremented at the top of the next cycle,
                 # before the relaunch test, so COOLDOWN cycles are suppressed (it
-                # was COOLDOWN - 1 = 4; thirteenth code review)
+                # was COOLDOWN - 1 = 4)
                 self.cooldown = self.COOLDOWN + 1
             X, brake_flag = self._fast_solve(scn, X0_lon, t0, x6, self.mode, v_des)
             info.update(mode=self.mode, escape_level=self.mode, escaped=self.mode > 0, escape_ms=escape_ms)
