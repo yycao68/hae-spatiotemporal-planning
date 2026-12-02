@@ -44,6 +44,43 @@ target_include_directories(hae_qp PUBLIC include)
 target_link_libraries(hae_qp PUBLIC ${HAE_OSQP_TARGET})
 target_compile_options(hae_qp PRIVATE ${HAE_FLAGS})
 
+# The exact backstop (coupled_planner.CoupledQP.prob_exact) on Clarabel 0.11.1, the
+# version the Python clarabel package has. Clarabel is Rust: its C interface
+# (Clarabel.cpp) is built with cargo. Without it a failed fast solve that requests
+# the backstop returns NeedsBackstop.
+find_program(CARGO cargo)
+if(CARGO)
+  set(HAE_CLARABEL_DEFAULT ON)
+else()
+  set(HAE_CLARABEL_DEFAULT OFF)
+endif()
+option(HAE_CLARABEL "Build the exact backstop on Clarabel (needs cargo)" ${HAE_CLARABEL_DEFAULT})
+if(HAE_CLARABEL)
+  include(FetchContent)
+  FetchContent_Declare(clarabel_cpp GIT_REPOSITORY https://github.com/oxfordcontrol/Clarabel.cpp.git
+                       GIT_TAG v0.11.1 GIT_SHALLOW TRUE GIT_SUBMODULES "Clarabel.rs")
+  FetchContent_GetProperties(clarabel_cpp)
+  if(NOT clarabel_cpp_POPULATED)
+    FetchContent_Populate(clarabel_cpp)
+  endif()
+  set(HAE_CLARABEL_TARGET_DIR ${CMAKE_BINARY_DIR}/clarabel-cargo)
+  set(HAE_CLARABEL_LIB ${HAE_CLARABEL_TARGET_DIR}/release/${CMAKE_STATIC_LIBRARY_PREFIX}clarabel_c${CMAKE_STATIC_LIBRARY_SUFFIX})
+  add_custom_command(OUTPUT ${HAE_CLARABEL_LIB}
+                     COMMAND ${CMAKE_COMMAND} -E env CARGO_TARGET_DIR=${HAE_CLARABEL_TARGET_DIR}
+                             ${CARGO} build --release --manifest-path ${clarabel_cpp_SOURCE_DIR}/rust_wrapper/Cargo.toml
+                     COMMENT "Building Clarabel (cargo)" VERBATIM)
+  add_custom_target(clarabel_cargo DEPENDS ${HAE_CLARABEL_LIB})
+  add_library(clarabel_c STATIC IMPORTED GLOBAL)
+  set_target_properties(clarabel_c PROPERTIES IMPORTED_LOCATION ${HAE_CLARABEL_LIB}
+                        INTERFACE_INCLUDE_DIRECTORIES ${clarabel_cpp_SOURCE_DIR}/include)
+  add_dependencies(clarabel_c clarabel_cargo)
+  if(UNIX AND NOT APPLE)
+    set_property(TARGET clarabel_c PROPERTY INTERFACE_LINK_LIBRARIES pthread dl m)
+  endif()
+  target_link_libraries(hae_qp PUBLIC clarabel_c)
+  target_compile_definitions(hae_qp PUBLIC HAE_HAVE_CLARABEL=1)
+endif()
+
 add_executable(qp_parity tests/qp_parity.cpp)
 target_link_libraries(qp_parity PRIVATE hae_qp)
 target_compile_options(qp_parity PRIVATE ${HAE_FLAGS})
@@ -64,15 +101,26 @@ target_include_directories(hae_async_loop PUBLIC include)
 target_link_libraries(hae_async_loop PUBLIC hae_primary)
 target_compile_options(hae_async_loop PRIVATE ${HAE_FLAGS})
 
+# The escape ladder (CoupledSingleStageHAE.plan up to its plan and level)
+add_library(hae_ladder src/ladder.cpp)
+target_include_directories(hae_ladder PUBLIC include)
+target_link_libraries(hae_ladder PUBLIC hae_async_loop)
+target_compile_options(hae_ladder PRIVATE ${HAE_FLAGS})
+
+add_executable(ladder_parity tests/ladder_parity.cpp)
+target_link_libraries(ladder_parity PRIVATE hae_ladder)
+target_compile_options(ladder_parity PRIVATE ${HAE_FLAGS})
+
 add_executable(cycle_parity tests/cycle_parity.cpp)
-target_link_libraries(cycle_parity PRIVATE hae_async_loop)
+target_link_libraries(cycle_parity PRIVATE hae_ladder)
 target_compile_options(cycle_parity PRIVATE ${HAE_FLAGS})
+
 
 # Python binding for closed-loop runs in the nuPlan replay (sim/latency/cpp_planner.py)
 option(HAE_PYTHON "Build the hae_cpp Python module (needs pybind11)" OFF)
 if(HAE_PYTHON)
   set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-  set_target_properties(hae_corridor hae_qp hae_primary hae_async_loop PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  set_target_properties(hae_corridor hae_qp hae_primary hae_async_loop hae_ladder PROPERTIES POSITION_INDEPENDENT_CODE ON)
   if(TARGET osqpstatic)
     set_target_properties(osqpstatic PROPERTIES POSITION_INDEPENDENT_CODE ON)
   endif()
@@ -81,6 +129,6 @@ if(HAE_PYTHON)
                   OUTPUT_STRIP_TRAILING_WHITESPACE)
   find_package(pybind11 CONFIG REQUIRED)
   pybind11_add_module(hae_cpp python/hae_cpp.cpp)
-  target_link_libraries(hae_cpp PRIVATE hae_async_loop)
+  target_link_libraries(hae_cpp PRIVATE hae_ladder)
   target_compile_options(hae_cpp PRIVATE ${HAE_FLAGS})
 endif()

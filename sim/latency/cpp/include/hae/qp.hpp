@@ -58,6 +58,8 @@ struct SolveResult {
     FastStatus status = FastStatus::InfeasibleFast;
     bool prechecked_out = false;         // rejected before OSQP (inverted rows or unreachable corridor)
     bool budget_out = false;             // not solved: the cycle's iteration budget is spent
+    bool exact = false;                  // the exact backstop (Clarabel) ran
+    std::string status_text;             // Python's status string (optimal, optimal_clarabel, infeasible_fast, ...)
     long long osqp_status = 0, osqp_iter = 0;
     double osqp_ns = 0;                  // time in osqp_update_data_vec + osqp_solve
     std::vector<double> X;               // 6 x (N+1), row-major (state d, step k) when Optimal
@@ -103,6 +105,7 @@ private:
     void apply_rows(std::vector<double>& l, std::vector<double>& u, const std::vector<double>* bounds) const;
     void rollout(std::vector<double>& z, const double* x0, const std::vector<double>& s_lb,
                  const std::vector<double>& s_ub) const;
+    bool exact_solve(std::vector<double>& z, std::string& status) const;
     bool residual_ok(const std::vector<double>& z, const std::vector<double>& s_lb,
                      const std::vector<double>& s_ub, const std::vector<double>* true_rows) const;
 

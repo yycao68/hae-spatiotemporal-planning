@@ -108,7 +108,7 @@ FastSolver::Footprint FastSolver::footprint_consistent(const PlanningView& v, do
                                                        double rear_l, const double x6[6], double l_target,
                                                        double ref_v, double amin, const std::vector<double>& c_hae,
                                                        bool check_forward_aeb,
-                                                       const std::vector<double>& alat_offset) {
+                                                       const std::vector<double>& alat_offset, bool backstop) {
     const QPConfig& cfg = qp_.config();
     Footprint out;
     Corridor homo = build(v, ego_s, t0, L, current_lane, std::nullopt, reach, rear_l, nullptr);
@@ -144,7 +144,7 @@ FastSolver::Footprint FastSolver::footprint_consistent(const PlanningView& v, do
         r.sharp_braking = sharp;
         r.alat_offset = alat_offset;
         std::string st;
-        SolveResult res = qp_.solve(r, false, &st);
+        SolveResult res = qp_.solve(r, backstop, &st);
         if (res.status != FastStatus::Optimal) {
             out.homo = homo;
             out.status = st;
@@ -169,7 +169,7 @@ FastSolver::Footprint FastSolver::footprint_consistent(const PlanningView& v, do
 // coupled_planner.merge_topology (backstop off)
 std::optional<std::vector<double>> FastSolver::merge_topology(const PlanningView& v, double ego_s, double t0,
                                                               const double x6[6], double target, double ref_v,
-                                                              const std::vector<double>& alat_offset) {
+                                                              const std::vector<double>& alat_offset, bool backstop) {
     const QPConfig& cfg = qp_.config();
     const int N = cfg.N, K = N + 1;
     const double l_now = x6[3];
@@ -189,7 +189,7 @@ std::optional<std::vector<double>> FastSolver::merge_topology(const PlanningView
         r.ref_v = std::max(5.0, ref_v);
         if (homo.s_lb_hard) r.s_lb_hard = *homo.s_lb_hard;
         r.alat_offset = alat_offset;
-        SolveResult res = qp_.solve(r, false);
+        SolveResult res = qp_.solve(r, backstop);
         if (res.status != FastStatus::Optimal) return std::nullopt;
         const std::vector<double> lat = lateral_path(res.X, N);
         Corridor h_fp = build(v, ego_s, t0, target, cur, m, reach, l_now, &lat);
@@ -225,7 +225,7 @@ FastSolveResult FastSolver::fast_solve(const PlanningView& v, const double x6[6]
         std::optional<std::vector<double>> best;
         double best_score = 0;
         for (double target : {-cc_.lane_width, EGO_LANE}) {
-            auto X = merge_topology(v, ego_s, t0, x6, target, v_des, alat_offset);
+            auto X = merge_topology(v, ego_s, t0, x6, target, v_des, alat_offset, false);
             if (X) {
                 const double score = (*X)[1 * K + std::min(14, cfg.N)];
                 if (!best || score > best_score) {
@@ -246,7 +246,7 @@ FastSolveResult FastSolver::fast_solve(const PlanningView& v, const double x6[6]
     if (mode == 3) {   // emergency: the lane the ego is in
         const double cur = nearest_lane(x6[3]);
         Footprint f = footprint_consistent(v, ego_s, t0, cur, corridor_lane(x6[3], cur), reach, rear_l, x6, cur,
-                                           ref_v, amin, {}, hae_.sharp_aeb, alat_offset);
+                                           ref_v, amin, {}, hae_.sharp_aeb, alat_offset, false);
         out.X = f.X;
         out.sharp = f.status == "aeb_qp";
         return out;
@@ -261,7 +261,7 @@ FastSolveResult FastSolver::fast_solve(const PlanningView& v, const double x6[6]
     double best_obj = 0;
     for (double L : lanes) {
         Footprint f = footprint_consistent(v, ego_s, t0, L, corridor_lane(x6[3], L), reach, rear_l, x6, L, ref_v,
-                                           amin, c_hae, false, alat_offset);
+                                           amin, c_hae, false, alat_offset, false);
         if (f.X) {
             const double obj = f.obj;
             if (!best || obj < best_obj) {

@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-#include "hae/async_loop.hpp"
+#include "hae/ladder.hpp"
 
 namespace {
 
@@ -50,9 +50,15 @@ double pct(std::vector<double> v, double q) {
 
 int main(int argc, char** argv) {
     if (argc < 2) {
-        std::cerr << "usage: cycle_parity <cases.txt>\n";
+        std::cerr << "usage: cycle_parity <cases.txt> [--ladder]\n";
         return 2;
     }
+    // --ladder: the escape level comes from the C++ ladder (EscapeLadder) instead of
+    // the recorded Python one; every launch is checked against the recorded level
+    const bool use_ladder = argc > 2 && std::string(argv[2]) == "--ladder";
+    std::unique_ptr<hae::EscapeLadder> ladder;
+    long long ladder_calls = 0, ladder_same = 0;
+    std::vector<double> ladder_ns;
     std::ifstream in(argv[1]);
     if (!in) fail("cannot open cases");
     hae::CorridorConstants cc;
@@ -98,6 +104,14 @@ int main(int argc, char** argv) {
             expect(in, "KA");
             std::vector<double> kappa = read_vec(in, nref);
             loop.reset(new hae::AsyncPrimaryLoop(cfg, qc, cc, hp, lp, v_des, ref_s, kappa));
+            if (use_ladder) {
+                hae::QPConfig lcfg = cfg;
+                lcfg.max_iter = 6000;              // the ladder's QP: the synchronous planner's cap
+                hae::LadderParams ld;              // the class defaults; the shared ones from KL
+                ld.stall_v = lp.stall_v, ld.clear_range = lp.clear_range, ld.clear_lat = lp.clear_lat;
+                ld.l2_ratio = lp.l2_ratio, ld.centripetal_max = lp.centripetal_max;
+                ladder.reset(new hae::EscapeLadder(lcfg, qc, cc, hp, ld, v_des, ref_s, kappa));
+            }
             bad_windows += window_bad;
             window_bad = false;
             ++windows;
@@ -133,9 +147,17 @@ int main(int argc, char** argv) {
         const auto ta = std::chrono::steady_clock::now();
         const hae::LoopOutput o = loop->plan(li, [&]() {
             asked = true;
-            return level;
+            if (!use_ladder) return level;
+            ladder->reset_watchdog();
+            const auto tl = std::chrono::steady_clock::now();
+            const hae::LadderResult lr = ladder->plan(li.view, li.desired_speed, li.X_lon.data(), li.X_lat.data(), li.t);
+            ladder_ns.push_back(std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - tl).count());
+            ++ladder_calls;
+            ladder_same += n_launch && lr.escape_level == level;
+            return lr.escape_level;
         });
-        const double ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - ta).count();
+        double ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - ta).count();
+        if (use_ladder && asked) ns -= ladder_ns.back();   // the primary loop's own time
         solves_per_cycle.push_back(static_cast<double>(loop->qp().solves() - s0));
         iters_per_cycle.push_back(static_cast<double>(loop->qp().iterations() - i0));
         ns_cycles.push_back(ns);
@@ -201,6 +223,10 @@ int main(int argc, char** argv) {
                     "iteration term %.2f ms\n",
                     a / 1e3, b / 1e3, worst_rest / 1e6);
     }
+    if (use_ladder)
+        std::printf("C++ ladder: %lld launches, same level as Python %lld; time p50 %.2f ms p99 %.2f ms max %.2f ms\n",
+                    ladder_calls, ladder_same, pct(ladder_ns, .5) / 1e6, pct(ladder_ns, .99) / 1e6,
+                    pct(ladder_ns, 1.) / 1e6);
     double sc = 0, sp = 0;
     for (double v : t_cpp) sc += v;
     for (double v : t_py) sp += v;

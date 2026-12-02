@@ -2,6 +2,11 @@
 #include "hae/qp.hpp"
 
 #include <osqp.h>
+#ifdef HAE_HAVE_CLARABEL
+extern "C" {   // Clarabel's C header has no extern "C" guard of its own
+#include <clarabel.h>
+}
+#endif
 
 #include <algorithm>
 #include <array>
@@ -565,6 +570,7 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
     if (reject) {
         res.status = FastStatus::InfeasibleFast;
         res.prechecked_out = true;
+        res.status_text = "infeasible_fast";
         return res;
     }
 
@@ -573,6 +579,7 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
     if (cap <= 0) {   // the cycle's iteration budget is spent
         res.status = FastStatus::InfeasibleFast;
         res.budget_out = true;
+        res.status_text = "iteration_budget";
         return res;
     }
     if (cap != max_iter_now_) {
@@ -607,13 +614,32 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
     if (have_x) z.assign(sx, sx + n_);
     if (!(st == 1 && have_x && y_finite) && has_ws_) osqp_warm_start(solver, ws_x_.data(), ws_y_.data());
 
-    bool ok = false;
-    if (have_x) {
-        rollout(z, x0, s_lb, s_ub);
+    // the acceptance of a solver result (fast or exact): rollout of the clipped
+    // jerks from x0, every row against the true limits, the hard corridor
+    auto accept = [&](std::vector<double>& zz) {
+        rollout(zz, x0, s_lb, s_ub);
         bool finite = true;
-        for (int i = 0; i < 6 * (N + 1) && finite; ++i) finite = std::isfinite(z[i]);
-        ok = finite && residual_ok(z, s_lb, s_ub, &true_rows);
+        for (int i = 0; i < 6 * (N + 1) && finite; ++i) finite = std::isfinite(zz[i]);
+        return finite && residual_ok(zz, s_lb, s_ub, &true_rows);
+    };
+    bool ok = have_x && accept(z);
+    std::string ok_text = "optimal";
+#ifdef HAE_HAVE_CLARABEL
+    if (!ok && backstop) {
+        // DirectCoupledOSQP._backstop -> CoupledQP.prob_exact on Clarabel: the same QP
+        // (current q, l, u with the tightened rows), equalities in the zero cone and
+        // every finite bound as a nonnegative-cone row, default settings
+        std::string text;
+        ok = exact_solve(z, text) && accept(z);
+        res.exact = true;
+        if (!ok) {
+            res.status = FastStatus::InfeasibleFast;
+            res.status_text = text == "optimal" || text == "optimal_inaccurate" ? "residual_violation" : text;
+            return res;
+        }
+        ok_text = "optimal_clarabel";
     }
+#endif
     if (ok) {
         double quad = 0, lin = 0;
         for (int i = 0; i < n_; ++i) quad += z[i] * (Pd_[i] * z[i]);
@@ -628,21 +654,105 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
         }
         res.obj_val = 0.5 * quad + lin + cst;
         res.status = FastStatus::Optimal;
+        res.status_text = ok_text;
         res.X.resize(6 * (N + 1));
         for (int k = 0; k <= N; ++k)
             for (int d = 0; d < 6; ++d) res.X[d * (N + 1) + k] = z[6 * k + d];
         return res;
     }
     res.status = backstop ? FastStatus::NeedsBackstop : FastStatus::InfeasibleFast;
+    res.status_text = backstop ? "needs_backstop" : "infeasible_fast";
     return res;
 }
+
+#ifdef HAE_HAVE_CLARABEL
+// Clarabel on the current QP data. Returns true with z = x when the solver reports a
+// solution (CVXPY assigns values for optimal, optimal_inaccurate and user_limit);
+// status: CVXPY's name for Clarabel's status.
+bool CoupledQP::exact_solve(std::vector<double>& z, std::string& status) const {
+    const int n_eq = 6 * (N_ + 1);          // x0 rows and dynamics rows
+    const double big = 1e20;                // OSQP's 1e30 infinity
+    std::vector<long long> up(m_, -1), lo(m_, -1);
+    std::vector<double> b;
+    int r = 0;
+    for (int i = 0; i < n_eq; ++i) {
+        up[i] = r++;
+        b.push_back(u_[i]);
+    }
+    for (int i = n_eq; i < m_; ++i) {
+        if (u_[i] < big) {
+            up[i] = r++;
+            b.push_back(u_[i]);
+        }
+        if (l_[i] > -big) {
+            lo[i] = r++;
+            b.push_back(-l_[i]);
+        }
+    }
+    const int rows = r;
+    std::vector<uintptr_t> Ap(n_ + 1, 0), Ai;
+    std::vector<double> Ax;
+    for (int j = 0; j < n_; ++j) {
+        for (long long p = Ap_[j]; p < Ap_[j + 1]; ++p) {
+            const long long i = Ai_[p];
+            if (up[i] >= 0) {
+                Ai.push_back(static_cast<uintptr_t>(up[i]));
+                Ax.push_back(Ax_[p]);
+            }
+            if (lo[i] >= 0) {
+                Ai.push_back(static_cast<uintptr_t>(lo[i]));
+                Ax.push_back(-Ax_[p]);
+            }
+        }
+        Ap[j + 1] = Ai.size();
+    }
+    std::vector<uintptr_t> Pp(n_ + 1, 0), Pi;
+    std::vector<double> Px;
+    for (int j = 0; j < n_; ++j) {
+        if (Pd_[j] != 0.0) {
+            Pi.push_back(static_cast<uintptr_t>(j));
+            Px.push_back(Pd_[j]);
+        }
+        Pp[j + 1] = Pi.size();
+    }
+    ClarabelCscMatrix_f64 P, A;
+    clarabel_CscMatrix_f64_init(&P, n_, n_, Pp.data(), Pi.data(), Px.data());
+    clarabel_CscMatrix_f64_init(&A, rows, n_, Ap.data(), Ai.data(), Ax.data());
+    ClarabelSupportedConeT_f64 cones[2];
+    cones[0].tag = ClarabelZeroConeT_Tag;
+    cones[0].zero_cone_t = static_cast<uintptr_t>(n_eq);
+    cones[1].tag = ClarabelNonnegativeConeT_Tag;
+    cones[1].nonnegative_cone_t = static_cast<uintptr_t>(rows - n_eq);
+    ClarabelDefaultSettings_f64 settings = clarabel_DefaultSettings_f64_default();
+    settings.verbose = false;
+    ClarabelDefaultSolver_f64* solver =
+        clarabel_DefaultSolver_f64_new(&P, q_.data(), &A, b.data(), 2, cones, &settings);
+    clarabel_DefaultSolver_f64_solve(solver);
+    const ClarabelDefaultSolution_f64 sol = clarabel_DefaultSolver_f64_solution(solver);
+    bool values = false;
+    switch (sol.status) {
+        case ClarabelSolved: status = "optimal"; values = true; break;
+        case ClarabelAlmostSolved: status = "optimal_inaccurate"; values = true; break;
+        case ClarabelPrimalInfeasible: status = "infeasible"; break;
+        case ClarabelDualInfeasible: status = "unbounded"; break;
+        case ClarabelAlmostPrimalInfeasible: status = "infeasible_inaccurate"; break;
+        case ClarabelAlmostDualInfeasible: status = "unbounded_inaccurate"; break;
+        case ClarabelMaxIterations:
+        case ClarabelMaxTime: status = "user_limit"; values = true; break;
+        default: status = "solver_error"; break;   // CVXPY raises SolverError
+    }
+    if (values) z.assign(sol.x, sol.x + n_);
+    clarabel_DefaultSolver_f64_free(solver);
+    return values;
+}
+#endif
 
 SolveResult CoupledQP::solve(SolveRequest r, bool backstop, std::string* status) {
     for (double fraction : {1., .5, 0.}) {
         r.first_jlat_fraction = fraction;
         SolveResult res = solve_once(r, backstop);
         if (res.status != FastStatus::Optimal) {
-            if (status) *status = res.status == FastStatus::NeedsBackstop ? "needs_backstop" : "infeasible_fast";
+            if (status) *status = res.status_text;
             return res;
         }
         const int K = N_ + 1;
@@ -650,7 +760,7 @@ SolveResult CoupledQP::solve(SolveRequest r, bool backstop, std::string* status)
         const double ls[3] = {X[0], X[K], X[2 * K]}, ts[3] = {X[3 * K], X[4 * K], X[5 * K]};
         const double le[3] = {X[1], X[K + 1], X[2 * K + 1]}, te[3] = {X[3 * K + 1], X[4 * K + 1], X[5 * K + 1]};
         if (first_step_steering_ok(ls, ts, le, te, cfg_.dt, c_)) {
-            if (status) *status = "optimal";
+            if (status) *status = res.status_text;
             return res;
         }
     }

@@ -71,7 +71,9 @@ int main(int argc, char** argv) {
               matrix_checked = 0, matrix_ok = 0, steering_checked = 0, steering_same = 0, steering_rejected = 0;
     long long confusion[3][3] = {{0}};
     std::vector<double> xdiff, objrel, t_cpp, t_py, t_cpp_solved, t_py_solved, t_osqp, t_around;
-    int shown = 0;
+    int shown = 0, bk_shown = 0;
+    long long bk_n = 0, bk_same = 0;
+    std::vector<double> bk_diff, bk_ns, bk_py_ns;
     std::string tag;
     hae::CoupledQP* latest = nullptr;
     while (in >> tag) {
@@ -143,6 +145,14 @@ int main(int argc, char** argv) {
                 steering_rejected += !steering_py;
             }
 
+            std::string bk_status;
+            int bk_has = 0;
+            std::vector<double> bkX;
+            if (outcome == 2) {
+                expect(in, "B");
+                in >> bk_status >> bk_has;
+                if (bk_has) bkX = read_vec<double>(in, 6 * (N + 1));
+            }
             const auto t0 = std::chrono::steady_clock::now();
             const hae::SolveResult res = qps.at(id)->solve_once(r, backstop);
             const auto t1 = std::chrono::steady_clock::now();
@@ -158,7 +168,24 @@ int main(int argc, char** argv) {
                 t_cpp_solved.push_back(ns);
                 t_py_solved.push_back(static_cast<double>(py_ns));
             }
-            const int mine = static_cast<int>(res.status);
+            int mine = static_cast<int>(res.status);
+            if (res.exact) {
+                // the C++ build ran the exact backstop: compare with Python's backstop result
+                ++bk_n;
+                bk_ns.push_back(ns);
+                bk_py_ns.push_back(static_cast<double>(py_ns));
+                const bool has = res.status == hae::FastStatus::Optimal;
+                bk_same += has == static_cast<bool>(bk_has) && res.status_text == bk_status;
+                if (has && bk_has) {
+                    double d = 0;
+                    for (size_t k = 0; k < bkX.size(); ++k) d = std::max(d, std::fabs(res.X[k] - bkX[k]));
+                    bk_diff.push_back(d);
+                }
+                if ((has != static_cast<bool>(bk_has) || res.status_text != bk_status) && bk_shown++ < 5)
+                    std::cerr << "backstop attempt " << n + 1 << ": Python " << bk_status << " plan " << bk_has
+                              << " | C++ " << res.status_text << " plan " << has << "\n";
+                mine = 2;   // the fast path failed as in Python
+            }
             ++n;
             ++confusion[outcome][mine];
             same_outcome += mine == outcome;
@@ -190,6 +217,12 @@ int main(int argc, char** argv) {
     for (auto& row : confusion) std::printf("   %8lld %8lld %8lld\n", row[0], row[1], row[2]);
     std::printf("both accepted %lld: plan max abs diff p50 %.3g, p99 %.3g, max %.3g; objective rel diff max %.3g\n",
                 both_optimal, pct(xdiff, .5), pct(xdiff, .99), pct(xdiff, 1.), pct(objrel, 1.));
+    if (bk_n)
+        std::printf("exact backstop (Clarabel): %lld solves, same status and plan/no plan %lld; plan max abs diff p50 "
+                    "%.3g, max %.3g; C++ attempt with backstop p50 %.1f us max %.1f us | Python (fast part only) p50 "
+                    "%.1f us\n",
+                    bk_n, bk_same, pct(bk_diff, .5), pct(bk_diff, 1.), pct(bk_ns, .5) / 1e3, pct(bk_ns, 1.) / 1e3,
+                    pct(bk_py_ns, .5) / 1e3);
     std::printf("steering check on Python's accepted plans: same result %lld of %lld (Python rejects %lld)\n",
                 steering_same, steering_checked, steering_rejected);
     std::printf("time per attempt  C++ p50 %.1f us p99 %.1f us max %.1f us | Python p50 %.1f us p99 %.1f us max %.1f us\n",
@@ -216,5 +249,5 @@ int main(int argc, char** argv) {
     for (double v : t_cpp) sc += v;
     for (double v : t_py) sp += v;
     std::printf("total C++ %.1f ms, Python %.1f ms (%.1fx)\n", sc / 1e6, sp / 1e6, sp / sc);
-    return same_accept == n && steering_same == steering_checked ? 0 : 1;
+    return same_accept == n && steering_same == steering_checked && bk_same == bk_n ? 0 : 1;
 }

@@ -1,0 +1,7 @@
+planners 300, fast solves 13258: same plan / no plan 13258, same AEB and brake flags 13258, agree within 1e-6 13258 (100.000 %)
+  mode 0: 12533 calls, 12533 agree; C++ p50 1277.3 us p99 14754.7 us max 29636.3 us | Python p50 7085.7 us p99 26721.5 us max 62667.3 us
+  mode 2: 341 calls, 341 agree; C++ p50 5385.9 us p99 22417.2 us max 29633.4 us | Python p50 14081.8 us p99 41447.8 us max 55995.8 us
+  mode 3: 98 calls, 98 agree; C++ p50 12.5 us p99 7594.3 us max 7621.8 us | Python p50 2055.3 us p99 10219.8 us max 10309.2 us
+  mode 4: 286 calls, 286 agree; C++ p50 0.0 us p99 1.2 us max 2.9 us | Python p50 0.6 us p99 1.2 us max 1.3 us
+plan max abs diff (both planned): p50 1.11e-16, p99 4.26e-14, max 8.53e-14
+time per fast solve: C++ p50 1274.8 us p99 14858.3 us max 29636.3 us | Python p50 7048.4 us p99 29039.0 us max 62667.3 us; total C++ 38025.9 ms, Python 106584.4 ms (2.8x)

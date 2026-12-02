@@ -20,4 +20,5 @@ python3 sim/latency/dump_corridor_cases.py --corpus "$CORPUS" --cycles 2000 --ou
 python3 sim/latency/dump_qp_cases.py --corpus "$CORPUS" --cycles 2000 --out "$OUT/qp_cases.txt"
 python3 sim/latency/dump_fast_solve_cases.py --corpus "$CORPUS" --cycles 1000000 --out "$OUT/fs_cases.txt"
 python3 sim/latency/dump_cycle_cases.py --corpus "$CORPUS" --cycles 1000000 --out "$OUT/cycle_cases.txt"
+python3 sim/latency/dump_ladder_cases.py --corpus "$CORPUS" --out "$OUT/ladder_cases.txt"
 echo "case files in $OUT"

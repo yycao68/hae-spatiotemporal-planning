@@ -45,28 +45,31 @@ public:
     // scenarios.reach_max (default limits)
     std::vector<double> reach_max(const double x_lon[3]) const;
 
-private:
     struct Footprint {
         Corridor homo;
         std::optional<std::vector<double>> X;
         std::string status;
         double obj = 0;                      // qp.obj_val of the accepted solve
     };
-    Corridor build(const PlanningView& v, double ego_s, double t0, double l_target, double current_lane,
-                   std::optional<int> merge_step, const std::vector<double>& rear_reach, double rear_l,
-                   const std::vector<double>* path) const;
+    // solve_footprint_consistent / merge_topology; backstop: the exact solve on failure
+    // (the synchronous ladder); off in the async primary loop
     Footprint footprint_consistent(const PlanningView& v, double ego_s, double t0, double L, double current_lane,
                                    const std::vector<double>& reach, double rear_l, const double x6[6],
                                    double l_target, double ref_v, double amin, const std::vector<double>& c_hae,
-                                   bool check_forward_aeb, const std::vector<double>& alat_offset);
+                                   bool check_forward_aeb, const std::vector<double>& alat_offset, bool backstop);
     std::optional<std::vector<double>> merge_topology(const PlanningView& v, double ego_s, double t0,
                                                       const double x6[6], double target, double ref_v,
-                                                      const std::vector<double>& alat_offset);
+                                                      const std::vector<double>& alat_offset, bool backstop);
+    double nearest_lane(double l) const;
+    double corridor_lane(double ego_l, double target) const;
+
+private:
+    Corridor build(const PlanningView& v, double ego_s, double t0, double l_target, double current_lane,
+                   std::optional<int> merge_step, const std::vector<double>& rear_reach, double rear_l,
+                   const std::vector<double>* path) const;
     bool corridor_satisfied(const std::vector<double>& X, const Corridor& h, double tol = 5e-3) const;
     bool squeezed(const Corridor& h) const;
-    double nearest_lane(double l) const;
     double lane_clear_dist() const { return cc_.ego_half_w + cc_.obs_half_w + cc_.lat_buffer; }
-    double corridor_lane(double ego_l, double target) const;
 
     CoupledQP& qp_;
     CorridorConstants cc_;

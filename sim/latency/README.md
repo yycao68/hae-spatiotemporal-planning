@@ -1,6 +1,7 @@
 # Latency
 
-A C++ implementation of HAE-async's primary planning loop, checked against the Python planner, and its timing.
+A C++ implementation of HAE-async, its primary planning loop and its escape ladder (with the exact backstop on
+Clarabel), checked against the Python planner, and its timing.
 
 * **Cycle by cycle** (16 nuPlan replay logs, 12,000 cycles): every cycle agrees with Python (status, level, hold,
   escape launches, trajectory within 2e-11).
@@ -14,7 +15,11 @@ A C++ implementation of HAE-async's primary planning loop, checked against the P
   iterations the C++ worst cycle is 15.8 ms (bound about 17 ms) and the closed-loop collisions and faults are
   unchanged. Off by default.
 * **Embedded hardware**: not measured yet; `make_cases.sh` and `run_benchmark.sh` do it in two commands.
-* **The off-loop escape ladder stays in Python** (its level is the loop's input).
+* **The escape ladder in C++** (`hae_ladder`, with the Clarabel backstop): the same level as Python at all 659
+  launches of the corpus; HAE-async entirely in C++ agrees with Python on all 12,000 cycles and, in closed loop on
+  all 1,050 windows, matches the run with only the primary loop in C++ (same collisions, faults and decisions).
+  A ladder call takes 7.4 ms at the median but 185 ms at p99 and 0.46 s at most, as in Python: its tail is the
+  solvers (6,000-iteration OSQP solves, Clarabel), so 1.7 % of launches exceed the 100 ms escape-delay model.
 
 | File | Contents |
 |---|---|
@@ -26,9 +31,10 @@ A C++ implementation of HAE-async's primary planning loop, checked against the P
 | `cpp_planner.py` | `cpp_async_hae`: a replay planner running the C++ loop through the `hae_cpp` Python module, with the Python ladder off the loop |
 | `compare_closed_loop.py` | Compares two planners of a replay file window by window (decisions exactly, continuous metrics by largest difference) and their latency |
 | `make_cases.sh`, `run_benchmark.sh` | Write all case files (needs the nuPlan data); build and run every test on them (needs only a C++ compiler and CMake), e.g. on an ARM board |
+| `dump_ladder_cases.py` | Same for every call HAE-async makes to its escape ladder (`CoupledSingleStageHAE.plan`): inputs, level, status, plan, Python time |
 | `results/` | `closed_loop_cv_log_d01.66.json` (replay of `async_hae` and `cpp_async_hae`, all 64 logs, single process) and one folder of test outputs per benchmarked machine |
 | `dump_cycle_cases.py` | Same for complete HAE-async planning cycles (`CoupledAsyncHAE.plan`): inputs, the off-loop ladder's level at each launch, Python's primary-loop latency, outputs |
-| `cpp/` | C++ library (CMake): `hae_async_loop`, HAE-async's complete primary loop (mode state machine, hold check, brake law; `cycle_parity` replays recorded cycles end to end); `hae_corridor`, the time-aware corridor (`scenarios.build_homotopy` with the replay's obstacle predictions); `hae_qp`, the coupled QP's fast path (`DirectCoupledOSQP._solve_once` without the exact backstop, the steering-check retries) and `first_step_steering_ok`; `hae_primary`, HAE-async's per-mode fast solve (candidate lanes, `reach_max`, `solve_footprint_consistent` with the forward-AEB check, `merge_topology`); `corridor_parity`, `qp_parity` and `fast_solve_parity`, their parity tests and benchmarks |
+| `cpp/` | C++ library (CMake): `hae_async_loop`, HAE-async's complete primary loop (mode state machine, hold check, brake law; `cycle_parity` replays recorded cycles end to end, with `--ladder` also the escape ladder); `hae_ladder`, the escape ladder (`ladder_parity`); the exact backstop on Clarabel 0.11.1 (built with cargo; `-DHAE_CLARABEL=OFF` leaves it out); `hae_corridor`, the time-aware corridor (`scenarios.build_homotopy` with the replay's obstacle predictions); `hae_qp`, the coupled QP's fast path (`DirectCoupledOSQP._solve_once` without the exact backstop, the steering-check retries) and `first_step_steering_ok`; `hae_primary`, HAE-async's per-mode fast solve (candidate lanes, `reach_max`, `solve_footprint_consistent` with the forward-AEB check, `merge_topology`); `corridor_parity`, `qp_parity` and `fast_solve_parity`, their parity tests and benchmarks |
 
 ```bash
 python3 sim/latency/cycle_profile.py --logs 16                  # profile
@@ -226,4 +232,43 @@ sim/latency/run_benchmark.sh <case_folder>                  # builds, runs the f
 ```
 
 The script needs only a C++17 compiler, CMake 3.20 and network access for the OSQP source, and exits 0 only if every
-test agrees with Python. `results/apple-m1max-20261201/` is its output on the laptop.
+test agrees with Python. `results/apple-m1max-20261202/` is its output on the laptop.
+
+## The escape ladder in C++
+
+`EscapeLadder` (`hae_ladder`) is `CoupledSingleStageHAE.plan` up to the plan and level it chooses: the candidate
+lanes with the exact backstop, the L2 speed-gain upgrade, the L1 stall watchdog and `_escape` (L2 topology, the L3
+emergency QP with the forward-AEB check, the L4 brake state). It is HAE-async's off-loop oracle and HAE-sync's
+planning cycle; not ported is the trajectory of a cycle with no plan at all (coast and lateral settle, level 0).
+
+The exact backstop (`CoupledQP.prob_exact`) runs on Clarabel 0.11.1, the version of the Python `clarabel` package,
+through its C interface (Clarabel.cpp, built with cargo: Rust is needed to build). CVXPY hands Clarabel the problem
+with auxiliary variables for the squared terms (640 variables); the C++ backstop gives Clarabel the same QP in the
+direct form (356 variables, equalities in the zero cone, finite bounds in the nonnegative cone, default settings),
+then accepts the result as Python does (rollout, every row against the true limits). On the 93 backstop solves of
+the QP cases: the same status and the same plan / no plan as Python in all 93, plans within 1e-5 at the median and
+7e-4 at most (solver tolerance).
+
+```bash
+python3 sim/latency/dump_ladder_cases.py --corpus <corpus> --out <ladder_cases.txt>
+sim/latency/cpp/build/ladder_parity <ladder_cases.txt>          # exit 0 if every level agrees
+sim/latency/cpp/build/cycle_parity <cycle_cases.txt> --ladder  # HAE-async entirely in C++
+```
+
+All 659 ladder calls of the 16-log corpus (300 windows): the same escape level (568 L0, 27 L2, 64 L4) and status as
+Python, plans within 1e-6 in 655 (the other four within 1 cm, from the backstop's tolerance). With the C++ ladder
+in the loop, all 12,000 cycles still agree with Python. Closed loop (`cpp_full_async_hae`, all 64 logs,
+`results/closed_loop_full_cpp_cv_log_d01.66.json`, 9 workers): the same 8 collisions and 4 at-fault windows,
+decisions identical in 1,049 of 1,050 windows, exactly as with only the primary loop in C++ (the replay's backstop
+counter, which hooks the Python oracle, is left out of the comparison: `--ignore backstop`).
+
+| Ladder call | p50 | p99 | max | above 100 ms |
+|---|---|---|---|---|
+| C++ | 7.4 ms | 185 ms | 0.46 s | 11 of 659 (1.7 %) |
+| Python | 16.9 ms | 192 ms | 0.48 s | 13 of 659 |
+
+The ladder gains little from C++ in the tail: there it is the solvers (OSQP up to 6,000 iterations per solve, then
+Clarabel). HAE-async's evaluation models the escape delay as a fixed 100 ms (`ESCAPE_MS`); measured, 1.7 % of
+launches take longer (two above 200 ms) even in C++. The safety argument does not depend on it (the loop holds a
+checked plan or brakes while the escape is pending), but a deployment would set the delay model from the measured
+tail of the target, or run the replay with the measured time (`--escape-ms 0`).

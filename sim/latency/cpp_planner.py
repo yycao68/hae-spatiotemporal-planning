@@ -65,6 +65,7 @@ def _obstacle(ob):
 class CppAsyncHAE:
     name = "HAE-async, primary loop in C++"
     FIRST_SOLVE_COMPILES = False
+    CPP_LADDER = False          # True: the escape ladder in C++ too (CppFullAsyncHAE)
 
     def __init__(self, model, v_des=16.7, *, sharp_aeb=False):
         import hae_cpp
@@ -81,6 +82,7 @@ class CppAsyncHAE:
         self._hae = dict(l1_lambda=o.L1_LAMBDA, l1_vref=o.L1_VREF, sharp_aeb=bool(o.sharp_aeb))
         self._module = hae_cpp
         self._loop = None
+        self._ladder = None
         self.oracle_ms = []
 
     def _build(self, scn):
@@ -93,23 +95,46 @@ class CppAsyncHAE:
             ref_s, kappa = np.zeros(0), np.zeros(0)
         self._loop = self._module.AsyncPrimaryLoop(self._qp_config, qp, corridor, self._hae, loop, float(self.v_des),
                                                    ref_s.tolist(), np.asarray(kappa, float).tolist())
+        if self.CPP_LADDER:
+            import coupled_planner as C
+            o = self._oracle
+            ladder_cfg = dict(self._qp_config, max_iter=int(o.qp.max_iter))
+            ladder = dict(stall_ds=o.STALL_DS, stall_v=o.STALL_V, clear_range=o.CLEAR_RANGE, clear_lat=o.CLEAR_LAT,
+                          stall_count=o.STALL_COUNT, l2_ratio=o.L2_RATIO, l2_gain=o.L2_GAIN,
+                          max_escape_level=o.max_escape_level, centripetal_max=C.CENTRIPETAL_MAX)
+            self._ladder = self._module.EscapeLadder(ladder_cfg, qp, corridor, self._hae, ladder, float(self.v_des),
+                                                     ref_s.tolist(), np.asarray(kappa, float).tolist())
 
     def plan(self, scn, X0_lon, X0_lat, t0):
         if self._loop is None:
             self._build(scn)
         o = self._oracle
 
+        obstacles = [_obstacle(ob) for ob in scn.obstacles]
+        allow = bool(getattr(scn, "allow_lane_change", False))
+        desired = float(getattr(scn, "desired_speed", self.v_des))
+        lon0 = [float(x) for x in np.asarray(X0_lon)[:3]]
+        lat0 = [float(x) for x in np.asarray(X0_lat)[:3]]
+
         def oracle_level():
+            if self._ladder is not None:
+                return int(self._ladder.plan(obstacles, allow, desired, lon0, lat0, float(t0))[0])
             o.stagnation, o.last_s, o.l1_active = 0, None, False
             _, _, info = o.plan(scn, X0_lon, X0_lat, t0)
             return int(info.get("escape_level", 4))
 
         lon, lat, status, level, hold, launched, cycle_ns, oracle_ns = self._loop.plan(
-            [_obstacle(ob) for ob in scn.obstacles], bool(getattr(scn, "allow_lane_change", False)),
-            float(getattr(scn, "desired_speed", self.v_des)), [float(x) for x in np.asarray(X0_lon)[:3]],
-            [float(x) for x in np.asarray(X0_lat)[:3]], float(t0), oracle_level)
+            obstacles, allow, desired, lon0, lat0, float(t0), oracle_level)
         if launched:
             self.oracle_ms.append(oracle_ns / 1e6)
         info = dict(status=status, escape_level=int(level), escaped=int(level) > 0, hold_brake=bool(hold),
                     aeb=False, latency_ms=cycle_ns / 1e6)
         return lon, lat, info
+
+
+class CppFullAsyncHAE(CppAsyncHAE):
+    """HAE-async entirely in C++: the primary loop and the escape ladder (with the
+    exact backstop on Clarabel). The Python oracle is still constructed (its
+    parameters configure the C++ ladder) but never called."""
+    name = "HAE-async, primary loop and ladder in C++"
+    CPP_LADDER = True

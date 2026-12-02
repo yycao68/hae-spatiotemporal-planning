@@ -1,0 +1,13 @@
+windows 300, cycles 12000: agree 12000 (100.000 %); same status 12000; launch mismatches 0; windows with any difference 0
+trajectory max abs diff (same row count): p50 1.11e-16, p99 5.68e-14, max 1.81e-11
+  escape_applied      513 cycles: C++ p50   4364.1 us p99  29654.0 us max  39544.9 us | Python p50  17961.5 us p99  52605.5 us max  77058.4 us
+  escape_brake         89 cycles: C++ p50     46.8 us p99  29483.6 us max  29522.5 us | Python p50   9007.2 us p99  37813.3 us max  53136.6 us
+  hold_brake          224 cycles: C++ p50    111.2 us p99  36509.1 us max  41556.0 us | Python p50  10885.3 us p99  39641.1 us max  49171.2 us
+  hold_prev            27 cycles: C++ p50   7472.8 us p99  14915.0 us max  14974.4 us | Python p50  18773.0 us p99  29830.9 us max  29836.8 us
+  hold_prev_brake       4 cycles: C++ p50   7361.5 us p99   9676.9 us max  15021.5 us | Python p50  12035.4 us p99  19832.6 us max  21589.7 us
+  hold_track          513 cycles: C++ p50   4168.6 us p99  14821.6 us max  22025.7 us | Python p50   9914.7 us p99  30236.4 us max  41130.0 us
+  optimal           10630 cycles: C++ p50   1247.5 us p99  14450.9 us max  44038.0 us | Python p50   6978.0 us p99  33630.9 us max  82175.5 us
+QP solves per cycle: p50 1 p99 5 max 10; OSQP iterations per cycle: p50 75 p99 1100 max 3000
+cycle time ~ 193.3 us + 14.73 us per OSQP iteration (least squares); largest time beyond the iteration term 2.81 ms
+C++ ladder: 659 launches, same level as Python 659; time p50 7.55 ms p99 187.71 ms max 467.21 ms
+primary-loop cycle: C++ p50 1.26 ms p95 9.86 ms p99 16.77 ms max 44.04 ms | Python p50 7.37 ms p95 21.15 ms p99 36.87 ms max 82.18 ms; total C++ 37363 ms, Python 107429 ms (2.9x)

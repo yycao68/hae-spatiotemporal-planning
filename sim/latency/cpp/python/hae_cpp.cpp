@@ -7,7 +7,7 @@
 
 #include <chrono>
 
-#include "hae/async_loop.hpp"
+#include "hae/ladder.hpp"
 
 namespace py = pybind11;
 
@@ -91,6 +91,33 @@ hae::LoopParams loop_params(const py::dict& d) {
     return p;
 }
 
+hae::LadderParams ladder_params(const py::dict& d) {
+    hae::LadderParams p;
+    p.stall_ds = get<double>(d, "stall_ds");
+    p.stall_v = get<double>(d, "stall_v");
+    p.clear_range = get<double>(d, "clear_range");
+    p.clear_lat = get<double>(d, "clear_lat");
+    p.stall_count = get<int>(d, "stall_count");
+    p.l2_ratio = get<double>(d, "l2_ratio");
+    p.l2_gain = get<double>(d, "l2_gain");
+    p.max_escape_level = get<int>(d, "max_escape_level");
+    p.centripetal_max = get<double>(d, "centripetal_max");
+    return p;
+}
+
+std::vector<hae::Obstacle> obstacles_of(const std::vector<std::vector<double>>& obstacles) {
+    std::vector<hae::Obstacle> out(obstacles.size());
+    for (size_t i = 0; i < obstacles.size(); ++i) {
+        const auto& o = obstacles[i];
+        if (o.size() != 12) throw std::invalid_argument("obstacle tuples have 12 fields");
+        hae::Obstacle& ob = out[i];
+        ob.kind = o[0] != 0.0 ? hae::Obstacle::Kind::Stop : hae::Obstacle::Kind::Predicted;
+        ob.s0 = o[1], ob.v0 = o[2], ob.a0 = o[3], ob.l0 = o[4], ob.ldot = o[5], ob.t_now = o[6];
+        ob.sh = o[7], ob.half_w = o[8], ob.hold_length = o[9], ob.follows = o[10] != 0.0, ob.s = o[11];
+    }
+    return out;
+}
+
 py::array_t<double> rows_array(const hae::Rows& rows) {
     py::array_t<double> a({static_cast<py::ssize_t>(rows.size()), static_cast<py::ssize_t>(3)});
     auto m = a.mutable_unchecked<2>();
@@ -125,15 +152,7 @@ PYBIND11_MODULE(hae_cpp, m) {
                  in.X_lon = X_lon;
                  in.X_lat = X_lat;
                  in.t = t;
-                 in.view.obstacles.resize(obstacles.size());
-                 for (size_t i = 0; i < obstacles.size(); ++i) {
-                     const auto& o = obstacles[i];
-                     if (o.size() != 12) throw std::invalid_argument("obstacle tuples have 12 fields");
-                     hae::Obstacle& ob = in.view.obstacles[i];
-                     ob.kind = o[0] != 0.0 ? hae::Obstacle::Kind::Stop : hae::Obstacle::Kind::Predicted;
-                     ob.s0 = o[1], ob.v0 = o[2], ob.a0 = o[3], ob.l0 = o[4], ob.ldot = o[5], ob.t_now = o[6];
-                     ob.sh = o[7], ob.half_w = o[8], ob.hold_length = o[9], ob.follows = o[10] != 0.0, ob.s = o[11];
-                 }
+                 in.view.obstacles = obstacles_of(obstacles);
                  double oracle_ns = 0;
                  auto timed_oracle = [&]() {
                      const auto t0 = std::chrono::steady_clock::now();
@@ -148,4 +167,23 @@ PYBIND11_MODULE(hae_cpp, m) {
                  return py::make_tuple(rows_array(out.lon), rows_array(out.lat), out.status, out.escape_level,
                                        out.hold_brake, out.launched, total - oracle_ns, oracle_ns);
              });
+    // the escape ladder (CoupledSingleStageHAE.plan up to its level); plan() resets the
+    // stall watchdog first, as CoupledAsyncHAE does before each launch, and returns
+    // (escape_level, status)
+    py::class_<hae::EscapeLadder>(m, "EscapeLadder")
+        .def(py::init([](const py::dict& qp_cfg, const py::dict& qc, const py::dict& cc, const py::dict& hp,
+                         const py::dict& lp, double v_des, std::vector<double> ref_s, std::vector<double> kappa) {
+                 return new hae::EscapeLadder(qp_config(qp_cfg), qp_constants(qc), corridor_constants(cc),
+                                              hae_params(hp), ladder_params(lp), v_des, std::move(ref_s),
+                                              std::move(kappa));
+             }))
+        .def("plan", [](hae::EscapeLadder& ladder, const std::vector<std::vector<double>>& obstacles, bool allow_lc,
+                        double desired_speed, std::array<double, 3> X_lon, std::array<double, 3> X_lat, double t) {
+            hae::PlanningView view;
+            view.allow_lane_change = allow_lc;
+            view.obstacles = obstacles_of(obstacles);
+            ladder.reset_watchdog();
+            const hae::LadderResult r = ladder.plan(view, desired_speed, X_lon.data(), X_lat.data(), t);
+            return py::make_tuple(r.escape_level, r.status);
+        });
 }

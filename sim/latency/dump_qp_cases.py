@@ -14,6 +14,7 @@ Text format, numbers as Python repr:
     LB .. / UB .. / [C ..] / [H ..] / OF ..(N+1)
     X outcome(0 optimal, 1 infeasible_fast, 2 needs_backstop) prechecked osqp_status iter obj
       [steering_ok X .. 6(N+1), row-major]   (optimal only; steering_ok = first_step_steering_ok on this plan)
+    B status has_X [X ..]                     (needs_backstop only: the exact backstop's status and plan)
 """
 from __future__ import annotations
 
@@ -141,6 +142,9 @@ def main():
             ok = C.first_step_steering_ok(S[:3, 0], S[3:, 0], S[:3, 1], S[3:, 1], model.dt)
             out.write(f" {int(ok)} " + vec(S))
         out.write("\n")
+        if outcome == 2:
+            out.write(f"B {status} {int(states is not None)}"
+                      + (" " + vec(np.asarray(states, float)) if states is not None else "") + "\n")
         counts["attempts"] += 1
         return states, status, elapsed
 

@@ -1,0 +1,5 @@
+windows 300, ladder calls 659: same level 659 (100.00 %), same status 659, plan within 1e-6 655
+levels (Python -> C++): L0->L0 568 L2->L2 27 L4->L4 64
+plan max abs diff (both planned): p50 2.78e-17, p99 2.84e-14, max 0.0103
+time per ladder call: C++ p50 7.54 ms p99 187.77 ms max 464.88 ms | Python p50 16.91 ms p99 192.43 ms max 482.71 ms; total C++ 9251 ms, Python 16043 ms (1.7x)
+ladder calls above 100 ms: C++ 11 (1.7 %), above 200 ms 2; Python above 100 ms 13

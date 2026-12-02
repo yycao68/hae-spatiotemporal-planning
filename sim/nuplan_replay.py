@@ -1088,11 +1088,13 @@ def make_planners(names):
     allp = {"decoupled": DecoupledBaseline, "no_hae": CoupledSingleStage,
             "hae": CoupledSingleStageHAE, "async_hae": CoupledAsyncHAE, "ssc": SSCPlanner,
             "simple_planner": SimplePlannerAdapter, "idm_planner": IDMPlannerAdapter}
-    if "cpp_async_hae" in names:
-        # HAE-async with its primary loop in C++ (sim/latency; build the hae_cpp module first)
+    if "cpp_async_hae" in names or "cpp_full_async_hae" in names:
+        # HAE-async with its primary loop (and, full, its ladder) in C++ (sim/latency;
+        # build the hae_cpp module first)
         sys.path.insert(0, os.path.join(HERE, "latency"))
-        from cpp_planner import CppAsyncHAE
+        from cpp_planner import CppAsyncHAE, CppFullAsyncHAE
         allp["cpp_async_hae"] = CppAsyncHAE
+        allp["cpp_full_async_hae"] = CppFullAsyncHAE
     return {k: allp[k] for k in names}
 
 

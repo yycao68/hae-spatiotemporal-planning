@@ -47,7 +47,10 @@ def main():
     ap.add_argument("replay")
     ap.add_argument("--a", default="async_hae")
     ap.add_argument("--b", default="cpp_async_hae")
+    ap.add_argument("--ignore", default="", help="comma-separated fields to leave out, e.g. backstop (the replay "
+                    "counts backstop calls only on a Python QP, so a planner with its ladder in C++ reports none)")
     args = ap.parse_args()
+    SKIP.update(x for x in args.ignore.split(",") if x)
     d = json.load(open(args.replay))
     windows = d["windows"]
     fields, bad_windows, shown = {}, 0, 0
