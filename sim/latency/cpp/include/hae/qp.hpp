@@ -39,6 +39,7 @@ struct QPConfig {
     double w_v = 5.0, w_l = 4.0, w_j = 0.1, w_slack = 2.0e3;
     int max_iter = 6000;                 // HAE-async's primary: 500
     std::optional<double> ref_rise;      // opt-in rising speed reference
+    bool clarabel_only = false;          // experiment: every solve on Clarabel instead of OSQP (needs HAE_CLARABEL)
 };
 
 struct SolveRequest {

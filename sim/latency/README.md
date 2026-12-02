@@ -272,3 +272,23 @@ Clarabel). HAE-async's evaluation models the escape delay as a fixed 100 ms (`ES
 launches take longer (two above 200 ms) even in C++. The safety argument does not depend on it (the loop holds a
 checked plan or brakes while the escape is pending), but a deployment would set the delay model from the measured
 tail of the target, or run the replay with the measured time (`--escape-ms 0`).
+
+## Experiment: Clarabel in place of OSQP
+
+`QPConfig::clarabel_only` (C++ only; `qp_parity <qp_cases.txt> --clarabel`) solves every QP with Clarabel instead of
+OSQP, with the same rows and the same acceptance, and compares with Python's final outcome of each attempt (its fast
+path, or its backstop where it used one). On the 7,193 attempts of the QP cases that reach a solver (M1 Max):
+
+| | OSQP (planner) | Clarabel instead |
+|---|---|---|
+| Solve time p50 / p99 / max | 0.88 / 12.8 / 89 ms | 3.8 / 8.2 / 11.6 ms |
+| Accepted | 7,136 (with Python's backstop) | 7,175 |
+| Same accept / reject as Python | - | 99.4 % |
+| Plan vs Python's accepted plan | - | p50 1e-5, p99 0.7 m, max 1.6 m |
+
+Clarabel is four times slower at the median but bounded far more tightly (an interior-point method takes a nearly
+constant number of iterations, with no warm start), and it accepts more plans because it reaches the exact optimum
+where OSQP's capped iterates fail the acceptance test. Its plans differ from OSQP's by up to 1.6 m: OSQP stops at a
+relative tolerance of 5e-4 (and at its cap), so on flat parts of the objective (the soft corridor tail) its accepted
+plans are not the optimum. Replacing OSQP would change the planner's behaviour and every reported result; it is not
+done. A better-targeted use is the off-loop ladder, whose tail (p99 185 ms) is the 6,000-iteration OSQP solves.

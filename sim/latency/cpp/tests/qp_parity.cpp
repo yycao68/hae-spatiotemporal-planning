@@ -50,9 +50,14 @@ double pct(std::vector<double> v, double q) {
 
 int main(int argc, char** argv) {
     if (argc < 2) {
-        std::cerr << "usage: qp_parity <cases.txt>\n";
+        std::cerr << "usage: qp_parity <cases.txt> [--clarabel]\n";
         return 2;
     }
+    // --clarabel (experiment): every solve on Clarabel instead of OSQP; compared with
+    // Python's final outcome (the fast path, or the backstop where Python used it)
+    const bool clarabel_only = argc > 2 && std::string(argv[2]) == "--clarabel";
+    long long cl_n = 0, cl_same = 0, cl_py_acc = 0, cl_acc = 0;
+    std::vector<double> cl_ns, cl_osqp_ns, cl_diff;
     std::ifstream in(argv[1]);
     if (!in) fail("cannot open cases");
     hae::QPConstants c;
@@ -86,6 +91,7 @@ int main(int argc, char** argv) {
             cfg.N = N;
             cfg.dt = dt;
             if (has_rise) cfg.ref_rise = rise;
+            cfg.clarabel_only = clarabel_only;
             qps[id].reset(new hae::CoupledQP(cfg, c));
             cap_of[id] = cfg.max_iter;
             latest = qps[id].get();
@@ -155,6 +161,27 @@ int main(int argc, char** argv) {
             }
             const auto t0 = std::chrono::steady_clock::now();
             const hae::SolveResult res = qps.at(id)->solve_once(r, backstop);
+            if (clarabel_only) {
+                const auto t1c = std::chrono::steady_clock::now();
+                // Python's final outcome of this attempt: accepted by the fast path, or by its backstop
+                const bool py_acc = outcome == 0 || (outcome == 2 && bk_has);
+                if (!res.prechecked_out) {
+                    ++cl_n;
+                    cl_ns.push_back(res.osqp_ns);
+                    cl_py_acc += py_acc;
+                    const bool acc = res.status == hae::FastStatus::Optimal;
+                    cl_acc += acc;
+                    cl_same += acc == py_acc;
+                    const std::vector<double>& ref = outcome == 0 ? X : bkX;
+                    if (acc && py_acc) {
+                        double d = 0;
+                        for (size_t k = 0; k < ref.size(); ++k) d = std::max(d, std::fabs(res.X[k] - ref[k]));
+                        cl_diff.push_back(d);
+                    }
+                }
+                (void)t1c;
+                continue;
+            }
             const auto t1 = std::chrono::steady_clock::now();
             const double ns = std::chrono::duration<double, std::nano>(t1 - t0).count();
             t_cpp.push_back(ns);
@@ -206,6 +233,18 @@ int main(int argc, char** argv) {
         } else {
             fail("unknown tag " + tag);
         }
+    }
+    if (clarabel_only) {
+        std::printf("Clarabel in place of OSQP: %lld attempts reach the solver; accepted %lld (Python %lld), same "
+                    "accept/reject as Python %lld (%.2f %%)\n",
+                    cl_n, cl_acc, cl_py_acc, cl_same, 100.0 * cl_same / cl_n);
+        std::printf("  plan vs Python's accepted plan: p50 %.3g, p99 %.3g, max %.3g\n", pct(cl_diff, .5),
+                    pct(cl_diff, .99), pct(cl_diff, 1.));
+        double s = 0;
+        for (double v : cl_ns) s += v;
+        std::printf("  Clarabel solve: p50 %.2f ms, p99 %.2f ms, max %.2f ms, total %.0f ms\n", pct(cl_ns, .5) / 1e6,
+                    pct(cl_ns, .99) / 1e6, pct(cl_ns, 1.) / 1e6, s / 1e6);
+        return 0;
     }
     std::printf("QP instances %zu; constraint matrices identical to Python's: %lld of %lld\n", qps.size(), matrix_ok,
                 matrix_checked);

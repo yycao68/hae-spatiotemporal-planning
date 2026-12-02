@@ -574,6 +574,37 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
         return res;
     }
 
+#ifdef HAE_HAVE_CLARABEL
+    if (cfg_.clarabel_only) {   // experiment: Clarabel in place of OSQP, same acceptance
+        std::vector<double> zc;
+        std::string text;
+        const auto tc = std::chrono::steady_clock::now();
+        bool okc = exact_solve(zc, text);
+        res.osqp_ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - tc).count();
+        res.exact = true;
+        if (okc) {
+            rollout(zc, x0, s_lb, s_ub);
+            bool finite = true;
+            for (int i = 0; i < 6 * (N + 1) && finite; ++i) finite = std::isfinite(zc[i]);
+            okc = finite && residual_ok(zc, s_lb, s_ub, &true_rows);
+        }
+        if (!okc) {
+            res.status = FastStatus::InfeasibleFast;
+            res.status_text = text == "optimal" || text == "optimal_inaccurate" ? "residual_violation" : text;
+            return res;
+        }
+        double quad = 0, lin = 0;
+        for (int i = 0; i < n_; ++i) quad += zc[i] * (Pd_[i] * zc[i]);
+        for (int i = 0; i < n_; ++i) lin += q_[i] * zc[i];
+        res.obj_val = 0.5 * quad + lin + N * (cfg_.w_v * p2(ref_v) + cfg_.w_l * p2(req.l_target));
+        res.status = FastStatus::Optimal;
+        res.status_text = "optimal_clarabel";
+        res.X.resize(6 * (N + 1));
+        for (int k = 0; k <= N; ++k)
+            for (int d = 0; d < 6; ++d) res.X[d * (N + 1) + k] = zc[6 * k + d];
+        return res;
+    }
+#endif
     OSQPSolver* solver = static_cast<OSQPSolver*>(solver_);
     const long long cap = budget_ ? std::min<long long>(cfg_.max_iter, *budget_) : cfg_.max_iter;
     if (cap <= 0) {   // the cycle's iteration budget is spent
