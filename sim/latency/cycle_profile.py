@@ -12,10 +12,11 @@ prediction, logged agents, d0 = 1.662 m) single-process for a few logs and
   (both 40 x 3 trajectories, status, level), so that a C++ implementation can be checked
   against the Python planner cycle by cycle without the nuPlan data.
 
-Usage (from sim/):
-    python3 cycle_profile.py --logs 8                       # profile -> nuplan_results/cycle_profile.json
-    python3 cycle_profile.py --logs 8 --record cycle_corpus # also write the cycle corpus
-    python3 cycle_profile.py --logs 1 --verify              # timers do not change any output
+Usage (from the repository root):
+    python3 sim/latency/cycle_profile.py --logs 16                  # profile -> sim/latency/cycle_profile.json
+    python3 sim/latency/cycle_profile.py --logs 16 --record <dir>   # also write the cycle corpus
+    python3 sim/latency/cycle_profile.py --check <dir>              # replay a corpus, compare outputs
+    python3 sim/latency/cycle_profile.py --logs 1 --verify          # timers do not change any output
 
 The timers add a little overhead per wrapped call; --overhead reports it by timing the
 same windows without them.
@@ -31,11 +32,15 @@ import os
 import time
 from collections import defaultdict
 
+import sys
+
 import numpy as np
 
-import nuplan_replay as R
-
 HERE = os.path.dirname(os.path.abspath(__file__))
+SIM = os.path.dirname(HERE)
+sys.path.insert(0, SIM)          # the planners and the replay live in sim/
+
+import nuplan_replay as R  # noqa: E402
 
 # (module, attribute, bucket): functions looked up at call time in these namespaces
 FUNCTIONS = [
@@ -285,7 +290,7 @@ def main():
     ap.add_argument("--pred", choices=["cv", "ca"], default="cv")
     ap.add_argument("--agents", choices=["log", "idm"], default="log")
     ap.add_argument("--planners", default="hae,async_hae")
-    ap.add_argument("--out", default=os.path.join(HERE, "nuplan_results", "cycle_profile.json"))
+    ap.add_argument("--out", default=os.path.join(HERE, "cycle_profile.json"))
     ap.add_argument("--record", default=None, help="directory for the cycle corpus (<planner>.jsonl.gz)")
     ap.add_argument("--verify", action="store_true", help="check that the timers change no output")
     ap.add_argument("--overhead", action="store_true", help="also time the windows without timers")
