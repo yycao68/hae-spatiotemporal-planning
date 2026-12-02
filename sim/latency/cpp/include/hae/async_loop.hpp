@@ -26,6 +26,7 @@ struct LoopParams {
     int clear_cycles = 5, clear_cycles_l3 = 1, l4_relaunch = 5, cooldown = 5;
     double escape_ms = 100.0;     // deterministic escape delay model (ESCAPE_MS)
     double centripetal_max = 6.0; // coupled_planner.CENTRIPETAL_MAX
+    long long cycle_iters = 0;    // per-cycle OSQP iteration budget (CYCLE_ITERS); 0: off
 };
 
 struct LoopInput {

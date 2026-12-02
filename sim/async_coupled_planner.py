@@ -48,6 +48,12 @@ class CoupledAsyncHAE:
     CLEAR_CYCLES_L3 = 1     # ... before leaving L3 (no hysteresis; see _plan)
     L4_RELAUNCH = 5         # standing still in L4: cycles between oracle relaunches
     PRIMARY_ITERS = 500     # OSQP iteration cap of the primary solve (a few ms; not a wall-clock limit)
+    # Opt-in OSQP iteration budget per planning cycle (None: off, the default). The
+    # cap above bounds one solve; a cycle can make many (candidates x footprint
+    # re-solves x steering retries, in up to two modes), so only a budget bounds the
+    # cycle: each solve gets min(PRIMARY_ITERS, what is left), and once it is spent
+    # the remaining solves report infeasible and the loop holds or brakes.
+    CYCLE_ITERS = None
     COOLDOWN = 5            # cycles (1 s) without progress-triggered relaunch after a level-0 result
 
     def __init__(self, model, v_des=16.7, *, sharp_aeb=False):
@@ -63,7 +69,7 @@ class CoupledAsyncHAE:
         # solver) and an iteration cap.
         import coupled_planner as _cp
         if isinstance(self.qp, _cp.DirectCoupledOSQP):
-            self.qp.prob.update_settings(max_iter=self.PRIMARY_ITERS)
+            self.qp.set_max_iter(self.PRIMARY_ITERS)
         else:
             self.qp.osqp_max_iter = self.PRIMARY_ITERS
         # the cvxpy backend compiles on its first solve (only
@@ -185,6 +191,8 @@ class CoupledAsyncHAE:
     def plan(self, scn, X0_lon, X0_lat, t0):
         t_start = time.perf_counter()
         set_centripetal(self, scn, X0_lon)
+        if hasattr(self.qp, "iter_budget"):
+            self.qp.iter_budget = self.CYCLE_ITERS
         self._issued_sharp_qp = False
         self._cycle = getattr(self, "_cycle", 0) + 1
         lon, lat, info = self._plan(scn, X0_lon, X0_lat, t0)

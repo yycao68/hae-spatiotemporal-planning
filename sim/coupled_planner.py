@@ -745,10 +745,20 @@ class DirectCoupledOSQP:
         self.r_lo = np.array(self.r_lo, int); self.r_hi = np.array(self.r_hi, int)
         self.r_tail = np.array(self.r_tail, int)
         self._ws = None                       # last converged (x, y) for warm starts
+        # Optional per-cycle OSQP iteration budget (opt-in, HAE-async's primary loop:
+        # CoupledAsyncHAE.CYCLE_ITERS). None: no budget, every solve runs to its cap.
+        self.iter_budget = None
+        self.max_iter = 6000                  # the configured cap (set_max_iter)
+        self._max_iter_now = 6000             # the cap OSQP currently has
         self.prob = osqp.OSQP() if solver is None else solver
         self.prob.setup(P, self.q, self.A, self.l, self.u, verbose=False,
                         eps_abs=5e-4, eps_rel=5e-4, max_iter=6000, polish=True,
                         eps_prim_inf=1e-8, eps_dual_inf=1e-8, warm_start=True)
+
+    def set_max_iter(self, n):
+        """The configured OSQP iteration cap of every solve."""
+        self.max_iter = self._max_iter_now = int(n)
+        self.prob.update_settings(max_iter=self.max_iter)
 
     def _rollout(self, xr, x0_6, s_lb, s_ub):
         """The iterate's jerk sequence (clipped to its bounds) propagated from x0
@@ -860,8 +870,20 @@ class DirectCoupledOSQP:
             self.m, x0_6, self._true_rows, self.j_max, s_lb, s_ub, l[self.r_tail], kh, first_jerk_min=emergency_min):
             self.obj_val = np.inf
             return None, "infeasible_fast", time.perf_counter() - t0
+        # per-cycle iteration budget (opt-in): a solve gets at most what is left of
+        # it; once it is spent the solve reports infeasible without running OSQP, so
+        # the caller holds or brakes. Off (None) it changes nothing.
+        cap = self.max_iter if self.iter_budget is None else min(self.max_iter, int(self.iter_budget))
+        if cap <= 0:
+            self.obj_val = np.inf
+            return None, "iteration_budget", time.perf_counter() - t0
+        if cap != self._max_iter_now:
+            self.prob.update_settings(max_iter=cap)
+            self._max_iter_now = cap
         self.prob.update(q=q, l=l, u=u)
         res = self.prob.solve()
+        if self.iter_budget is not None:
+            self.iter_budget -= int(res.info.iter)
         # Warm start only from a CONVERGED solve: an infeasible or capped solve
         # leaves a far-off iterate behind, and the next candidate warm-started
         # from it (e.g. the open lane right after the blocked one) then failed to

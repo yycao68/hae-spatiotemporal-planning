@@ -69,7 +69,8 @@ int main(int argc, char** argv) {
     hae::LoopParams lp;
     expect(in, "KL");
     in >> lp.stall_v >> lp.clear_range >> lp.clear_lat >> lp.l2_ratio >> lp.clear_cycles >> lp.clear_cycles_l3 >>
-        lp.l4_relaunch >> lp.cooldown >> lp.escape_ms >> lp.centripetal_max;
+        lp.l4_relaunch >> lp.cooldown >> lp.escape_ms >> lp.centripetal_max >> lp.cycle_iters;
+    if (lp.cycle_iters > 0) std::printf("per-cycle OSQP iteration budget %lld\n", lp.cycle_iters);
 
     std::unique_ptr<hae::AsyncPrimaryLoop> loop;
     long long windows = 0, n = 0, agree = 0, same_status = 0, launch_mismatch = 0, bad_windows = 0;

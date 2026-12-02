@@ -10,6 +10,9 @@ A C++ implementation of HAE-async's primary planning loop, checked against the P
 * **Latency** (Apple M1 Max laptop, one core): the C++ primary loop takes 1.25 ms per cycle at the median, 16.6 ms
   at p99 and 43 ms at most (closed loop over all 64 logs: 1.28 / 15.5 / 57.7 ms), against 7.4 / 36 / 90 ms in Python.
   Cycle time is about 0.2 ms plus 14.6 us per OSQP iteration.
+* **Hard per-cycle bound** (opt-in): an OSQP iteration budget per cycle bounds the whole cycle; at 1,000
+  iterations the C++ worst cycle is 15.8 ms (bound about 17 ms) and the closed-loop collisions and faults are
+  unchanged. Off by default.
 * **Embedded hardware**: not measured yet; `make_cases.sh` and `run_benchmark.sh` do it in two commands.
 * **The off-loop escape ladder stays in Python** (its level is the loop's input).
 
@@ -180,8 +183,32 @@ cycle runs at most two fast solves that reach the QP (the current mode and the n
 and the adopted escape). With every solve at the 500-iteration cap that is up to 72 x 500 = 36,000 iterations, about
 0.53 s on this machine: the iteration cap bounds a solve, not a cycle, and the structural bound exceeds the 0.2 s
 replanning period, although the observed maximum (43 ms) is far below it. A hard per-cycle bound needs a per-cycle
-iteration budget (for example 12,000 iterations, about 0.18 s here), with the hold or brake as the outcome when it
-runs out; that changes behaviour and would have to be re-validated.
+iteration budget, with the hold or brake as the outcome when it runs out; see the next section.
+
+## Per-cycle iteration budget (opt-in)
+
+`CoupledAsyncHAE.CYCLE_ITERS` (Python; `--cycle-iters` in `nuplan_replay.py` and `dump_cycle_cases.py`) and
+`LoopParams::cycle_iters` (C++) give the primary loop an OSQP iteration budget per cycle. Each solve runs with
+`max_iter = min(500, what is left)`; once the budget is spent, further solves report infeasible without running OSQP
+(status `iteration_budget`), so the loop keeps its checked hold or brakes as for any infeasible cycle. The cycle then
+takes at most about budget x time per iteration + the fixed part (at most 2.6 ms here). It is off by default: with it
+off, the golden regression shows 0 differing fields against the code before it was added.
+
+The budget counts iterations, not time, so runs are deterministic, and the C++ loop agrees with Python with it on
+(all 12,000 recorded cycles at 1,000 iterations; closed loop on 4 logs, 82 windows, identical decisions). Closed loop,
+all 64 logs (1,050 windows), HAE-async in Python against the archived default run (`results/budget_*.json`):
+
+| Budget per cycle | Collisions / at fault | Windows with L4 | Hold-brake cycles | Mean speed | Same decisions as off |
+|---|---|---|---|---|---|
+| off (default) | 8 / 4 | 35 | 108 | 4.326 m/s | - |
+| 2,000 | 8 / 4 | 35 | 108 | 4.326 m/s | 1,049 |
+| 1,000 | 8 / 4 | 39 | 109 | 4.320 m/s | 1,005 |
+| 500 | 8 / 4 | 44 | 112 | 4.310 m/s | 889 |
+
+C++ primary loop with the budget (12,000 recorded cycles, M1 Max): at 1,000 iterations p50 1.28 ms, p99 15.1 ms,
+max 15.8 ms (without: 43 ms); bound 1,000 x 14.9 us + 2.1 ms = 17 ms. The budget is a per-target setting: on a board
+k times slower per iteration, a budget B bounds the cycle near k x (14.9 us x B + 2.6 ms); a tighter budget costs a
+few more L4 stops and a little progress, but no collision or at-fault window in this replay.
 
 ## Embedded hardware
 

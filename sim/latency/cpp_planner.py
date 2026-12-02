@@ -45,7 +45,8 @@ def _constants(model):
         raise ValueError("cpp_async_hae needs the deterministic escape delay (escape_ms > 0)")
     loop = dict(stall_v=H.STALL_V, clear_range=H.CLEAR_RANGE, clear_lat=H.CLEAR_LAT, l2_ratio=H.L2_RATIO,
                 clear_cycles=A.CLEAR_CYCLES, clear_cycles_l3=A.CLEAR_CYCLES_L3, l4_relaunch=A.L4_RELAUNCH,
-                cooldown=A.COOLDOWN, escape_ms=float(escape_ms), centripetal_max=C.CENTRIPETAL_MAX)
+                cooldown=A.COOLDOWN, escape_ms=float(escape_ms), centripetal_max=C.CENTRIPETAL_MAX,
+                cycle_iters=int(A.CYCLE_ITERS or 0))
     return corridor, qp, loop
 
 

@@ -394,6 +394,7 @@ CoupledQP::CoupledQP(const QPConfig& cfg, const QPConstants& c) : cfg_(cfg), c_(
     if (osqp_setup(&solver, &P, q_.data(), &Am, l_.data(), u_.data(), m_, n_, &s) != 0)
         throw std::runtime_error("osqp_setup failed");
     solver_ = solver;
+    max_iter_now_ = cfg.max_iter;
     static_assert(sizeof(OSQPInt) == sizeof(long long), "OSQP built without OSQP_USE_LONG");
 }
 
@@ -568,6 +569,18 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
     }
 
     OSQPSolver* solver = static_cast<OSQPSolver*>(solver_);
+    const long long cap = budget_ ? std::min<long long>(cfg_.max_iter, *budget_) : cfg_.max_iter;
+    if (cap <= 0) {   // the cycle's iteration budget is spent
+        res.status = FastStatus::InfeasibleFast;
+        res.budget_out = true;
+        return res;
+    }
+    if (cap != max_iter_now_) {
+        OSQPSettings s = *solver->settings;
+        s.max_iter = cap;
+        osqp_update_settings(solver, &s);
+        max_iter_now_ = cap;
+    }
     const auto t_osqp = std::chrono::steady_clock::now();
     osqp_update_data_vec(solver, q_.data(), l_.data(), u_.data());
     osqp_solve(solver);
@@ -577,6 +590,7 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
     res.osqp_iter = solver->info->iter;
     ++n_solves_;
     n_iters_ += res.osqp_iter;
+    if (budget_) *budget_ -= res.osqp_iter;
     const double* sx = solver->solution->x;
     const double* sy = solver->solution->y;
     bool have_x = (st == 1 || st == 2 || st == 7 || st == 8);

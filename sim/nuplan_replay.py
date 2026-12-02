@@ -1121,6 +1121,9 @@ def _init(cfg):
     from async_coupled_planner import CoupledAsyncHAE
     escape_ms = float(cfg.get("escape_ms", ESCAPE_MS_DEFAULT))
     CoupledAsyncHAE.ESCAPE_MS = escape_ms if escape_ms > 0 else None
+    # opt-in per-cycle OSQP iteration budget of the async primary loop (0: off)
+    cycle_iters = int(cfg.get("cycle_iters", 0))
+    CoupledAsyncHAE.CYCLE_ITERS = cycle_iters if cycle_iters > 0 else None
 
 
 def run_log(db):
@@ -1159,6 +1162,8 @@ def main():
     ap.add_argument("--planners", default="decoupled,no_hae,hae,async_hae,ssc")
     ap.add_argument("--escape-ms", type=float, default=ESCAPE_MS_DEFAULT,
                     help="async HAE escape delay model in ms (0 = measured wall-clock time)")
+    ap.add_argument("--cycle-iters", type=int, default=0,
+                    help="opt-in OSQP iteration budget per cycle of the async primary loop (0 = off)")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     if args.logs < 0:
@@ -1166,6 +1171,7 @@ def main():
     if not args.out and (args.logs or args.planners != ap.get_default("planners")
                          or args.lat_buffer != LAT_BUFFER
                          or args.escape_ms != ESCAPE_MS_DEFAULT
+                         or args.cycle_iters
                          # the default margin 1.6620000000000004 is canonical (file d01.66);
                          # before 2026-11-26 it failed this test, so every default run aborted
                          or (args.d0 != DEFAULT_D0 and (float(f"{args.d0:.2f}") != args.d0
@@ -1173,6 +1179,8 @@ def main():
         ap.error("specify --out for partial or noncanonical replay settings")
     cfg = dict(pred=args.pred, agents=args.agents, d0=args.d0, lat_buffer=args.lat_buffer,
                planners=args.planners.split(","), escape_ms=args.escape_ms)
+    if args.cycle_iters:                     # only when set: default outputs are unchanged
+        cfg["cycle_iters"] = args.cycle_iters
     out = args.out or os.path.join(
         HERE, "nuplan_results", f"{args.pred}_{args.agents}_d0{args.d0:.2f}.json")
     dbs = sorted(glob.glob(os.path.join(DB_DIR, "*.db")))

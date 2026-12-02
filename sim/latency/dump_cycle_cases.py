@@ -10,6 +10,7 @@ Usage (from the repository root, after cycle_profile.py --record <corpus>):
 Text format, numbers as Python repr:
     KC <corridor constants> / KQ <QP constants>      (as dump_fast_solve_cases.py)
     KL stall_v clear_range clear_lat l2_ratio clear_cycles clear_cycles_l3 l4_relaunch cooldown escape_ms centripetal_max
+       cycle_iters (0: no per-cycle iteration budget)
     W k_hard v_max a_max j_max jl_max w_v w_l w_j w_slack max_iter has_rise rise l1_lambda l1_vref sharp_aeb v_des n
     RS ref_s(n) / KA kappa(n)
     Y t X_lon(3) X_lat(3) allow_lane_change desired_speed latency_ns n_launch [level]
@@ -48,9 +49,10 @@ def main():
     ap.add_argument("--corpus", required=True)
     ap.add_argument("--cycles", type=int, default=100000)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--cycle-iters", type=int, default=0, help="per-cycle OSQP iteration budget (0: off)")
     args = ap.parse_args()
     R._init(dict(pred="cv", agents="log", d0=R.DEFAULT_D0, lat_buffer=R.LAT_BUFFER,
-                 planners=["async_hae"], escape_ms=R.ESCAPE_MS_DEFAULT))
+                 planners=["async_hae"], escape_ms=R.ESCAPE_MS_DEFAULT, cycle_iters=args.cycle_iters))
     import scenarios
     import coupled_planner as C
     import planners as PL
@@ -67,7 +69,8 @@ def main():
         PL.AEB_FIRST_JERK_MIN)) + "\n")
     H = C.CoupledSingleStageHAE
     out.write(f"KL {f(H.STALL_V)} {f(H.CLEAR_RANGE)} {f(H.CLEAR_LAT)} {f(H.L2_RATIO)} {A.CLEAR_CYCLES} "
-              f"{A.CLEAR_CYCLES_L3} {A.L4_RELAUNCH} {A.COOLDOWN} {f(A.ESCAPE_MS)} {f(C.CENTRIPETAL_MAX)}\n")
+              f"{A.CLEAR_CYCLES_L3} {A.L4_RELAUNCH} {A.COOLDOWN} {f(A.ESCAPE_MS)} {f(C.CENTRIPETAL_MAX)} "
+              f"{int(A.CYCLE_ITERS or 0)}\n")
     planner_cls = R.make_planners(["async_hae"])["async_hae"]
     cycles = 0
     with gzip.open(os.path.join(args.corpus, "async_hae.jsonl.gz"), "rt") as fh:

@@ -57,6 +57,7 @@ enum class FastStatus { Optimal, InfeasibleFast, NeedsBackstop };
 struct SolveResult {
     FastStatus status = FastStatus::InfeasibleFast;
     bool prechecked_out = false;         // rejected before OSQP (inverted rows or unreachable corridor)
+    bool budget_out = false;             // not solved: the cycle's iteration budget is spent
     long long osqp_status = 0, osqp_iter = 0;
     double osqp_ns = 0;                  // time in osqp_update_data_vec + osqp_solve
     std::vector<double> X;               // 6 x (N+1), row-major (state d, step k) when Optimal
@@ -80,6 +81,11 @@ public:
     SolveResult solve(SolveRequest r, bool backstop, std::string* status = nullptr);
 
     const QPConfig& config() const { return cfg_; }
+    // Per-cycle OSQP iteration budget (DirectCoupledOSQP.iter_budget): each solve
+    // gets min(max_iter, what is left); at zero a solve reports infeasible without
+    // running OSQP. nullopt: off.
+    void set_iteration_budget(std::optional<long long> budget) { budget_ = budget; }
+
     // OSQP solves and iterations so far (for per-cycle accounting)
     long long solves() const { return n_solves_; }
     long long iterations() const { return n_iters_; }
@@ -112,6 +118,8 @@ private:
     std::vector<double> ws_x_, ws_y_;
     bool has_ws_ = false;
     long long n_solves_ = 0, n_iters_ = 0;
+    std::optional<long long> budget_;
+    long long max_iter_now_ = 0;
     void* solver_ = nullptr;             // OSQPSolver*
 };
 

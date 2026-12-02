@@ -478,6 +478,7 @@ bool AsyncPrimaryLoop::slow_progress(const LoopInput& in, const std::vector<doub
 
 LoopOutput AsyncPrimaryLoop::plan(const LoopInput& in, const std::function<int()>& oracle_level) {
     alat_ = centripetal(in.X_lon.data());    // set_centripetal
+    qp_.set_iteration_budget(lp_.cycle_iters > 0 ? std::optional<long long>(lp_.cycle_iters) : std::nullopt);
     ++cycle_;
     LoopOutput out = plan_(in, oracle_level);
     bool braked_now = brake_cycle_ == cycle_;

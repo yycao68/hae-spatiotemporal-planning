@@ -153,6 +153,7 @@ output directory for every run.
 | Release positive drive at braking onset | `AEB_TRACKER=1` for `run_official.sh` (our planners only); `DecoupledBaseline(model, release_on_detection=True)` | `python -m nuplan_official.onset_trial --source-root <matrix> --root <dir>` |
 | Hard first-step braking in a confirmed AEB QP | `planner.hae_planner.sharp_aeb=true`; `CoupledSingleStageHAE(model, sharp_aeb=True)` | `python -m nuplan_official.onset_trial --compare-sharp ...`, `python -m nuplan_official.aeb_distance_audit ...` |
 | Static-obstacle bypass | `planner.hae_planner.static_bypass=true` (also `ssc_planner`) | `run_interplan.sh` with the override |
+| Per-cycle OSQP iteration budget of HAE-async's primary loop (hard cycle-time bound) | `nuplan_replay.py --cycle-iters <n>`; `CoupledAsyncHAE.CYCLE_ITERS = n` | [sim/latency](../sim/latency/README.md#per-cycle-iteration-budget-opt-in) |
 
 Run the modules with the devkit Python and `sim/` on `PYTHONPATH`
 (`export PYTHONPATH="$PWD/sim${PYTHONPATH:+:$PYTHONPATH}"` from the repository root).

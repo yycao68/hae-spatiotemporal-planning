@@ -87,6 +87,7 @@ hae::LoopParams loop_params(const py::dict& d) {
     p.cooldown = get<int>(d, "cooldown");
     p.escape_ms = get<double>(d, "escape_ms");
     p.centripetal_max = get<double>(d, "centripetal_max");
+    if (d.contains("cycle_iters")) p.cycle_iters = get<long long>(d, "cycle_iters");
     return p;
 }
 
