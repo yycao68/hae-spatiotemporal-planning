@@ -8,7 +8,8 @@ Work towards a C++ implementation of the primary planning loop and its timing.
 | `cycle_profile.json` | Profile of the first 16 replay logs (300 windows, 12,000 cycles per planner) |
 | `dump_corridor_cases.py` | Replays a recorded corpus with the Python planners and dumps every corridor construction (inputs, outputs, Python time) |
 | `dump_qp_cases.py` | Same for every fast-path QP attempt, per QP instance in call order (inputs, OSQP status and iterations, accepted plan, steering-check result, Python time without the backstop) |
-| `cpp/` | C++ library (CMake): `hae_corridor`, the time-aware corridor (`scenarios.build_homotopy` with the replay's obstacle predictions); `hae_qp`, the coupled QP's fast path (`DirectCoupledOSQP._solve_once` without the exact backstop) and `first_step_steering_ok`; `corridor_parity` and `qp_parity`, their parity tests and benchmarks |
+| `dump_fast_solve_cases.py` | Same for every HAE-async fast solve (`CoupledAsyncHAE._fast_solve`, the primary loop's compute), per planner in call order |
+| `cpp/` | C++ library (CMake): `hae_corridor`, the time-aware corridor (`scenarios.build_homotopy` with the replay's obstacle predictions); `hae_qp`, the coupled QP's fast path (`DirectCoupledOSQP._solve_once` without the exact backstop, the steering-check retries) and `first_step_steering_ok`; `hae_primary`, HAE-async's per-mode fast solve (candidate lanes, `reach_max`, `solve_footprint_consistent` with the forward-AEB check, `merge_topology`); `corridor_parity`, `qp_parity` and `fast_solve_parity`, their parity tests and benchmarks |
 
 ```bash
 python3 sim/latency/cycle_profile.py --logs 16                  # profile
@@ -60,3 +61,31 @@ pre-check, and every OSQP status and iteration count agrees; accepted plans diff
 
 The QP attempt is OSQP itself: C++ removes only Python's bookkeeping around it (about 1.2 times faster in total).
 Its bound is the iteration cap, about 15 us per OSQP iteration on this machine.
+
+## C++ HAE-async fast solve
+
+```bash
+python3 sim/latency/dump_fast_solve_cases.py --corpus <corpus> --cycles 100000 --out <fs_cases.txt>
+sim/latency/cpp/build/fast_solve_parity <fs_cases.txt>   # exit 0 if every call agrees with Python
+```
+
+`_fast_solve` is everything the HAE-async primary loop computes in a cycle: in modes 0, 1 and 3 the candidate lanes,
+each solved by `solve_footprint_consistent` (corridor from lane membership, solve, rebuild the corridor from the
+plan's own lateral path, re-solve up to three times; in L3 the forward-AEB check), the best objective winning; in
+mode 2 `merge_topology` for both targets; in mode 4 the brake request. Only `_fast_solve` uses the primary QP, so
+replaying its calls in order reproduces OSQP's warm-start sequence.
+
+On all 13,258 fast solves of the 16-log corpus (300 windows, 12,000 cycles): every call returns a plan exactly when
+Python does, with the same AEB and brake flags, and the plans agree to 9e-14. Modes 0, 2, 3 and 4 occur; mode 1 (L1)
+does not in these logs.
+
+| Mode | Calls | C++ p50 | C++ p99 | C++ max | Python p50 | Python p99 | Python max |
+|---|---|---|---|---|---|---|---|
+| 0 (nominal) | 12,533 | 1.24 ms | 14.4 ms | 29.2 ms | 7.09 ms | 26.7 ms | 62.7 ms |
+| 2 (L2 topology) | 341 | 5.21 ms | 22.6 ms | 29.3 ms | 14.1 ms | 41.4 ms | 56.0 ms |
+| 3 (L3) | 98 | 0.01 ms | 7.33 ms | 7.33 ms | 2.06 ms | 10.2 ms | 10.3 ms |
+| 4 (L4 brake request) | 286 | 0 | 0 | 0 | 0 | 0 | 0 |
+| all | 13,258 | 1.24 ms | 14.5 ms | 29.3 ms | 7.05 ms | 29.0 ms | 62.7 ms |
+
+About 2.9 times faster in total. The tail is OSQP: a fast solve makes up to two candidates x three footprint solves
+x three steering retries of at most 7.6 ms each (500 iterations); the C++ code around them is microseconds.

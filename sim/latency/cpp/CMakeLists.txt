@@ -47,3 +47,13 @@ target_compile_options(hae_qp PRIVATE ${HAE_FLAGS})
 add_executable(qp_parity tests/qp_parity.cpp)
 target_link_libraries(qp_parity PRIVATE hae_qp)
 target_compile_options(qp_parity PRIVATE ${HAE_FLAGS})
+
+# HAE-async's per-mode fast solve (candidates, footprint re-solves, merge topology)
+add_library(hae_primary src/primary.cpp)
+target_include_directories(hae_primary PUBLIC include)
+target_link_libraries(hae_primary PUBLIC hae_corridor hae_qp)
+target_compile_options(hae_primary PRIVATE ${HAE_FLAGS})
+
+add_executable(fast_solve_parity tests/fast_solve_parity.cpp)
+target_link_libraries(fast_solve_parity PRIVATE hae_primary)
+target_compile_options(fast_solve_parity PRIVATE ${HAE_FLAGS})

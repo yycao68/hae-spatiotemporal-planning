@@ -1,0 +1,76 @@
+// HAE-async's per-mode fast solve: a C++ port of CoupledAsyncHAE._fast_solve and
+// the helpers it uses (scenarios.reach_max, homotopy_builders, corridor_lane,
+// coupled_planner.solve_footprint_consistent, merge_topology, squeezed,
+// corridor_satisfied).
+#pragma once
+
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "hae/corridor.hpp"
+#include "hae/qp.hpp"
+
+namespace hae {
+
+// What the fast solve reads of the scenario.
+struct PlanningView {
+    std::vector<Obstacle> obstacles;
+    bool allow_lane_change = false;
+};
+
+// HAE parameters the fast solve uses (CoupledSingleStageHAE class attributes).
+struct HAEParams {
+    double l1_lambda = 12.0;   // L1_LAMBDA
+    double l1_vref = 5.0;      // L1_VREF
+    bool sharp_aeb = false;    // the oracle's sharp_aeb (forward-AEB check in L3)
+};
+
+struct FastSolveResult {
+    std::optional<std::vector<double>> X;   // 6 x (N+1), row-major, or none
+    bool brake = false;                      // mode 4: the deterministic brake is requested
+    bool sharp = false;                      // the plan is the confirmed-AEB QP solution (mode 3)
+};
+
+class FastSolver {
+public:
+    FastSolver(CoupledQP& qp, const CorridorConstants& cc, const HAEParams& hae = HAEParams())
+        : qp_(qp), cc_(cc), hae_(hae) {}
+
+    // CoupledAsyncHAE._fast_solve(scn, X0_lon, t0, x6, mode, v_des); the QP's
+    // centripetal offsets for this cycle are passed in alat_offset (set_centripetal)
+    FastSolveResult fast_solve(const PlanningView& view, const double x6[6], double t0, int mode, double v_des,
+                               const std::vector<double>& alat_offset);
+
+    // scenarios.reach_max (default limits)
+    std::vector<double> reach_max(const double x_lon[3]) const;
+
+private:
+    struct Footprint {
+        Corridor homo;
+        std::optional<std::vector<double>> X;
+        std::string status;
+        double obj = 0;                      // qp.obj_val of the accepted solve
+    };
+    Corridor build(const PlanningView& v, double ego_s, double t0, double l_target, double current_lane,
+                   std::optional<int> merge_step, const std::vector<double>& rear_reach, double rear_l,
+                   const std::vector<double>* path) const;
+    Footprint footprint_consistent(const PlanningView& v, double ego_s, double t0, double L, double current_lane,
+                                   const std::vector<double>& reach, double rear_l, const double x6[6],
+                                   double l_target, double ref_v, double amin, const std::vector<double>& c_hae,
+                                   bool check_forward_aeb, const std::vector<double>& alat_offset);
+    std::optional<std::vector<double>> merge_topology(const PlanningView& v, double ego_s, double t0,
+                                                      const double x6[6], double target, double ref_v,
+                                                      const std::vector<double>& alat_offset);
+    bool corridor_satisfied(const std::vector<double>& X, const Corridor& h, double tol = 5e-3) const;
+    bool squeezed(const Corridor& h) const;
+    double nearest_lane(double l) const;
+    double lane_clear_dist() const { return cc_.ego_half_w + cc_.obs_half_w + cc_.lat_buffer; }
+    double corridor_lane(double ego_l, double target) const;
+
+    CoupledQP& qp_;
+    CorridorConstants cc_;
+    HAEParams hae_;
+};
+
+}  // namespace hae

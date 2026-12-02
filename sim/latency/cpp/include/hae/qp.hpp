@@ -74,6 +74,14 @@ public:
     // fast solve returns NeedsBackstop (Python then runs the exact solver).
     SolveResult solve_once(const SolveRequest& r, bool backstop);
 
+    // DirectCoupledOSQP.solve: _solve_once wrapped in the steering-check retries
+    // (first lateral-jerk fractions 1, 0.5, 0). `status` "steering_violation" when
+    // every fraction gives a plan that fails first_step_steering_ok.
+    SolveResult solve(SolveRequest r, bool backstop, std::string* status = nullptr);
+
+    const QPConfig& config() const { return cfg_; }
+    const QPConstants& constants() const { return c_; }
+
     // the constraint matrix, for checking against Python's
     int rows() const { return m_; }
     int cols() const { return n_; }
@@ -102,6 +110,10 @@ private:
     bool has_ws_ = false;
     void* solver_ = nullptr;             // OSQPSolver*
 };
+
+// TripleIntegrator.reach_envelope with scalar acceleration limits
+void reach_envelope_scalar(int N, double dt, const double* x0, double a_floor, double a_ceil, double j_max,
+                           std::vector<double>& lo, std::vector<double>& hi);
 
 // coupled_planner.first_step_steering_ok
 bool first_step_steering_ok(const double lon_start[3], const double lat_start[3], const double lon_end[3],

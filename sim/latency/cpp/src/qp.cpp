@@ -621,6 +621,37 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
     return res;
 }
 
+SolveResult CoupledQP::solve(SolveRequest r, bool backstop, std::string* status) {
+    for (double fraction : {1., .5, 0.}) {
+        r.first_jlat_fraction = fraction;
+        SolveResult res = solve_once(r, backstop);
+        if (res.status != FastStatus::Optimal) {
+            if (status) *status = res.status == FastStatus::NeedsBackstop ? "needs_backstop" : "infeasible_fast";
+            return res;
+        }
+        const int K = N_ + 1;
+        const double* X = res.X.data();
+        const double ls[3] = {X[0], X[K], X[2 * K]}, ts[3] = {X[3 * K], X[4 * K], X[5 * K]};
+        const double le[3] = {X[1], X[K + 1], X[2 * K + 1]}, te[3] = {X[3 * K + 1], X[4 * K + 1], X[5 * K + 1]};
+        if (first_step_steering_ok(ls, ts, le, te, cfg_.dt, c_)) {
+            if (status) *status = "optimal";
+            return res;
+        }
+    }
+    SolveResult none;
+    none.status = FastStatus::InfeasibleFast;
+    if (status) *status = "steering_violation";
+    return none;
+}
+
+void reach_envelope_scalar(int N, double dt, const double* x0, double a_floor, double a_ceil, double j_max,
+                           std::vector<double>& lo, std::vector<double>& hi) {
+    static thread_local std::unique_ptr<Batch> batch;
+    if (!batch || batch->N != N) batch.reset(new Batch(N, dt));
+    const std::vector<double> fl(N + 1, a_floor), cl(N + 1, a_ceil);
+    reach_envelope(*batch, x0, fl.data(), cl.data(), j_max, dt, nullptr, lo, hi);
+}
+
 bool first_step_steering_ok(const double lon_start[3], const double lat_start[3], const double lon_end[3],
                             const double lat_end[3], double dt, const QPConstants& c) {
     if (std::max(std::max(std::fabs(lat_start[1]), std::fabs(lat_start[2])),
