@@ -51,6 +51,7 @@ public:
     // One planning cycle. oracle_level() is called when an escape is launched and
     // returns the level the off-loop ladder chose.
     LoopOutput plan(const LoopInput& in, const std::function<int()>& oracle_level);
+    const CoupledQP& qp() const { return qp_; }
 
 private:
     struct Result;

@@ -575,6 +575,8 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
     const long long st = solver->info->status_val;
     res.osqp_status = st;
     res.osqp_iter = solver->info->iter;
+    ++n_solves_;
+    n_iters_ += res.osqp_iter;
     const double* sx = solver->solution->x;
     const double* sy = solver->solution->y;
     bool have_x = (st == 1 || st == 2 || st == 7 || st == 8);

@@ -118,5 +118,5 @@ pending; the published scores are quoted for orientation only.
 
 Val14 itself, learning-based planners, the original EPSILON/SSC code, other integrated planners (for example
 Frenetix), embedded timing, and hardware. A C++ implementation of HAE-async's primary loop, checked cycle by cycle
-against the Python planner, is timed on a laptop in [sim/latency](../sim/latency/README.md); the off-loop ladder
-remains Python.
+and in closed loop against the Python planner, is timed on a laptop in [sim/latency](../sim/latency/README.md)
+(scripts for an ARM board are there); the off-loop ladder remains Python.

@@ -77,6 +77,7 @@ int main(int argc, char** argv) {
     std::map<std::string, long long> status_count;
     std::vector<double> diffs, t_cpp, t_py;
     std::map<std::string, std::vector<double>> t_cpp_status, t_py_status;
+    std::vector<double> solves_per_cycle, iters_per_cycle, ns_osqp_cycles, ns_cycles;
     int shown = 0;
     std::string tag;
     while (in >> tag) {
@@ -127,12 +128,16 @@ int main(int argc, char** argv) {
         const std::vector<double> lon = read_vec(in, 3 * rows), lat = read_vec(in, 3 * rows);
 
         bool asked = false;
+        const long long s0 = loop->qp().solves(), i0 = loop->qp().iterations();
         const auto ta = std::chrono::steady_clock::now();
         const hae::LoopOutput o = loop->plan(li, [&]() {
             asked = true;
             return level;
         });
         const double ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - ta).count();
+        solves_per_cycle.push_back(static_cast<double>(loop->qp().solves() - s0));
+        iters_per_cycle.push_back(static_cast<double>(loop->qp().iterations() - i0));
+        ns_cycles.push_back(ns);
         ++n;
         ++status_count[status];
         t_cpp.push_back(ns);
@@ -175,6 +180,26 @@ int main(int argc, char** argv) {
                     st.c_str(), cnt, pct(t_cpp_status[st], .5) / 1e3, pct(t_cpp_status[st], .99) / 1e3,
                     pct(t_cpp_status[st], 1.) / 1e3, pct(t_py_status[st], .5) / 1e3, pct(t_py_status[st], .99) / 1e3,
                     pct(t_py_status[st], 1.) / 1e3);
+    // cycle time against OSQP iterations: least-squares time = a + b * iterations
+    {
+        double mx = 0, my = 0;
+        const size_t m = iters_per_cycle.size();
+        for (size_t i = 0; i < m; ++i) mx += iters_per_cycle[i], my += ns_cycles[i];
+        mx /= m, my /= m;
+        double sxy = 0, sxx = 0;
+        for (size_t i = 0; i < m; ++i)
+            sxy += (iters_per_cycle[i] - mx) * (ns_cycles[i] - my), sxx += (iters_per_cycle[i] - mx) * (iters_per_cycle[i] - mx);
+        const double b = sxy / sxx, a = my - b * mx;
+        double worst_rest = 0;   // largest cycle time not explained by its iterations
+        for (size_t i = 0; i < m; ++i) worst_rest = std::max(worst_rest, ns_cycles[i] - b * iters_per_cycle[i]);
+        std::printf("QP solves per cycle: p50 %.0f p99 %.0f max %.0f; OSQP iterations per cycle: p50 %.0f p99 %.0f max "
+                    "%.0f\n",
+                    pct(solves_per_cycle, .5), pct(solves_per_cycle, .99), pct(solves_per_cycle, 1.),
+                    pct(iters_per_cycle, .5), pct(iters_per_cycle, .99), pct(iters_per_cycle, 1.));
+        std::printf("cycle time ~ %.1f us + %.2f us per OSQP iteration (least squares); largest time beyond the "
+                    "iteration term %.2f ms\n",
+                    a / 1e3, b / 1e3, worst_rest / 1e6);
+    }
     double sc = 0, sp = 0;
     for (double v : t_cpp) sc += v;
     for (double v : t_py) sp += v;

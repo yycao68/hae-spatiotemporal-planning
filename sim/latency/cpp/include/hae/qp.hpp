@@ -80,6 +80,9 @@ public:
     SolveResult solve(SolveRequest r, bool backstop, std::string* status = nullptr);
 
     const QPConfig& config() const { return cfg_; }
+    // OSQP solves and iterations so far (for per-cycle accounting)
+    long long solves() const { return n_solves_; }
+    long long iterations() const { return n_iters_; }
     const QPConstants& constants() const { return c_; }
 
     // the constraint matrix, for checking against Python's
@@ -108,6 +111,7 @@ private:
     std::unique_ptr<Rows> rows_;
     std::vector<double> ws_x_, ws_y_;
     bool has_ws_ = false;
+    long long n_solves_ = 0, n_iters_ = 0;
     void* solver_ = nullptr;             // OSQPSolver*
 };
 

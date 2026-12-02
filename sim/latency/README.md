@@ -1,9 +1,17 @@
 # Latency
 
-A C++ implementation of HAE-async's primary planning loop, checked cycle by cycle against the Python planner,
-and its timing. Summary (16 nuPlan replay logs, 12,000 cycles, Apple M-series laptop, one core): every cycle
-agrees with Python; the C++ primary loop takes 1.26 ms at the median, 16.8 ms at p99 and 43 ms at most, against
-7.4 / 36 / 90 ms in Python. Details below; embedded (ARM board) timing is still to do.
+A C++ implementation of HAE-async's primary planning loop, checked against the Python planner, and its timing.
+
+* **Cycle by cycle** (16 nuPlan replay logs, 12,000 cycles): every cycle agrees with Python (status, level, hold,
+  escape launches, trajectory within 2e-11).
+* **Closed loop** (all 64 logs, 1,050 windows, main setting): the same 8 collisions and 4 at-fault windows as the
+  Python planner; the same decisions in 1,049 windows; one window differs after the trajectories drift apart by
+  last-bit differences (checked: fed Python's states, the C++ loop reproduces Python there exactly).
+* **Latency** (Apple M1 Max laptop, one core): the C++ primary loop takes 1.25 ms per cycle at the median, 16.6 ms
+  at p99 and 43 ms at most (closed loop over all 64 logs: 1.28 / 15.5 / 57.7 ms), against 7.4 / 36 / 90 ms in Python.
+  Cycle time is about 0.2 ms plus 14.6 us per OSQP iteration.
+* **Embedded hardware**: not measured yet; `make_cases.sh` and `run_benchmark.sh` do it in two commands.
+* **The off-loop escape ladder stays in Python** (its level is the loop's input).
 
 | File | Contents |
 |---|---|
@@ -12,6 +20,10 @@ agrees with Python; the C++ primary loop takes 1.26 ms at the median, 16.8 ms at
 | `dump_corridor_cases.py` | Replays a recorded corpus with the Python planners and dumps every corridor construction (inputs, outputs, Python time) |
 | `dump_qp_cases.py` | Same for every fast-path QP attempt, per QP instance in call order (inputs, OSQP status and iterations, accepted plan, steering-check result, Python time without the backstop) |
 | `dump_fast_solve_cases.py` | Same for every HAE-async fast solve (`CoupledAsyncHAE._fast_solve`, the primary loop's compute), per planner in call order |
+| `cpp_planner.py` | `cpp_async_hae`: a replay planner running the C++ loop through the `hae_cpp` Python module, with the Python ladder off the loop |
+| `compare_closed_loop.py` | Compares two planners of a replay file window by window (decisions exactly, continuous metrics by largest difference) and their latency |
+| `make_cases.sh`, `run_benchmark.sh` | Write all case files (needs the nuPlan data); build and run every test on them (needs only a C++ compiler and CMake), e.g. on an ARM board |
+| `results/` | `closed_loop_cv_log_d01.66.json` (replay of `async_hae` and `cpp_async_hae`, all 64 logs, single process) and one folder of test outputs per benchmarked machine |
 | `dump_cycle_cases.py` | Same for complete HAE-async planning cycles (`CoupledAsyncHAE.plan`): inputs, the off-loop ladder's level at each launch, Python's primary-loop latency, outputs |
 | `cpp/` | C++ library (CMake): `hae_async_loop`, HAE-async's complete primary loop (mode state machine, hold check, brake law; `cycle_parity` replays recorded cycles end to end); `hae_corridor`, the time-aware corridor (`scenarios.build_homotopy` with the replay's obstacle predictions); `hae_qp`, the coupled QP's fast path (`DirectCoupledOSQP._solve_once` without the exact backstop, the steering-check retries) and `first_step_steering_ok`; `hae_primary`, HAE-async's per-mode fast solve (candidate lanes, `reach_max`, `solve_footprint_consistent` with the forward-AEB check, `merge_topology`); `corridor_parity`, `qp_parity` and `fast_solve_parity`, their parity tests and benchmarks |
 
@@ -125,3 +137,66 @@ level, hold flag and escape launches, the same number of trajectory rows, and tr
 Python's time is the planner's reported primary-loop latency (the off-loop escape excluded), measured while
 dumping. The C++ tail is the number of QP solves a cycle makes (a cycle that returns to nominal or adopts an escape
 solves in two modes), each bounded by OSQP's 500-iteration cap (at most 7.6 ms here).
+
+## Closed loop in the nuPlan replay
+
+```bash
+cmake -S sim/latency/cpp -B sim/latency/cpp/build -DHAE_PYTHON=ON -DPython_EXECUTABLE=$(which python3)
+cmake --build sim/latency/cpp/build -j
+cd sim && python3 nuplan_replay.py --workers 1 --planners async_hae,cpp_async_hae \
+    --out latency/results/closed_loop_cv_log_d01.66.json && cd ..
+python3 sim/latency/compare_closed_loop.py sim/latency/results/closed_loop_cv_log_d01.66.json
+```
+
+`cpp_async_hae` (`cpp_planner.py`) runs the C++ loop every cycle; when the loop launches an escape it calls the
+Python ladder (`CoupledSingleStageHAE`, the same off-loop oracle as `CoupledAsyncHAE`) for the level. Its reported
+latency is the C++ loop without that call, as `CoupledAsyncHAE` reports its primary loop without the escape. The
+run above is single-process, so both planners are timed without contention (about 40 minutes).
+
+Main setting (CV prediction, logged agents, d0 = 1.66 m), all 1,050 windows:
+
+| | `async_hae` (Python) | `cpp_async_hae` (C++ loop) |
+|---|---|---|
+| Windows with a collision / at fault | 8 / 4 | 8 / 4 |
+| Primary-loop latency p50 / p95 / p99 / max | 7.93 / 23.5 / 41.0 / 97.7 ms | 1.28 / 8.88 / 15.5 / 57.7 ms |
+
+Decisions (statuses, levels, collisions, faults, events, lane changes, brake cycles) are identical in 1,049 of
+1,050 windows, and every non-timing field in 1,010. In closed loop the executed state feeds the next cycle, so
+last-bit differences pass through OSQP's warm start and move later solutions within OSQP's tolerance: 40 windows
+differ in continuous metrics (largest: final station 0.11 m, average speed 0.025 m/s, minimum gap 0.012 m). In one
+window (`2021.07.09.20.59.12_veh-38_01208_01692`, t0 = 81 s, near standstill) Python's nominal solve fails at cycle 38
+and it brakes, while the C++ loop's succeeds. Replayed open loop on Python's own states, the C++ loop reproduces
+Python's 40 cycles of that window exactly, including the brake, so the difference is drift, not a porting error.
+
+## Worst-case cycle time
+
+`cycle_parity` counts OSQP solves and iterations per cycle. On the 12,000 recorded cycles: QP solves per cycle
+p50 1, p99 5, max 10; OSQP iterations per cycle p50 75, p99 1,100, max 3,000. A least-squares fit gives cycle time
+= 0.19 ms + 14.6 us per OSQP iteration on the M1 Max; no cycle spends more than 2.6 ms beyond its iteration term.
+
+The structure allows more than was observed. One fast solve makes at most 2 candidates x 3 footprint solves x 3
+steering retries = 18 QP solves (modes 0 / 1), 2 targets x 6 merge iterations x 3 = 36 (mode 2) or 9 (mode 3), and a
+cycle runs at most two fast solves that reach the QP (the current mode and the nominal check, or the current mode
+and the adopted escape). With every solve at the 500-iteration cap that is up to 72 x 500 = 36,000 iterations, about
+0.53 s on this machine: the iteration cap bounds a solve, not a cycle, and the structural bound exceeds the 0.2 s
+replanning period, although the observed maximum (43 ms) is far below it. A hard per-cycle bound needs a per-cycle
+iteration budget (for example 12,000 iterations, about 0.18 s here), with the hold or brake as the outcome when it
+runs out; that changes behaviour and would have to be re-validated.
+
+## Embedded hardware
+
+On a machine with the nuPlan mini logs and the Python environment:
+
+```bash
+sim/latency/make_cases.sh ~/data/nuplan/latency_cases      # corpus + four case files, about 0.6 GB
+```
+
+Copy that folder to the target (for example a Jetson Orin) with this repository, then:
+
+```bash
+sudo nvpmodel -m 0 && sudo jetson_clocks                   # Jetson: maximum power mode, fixed clocks
+sim/latency/run_benchmark.sh <case_folder>                  # builds, runs the four tests, writes results/<arch>-<date>/
+```
+
+The script needs only a C++17 compiler, CMake 3.20 and network access for the OSQP source, and exits 0 only if every
+test agrees with Python. `results/apple-m1max-20261201/` is its output on the laptop.

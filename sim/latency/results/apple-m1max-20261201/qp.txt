@@ -1,0 +1,14 @@
+QP instances 127; constraint matrices identical to Python's: 1 of 1
+attempts 8362: same accept/reject 8362 (100.000 %), same outcome 8362, same pre-check 8362, same OSQP status and iterations 8362 (100.00 %)
+outcome matrix (rows Python, columns C++; optimal, infeasible_fast, needs_backstop):
+       7056        0        0
+          0     1213        0
+          0        0       93
+both accepted 7056: plan max abs diff p50 8.88e-16, p99 5.68e-14, max 8.53e-14; objective rel diff max 9.46e-11
+steering check on Python's accepted plans: same result 7056 of 7056 (Python rejects 23)
+time per attempt  C++ p50 849.3 us p99 12184.3 us max 89792.7 us | Python p50 1250.3 us p99 12265.8 us max 87951.0 us
+  attempts reaching OSQP: C++ p50 885.4 us p99 12767.6 us | Python p50 1342.9 us p99 12803.7 us
+  of which OSQP (update + solve): p50 875.2 us p99 12758.0 us, total 15429.4 ms; C++ around it: p50 9.7 us p99 18.8 us, total 74.6 ms
+  OSQP iteration cap 500: 3498 attempts (3032 reach OSQP); C++ attempt p50 861.2 us p99 7412.9 us max 9504.5 us; OSQP p50 914.8 us p99 7401.2 us max 9484.8 us; iterations p50 50 p99 500 max 500
+  OSQP iteration cap 6000: 4864 attempts (4161 reach OSQP); C++ attempt p50 835.4 us p99 15219.8 us max 89792.7 us; OSQP p50 866.0 us p99 16535.8 us max 89771.1 us; iterations p50 50 p99 1150 max 6000
+total C++ 15508.8 ms, Python 18654.5 ms (1.2x)

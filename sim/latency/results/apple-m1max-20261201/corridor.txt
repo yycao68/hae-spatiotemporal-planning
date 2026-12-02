@@ -1,0 +1,4 @@
+cases 16440 (mean 54.9 obstacles), mismatched cases 0, differing values 0, max abs diff 0
+C++    per call: p50 5.49 us, p99 20.85 us, max 25.49 us, total 116.1 ms
+Python per call: p50 1371.75 us, p99 5606.88 us, max 30965.29 us, total 29372.9 ms
+speed-up (total) 253x
