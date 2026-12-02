@@ -52,7 +52,11 @@ class CoupledAsyncHAE:
     # cap above bounds one solve; a cycle can make many (candidates x footprint
     # re-solves x steering retries, in up to two modes), so only a budget bounds the
     # cycle: each solve gets min(PRIMARY_ITERS, what is left), and once it is spent
-    # the remaining solves report infeasible and the loop holds or brakes.
+    # the remaining solves report infeasible and the loop holds or brakes. In a
+    # cycle that adopts an escape level half of it is reserved for that re-solve.
+    # In nominal mode and for the adopted level's re-solve, a
+    # failure the budget caused launches no escape and sets no L4 (hold the checked
+    # previous plan or brake this cycle); in an escape mode it escalates as before.
     CYCLE_ITERS = None
     COOLDOWN = 5            # cycles (1 s) without progress-triggered relaunch after a level-0 result
 
@@ -191,8 +195,17 @@ class CoupledAsyncHAE:
     def plan(self, scn, X0_lon, X0_lat, t0):
         t_start = time.perf_counter()
         set_centripetal(self, scn, X0_lon)
+        if self.CYCLE_ITERS is not None and not hasattr(self.qp, "iter_budget"):
+            raise ValueError("CYCLE_ITERS needs the direct OSQP backend (QP_BACKEND = 'direct')")
         if hasattr(self.qp, "iter_budget"):
-            self.qp.iter_budget = self.CYCLE_ITERS
+            budget = self.CYCLE_ITERS
+            # half the budget is reserved only in a cycle that will adopt an escape
+            # level (its re-solve follows the primary solve); otherwise the primary
+            # gets all of it (halving it every cycle starved L2 merges at 500)
+            adopting = self.pending_mode is not None and self.escape_left <= 1
+            self._reserve = budget - budget // 2 if budget is not None and adopting else 0
+            self.qp.iter_budget = None if budget is None else (budget // 2 if adopting else budget)
+            self.qp.budget_hit = False
         self._issued_sharp_qp = False
         self._cycle = getattr(self, "_cycle", 0) + 1
         lon, lat, info = self._plan(scn, X0_lon, X0_lat, t0)
@@ -212,6 +225,34 @@ class CoupledAsyncHAE:
             info['brake_intent'] = 'aeb_qp'
         info['sharp_braking'] = self._issued_sharp_qp
         info['latency_ms'] = (time.perf_counter() - t_start) * 1e3 - info.pop('background_ms', 0.0)
+        return lon, lat, info
+
+    def _top_up(self):
+        """Before the cycle's second solve: release the reserved half of the iteration
+        budget, and clear budget_hit so that a failure is attributed to this solve."""
+        if self.CYCLE_ITERS is None:
+            return
+        if self._reserve:
+            self.qp.iter_budget += self._reserve
+            self._reserve = 0
+        self.qp.budget_hit = False
+
+    def _budget_failed(self):
+        return self.CYCLE_ITERS is not None and getattr(self.qp, "budget_hit", False)
+
+    def _budget_hold(self, scn, t0, X0_lon, X0_lat, info):
+        """A solve failed because the cycle's iteration budget ran out: hold the checked
+        previous plan, else brake, without launching an escape or entering L4."""
+        kept = self._prev_still_safe(scn, t0, X0_lon, X0_lat)
+        if kept is not None:
+            lon, lat = kept
+            status = "hold_prev"
+        else:
+            lon, lat = self._brake(X0_lon, X0_lat)
+            status = "hold_brake"
+        self.last_lon, self.last_lat = lon, lat
+        info.update(status=status, escaped=self.mode > 0, escape_level=self.mode,
+                    hold_brake=status == "hold_brake")
         return lon, lat, info
 
     def _issue_solution(self, states):
@@ -241,6 +282,7 @@ class CoupledAsyncHAE:
             # which re-evaluates every cycle). Before 2026-11-23 mode 4 was never
             # left, so one time-limited solve failure mid-lane-change stopped the
             # ego between the lanes for the rest of the episode.
+            self._top_up()
             Xn, _ = self._fast_solve(scn, X0_lon, t0, x6, 0, v_des)
             if Xn is not None:
                 self.mode = 0; self.clear_cycles = 0
@@ -271,6 +313,7 @@ class CoupledAsyncHAE:
             # progressing in an escape mode: de-escalate only once a *nominal*
             # solve would also succeed for N_clear consecutive cycles (hysteresis).
             if self.mode > 0:
+                self._top_up()
                 Xn, bn = self._fast_solve(scn, X0_lon, t0, x6, 0, v_des)
                 # "not slow" is the L2 condition only (L2 was adopted because the
                 # nominal plan was slow); L1 / L3 leave once nominal is feasible and
@@ -304,6 +347,13 @@ class CoupledAsyncHAE:
             self.escape_left = 0; self.pending_mode = None
             info["status"] = "optimal"
             return lon, lat, info
+        # in nominal mode, no plan because the iteration budget ran out (not because
+        # the mode is infeasible): hold or brake this cycle, launch nothing. In an
+        # escape mode a budget failure escalates as before: holding a stale plan
+        # stalled an L2 lane change in front of a follower at a 500 budget
+        if (X is None and self._budget_failed() and self.mode == 0
+                and self.escape_left <= 0 and self.pending_mode is None):
+            return self._budget_hold(scn, t0, X0_lon, X0_lat, info)
         self.clear_cycles = 0
 
         # ---- PRIMARY could not certify: run/await the asynchronous escape ----
@@ -321,6 +371,7 @@ class CoupledAsyncHAE:
             # opening adjacent lane or a changed prediction is taken at once (as the
             # synchronous ladder does) rather than up to 4 cycles later; only if neither is feasible, keep braking
             for mode in ((2, 3) if getattr(scn, "allow_lane_change", False) else (3,)):
+                self._top_up()
                 Xm, bm = self._fast_solve(scn, X0_lon, t0, x6, mode, v_des)
                 if Xm is not None and not bm:
                     self.mode, self.l4_wait = mode, 0
@@ -377,6 +428,7 @@ class CoupledAsyncHAE:
                 # before the relaunch test, so COOLDOWN cycles are suppressed (it
                 # was COOLDOWN - 1 = 4)
                 self.cooldown = self.COOLDOWN + 1
+            self._top_up()
             X, brake_flag = self._fast_solve(scn, X0_lon, t0, x6, self.mode, v_des)
             info.update(mode=self.mode, escape_level=self.mode, escaped=self.mode > 0, escape_ms=escape_ms)
             if brake_flag:
@@ -402,6 +454,8 @@ class CoupledAsyncHAE:
                 self.last_lon, self.last_lat = lon, lat
                 info.update(status="hold_prev", escaped=self.mode > 0, escape_level=self.mode)
                 return lon, lat, info
+            if self._budget_failed():           # the adopted level stays; brake this cycle only
+                return self._budget_hold(scn, t0, X0_lon, X0_lat, info)
             self.mode = 4
             lon, lat = self._brake(X0_lon, X0_lat)
             self.last_lon, self.last_lat = lon, lat

@@ -12,8 +12,8 @@ Clarabel), checked against the Python planner, and its timing.
   at p99 and 43 ms at most (closed loop over all 64 logs: 1.28 / 15.5 / 57.7 ms), against 7.4 / 36 / 90 ms in Python.
   Cycle time is about 0.2 ms plus 14.6 us per OSQP iteration.
 * **Hard per-cycle bound** (opt-in): an OSQP iteration budget per cycle bounds the whole cycle; at 1,000
-  iterations the C++ worst cycle is 15.8 ms (bound about 17 ms) and the closed-loop collisions and faults are
-  unchanged. Off by default.
+  iterations the C++ worst cycle is 16 ms (bound about 17 ms) and the closed-loop collisions and faults are
+  unchanged; 500 is too tight (one more at-fault window). Off by default.
 * **Embedded hardware**: not measured yet; `make_cases.sh` and `run_benchmark.sh` do it in two commands.
 * **The escape ladder in C++** (`hae_ladder`, with the Clarabel backstop): the same level as Python at all 659
   launches of the corpus; HAE-async entirely in C++ agrees with Python on all 12,000 cycles and, in closed loop on
@@ -195,8 +195,13 @@ iteration budget, with the hold or brake as the outcome when it runs out; see th
 
 `CoupledAsyncHAE.CYCLE_ITERS` (Python; `--cycle-iters` in `nuplan_replay.py` and `dump_cycle_cases.py`) and
 `LoopParams::cycle_iters` (C++) give the primary loop an OSQP iteration budget per cycle. Each solve runs with
-`max_iter = min(500, what is left)`; once the budget is spent, further solves report infeasible without running OSQP
-(status `iteration_budget`), so the loop keeps its checked hold or brakes as for any infeasible cycle. The cycle then
+`max_iter = min(500, what is left)`; in a cycle that adopts an escape level, half of the budget is reserved for
+the adopted level's re-solve (reserving it in every cycle left escape modes too few iterations at 500). Once it is spent, further solves report infeasible
+without running OSQP (status `iteration_budget`). In nominal mode, and for the re-solve of an adopted
+level, a failure the budget caused (a solve refused, or stopped at a cap the budget lowered) is not treated as
+infeasibility: the loop holds the checked previous plan or brakes for that cycle, but launches no escape and does not
+enter L4. In an active escape mode a budget failure escalates as before (holding there stalled an L2 lane change in
+front of a follower at a 500 budget, an at-fault collision). The cycle then
 takes at most about budget x time per iteration + the fixed part (at most 2.6 ms here). It is off by default: with it
 off, the golden regression shows 0 differing fields against the code before it was added.
 
@@ -207,14 +212,22 @@ all 64 logs (1,050 windows), HAE-async in Python against the archived default ru
 | Budget per cycle | Collisions / at fault | Windows with L4 | Hold-brake cycles | Mean speed | Same decisions as off |
 |---|---|---|---|---|---|
 | off (default) | 8 / 4 | 35 | 108 | 4.326 m/s | - |
-| 2,000 | 8 / 4 | 35 | 108 | 4.326 m/s | 1,049 |
-| 1,000 | 8 / 4 | 39 | 109 | 4.320 m/s | 1,005 |
-| 500 | 8 / 4 | 44 | 112 | 4.310 m/s | 889 |
+| 2,000 | 8 / 4 | 35 | 109 | 4.326 m/s | 1,047 |
+| 1,000 | 8 / 4 | 36 | 111 | 4.320 m/s | 1,033 |
+| 500 | 9 / 5 | 35 | 120 | 4.315 m/s | 938 |
 
-C++ primary loop with the budget (12,000 recorded cycles, M1 Max): at 1,000 iterations p50 1.28 ms, p99 15.1 ms,
-max 15.8 ms (without: 43 ms); bound 1,000 x 14.9 us + 2.1 ms = 17 ms. The budget is a per-target setting: on a board
-k times slower per iteration, a budget B bounds the cycle near k x (14.9 us x B + 2.6 ms); a tighter budget costs a
-few more L4 stops and a little progress, but no collision or at-fault window in this replay.
+At 500 iterations one window gains an at-fault collision (`2021.06.08.12.54.54_veh-26_04262_04732`, t0 = 321 s):
+the primary solves stop at the cap and their truncated iterates still pass the acceptance test, so the planner
+keeps a plan the converged solve would have replaced by an L2 escape, and later merges at 3.7 m/s in front of a
+10 m/s follower. Every variant of the budget rule tried (a reserve in every cycle, holding instead of escalating in
+every mode) changed a different window at 500, so 500 is too tight for this planner; at 1,000 and 2,000 every
+variant kept 8 / 4. (An earlier version reserved nothing and treated a spent budget as infeasibility; it forced L4
+after an adoption whose re-solve the primary had starved, inflating the L4 column: 39 windows at 1,000, 44 at 500.)
+
+C++ primary loop with the budget (12,000 recorded cycles, M1 Max): at 1,000 iterations p50 1.27 ms, p99 14.9 ms,
+max 16.0 ms (without: 43 ms); at 500, max 8.6 ms. The bound is about B x 14.9 us + 2.6 ms. The budget is a
+per-target setting: on a board k times slower per iteration, B bounds the cycle near k x (14.9 us x B + 2.6 ms);
+choose the largest B that fits the period, and not below 1,000 here.
 
 ## Embedded hardware
 

@@ -460,6 +460,34 @@ std::optional<std::pair<Rows, Rows>> AsyncPrimaryLoop::prev_still_safe(const Loo
     return kept;
 }
 
+// CoupledAsyncHAE._top_up
+void AsyncPrimaryLoop::top_up() {
+    if (lp_.cycle_iters <= 0) return;
+    if (reserve_) {
+        qp_.add_budget(reserve_);
+        reserve_ = 0;
+    }
+    qp_.clear_budget_hit();
+}
+
+// CoupledAsyncHAE._budget_hold
+LoopOutput& AsyncPrimaryLoop::budget_hold(const LoopInput& in, LoopOutput& out) {
+    auto kept = prev_still_safe(in);
+    if (kept) {
+        out.lon = kept->first;
+        out.lat = kept->second;
+        last_lon_ = out.lon;
+        last_lat_ = out.lat;
+        out.status = "hold_prev";
+    } else {
+        brake(in, out);
+        out.status = "hold_brake";
+    }
+    out.escape_level = mode_;
+    out.hold_brake = out.status == "hold_brake";
+    return out;
+}
+
 bool AsyncPrimaryLoop::stalled(const LoopInput& in, const std::vector<double>& X) const {
     const int K = cfg_.N + 1;
     if (!(X[1 * K + std::min(9, cfg_.N)] < lp_.stall_v)) return false;
@@ -478,7 +506,17 @@ bool AsyncPrimaryLoop::slow_progress(const LoopInput& in, const std::vector<doub
 
 LoopOutput AsyncPrimaryLoop::plan(const LoopInput& in, const std::function<int()>& oracle_level) {
     alat_ = centripetal(in.X_lon.data());    // set_centripetal
-    qp_.set_iteration_budget(lp_.cycle_iters > 0 ? std::optional<long long>(lp_.cycle_iters) : std::nullopt);
+    // per-cycle budget (CoupledAsyncHAE.plan)
+    if (lp_.cycle_iters > 0) {
+        // half reserved only in a cycle that will adopt an escape level (CoupledAsyncHAE.plan)
+        const bool adopting = pending_.has_value() && escape_left_ <= 1;
+        qp_.set_iteration_budget(adopting ? lp_.cycle_iters / 2 : lp_.cycle_iters);
+        reserve_ = adopting ? lp_.cycle_iters - lp_.cycle_iters / 2 : 0;
+    } else {
+        qp_.set_iteration_budget(std::nullopt);
+        reserve_ = 0;
+    }
+    qp_.clear_budget_hit();
     ++cycle_;
     LoopOutput out = plan_(in, oracle_level);
     bool braked_now = brake_cycle_ == cycle_;
@@ -504,6 +542,7 @@ LoopOutput AsyncPrimaryLoop::plan_(const LoopInput& in, const std::function<int(
     bool brake_flag = r.brake;
     out.escape_level = mode_;
     if (brake_flag) {
+        top_up();
         FastSolveResult n = fast(in, x6, 0, v_des);
         if (n.X) {
             mode_ = 0, clear_ = 0, pending_.reset(), escape_left_ = 0;
@@ -521,6 +560,7 @@ LoopOutput AsyncPrimaryLoop::plan_(const LoopInput& in, const std::function<int(
     if (X && !needs_escape) {
         issue(*X, out);
         if (mode_ > 0) {
+            top_up();
             FastSolveResult n = fast(in, x6, 0, v_des);
             const bool nominal_ok = n.X && !n.brake && !stalled(in, *n.X) && (mode_ != 2 || !slow_progress(in, *n.X, v_des));
             if (nominal_ok) {
@@ -539,6 +579,9 @@ LoopOutput AsyncPrimaryLoop::plan_(const LoopInput& in, const std::function<int(
         out.status = "optimal";
         return out;
     }
+    // in nominal mode, no plan because the iteration budget ran out: hold or brake,
+    // launch nothing (in an escape mode a budget failure escalates as before)
+    if (!X && budget_failed() && mode_ == 0 && escape_left_ <= 0 && !pending_) return budget_hold(in, out);
     clear_ = 0;
     bool launched = false;
     const bool standing_l4 = mode_ == 4 && in.X_lon[1] <= 0.0;
@@ -546,6 +589,7 @@ LoopOutput AsyncPrimaryLoop::plan_(const LoopInput& in, const std::function<int(
     if (escape_left_ <= 0 && !pending_ && standing_l4 && l4_wait_ > 0) {
         const std::vector<int> modes = in.view.allow_lane_change ? std::vector<int>{2, 3} : std::vector<int>{3};
         for (int m : modes) {
+            top_up();
             FastSolveResult rm = fast(in, x6, m, v_des);
             if (rm.X && !rm.brake) {
                 mode_ = m, l4_wait_ = 0;
@@ -572,6 +616,7 @@ LoopOutput AsyncPrimaryLoop::plan_(const LoopInput& in, const std::function<int(
         mode_ = *pending_;
         pending_.reset();
         if (mode_ == 0) cooldown_ = lp_.cooldown + 1;
+        top_up();
         FastSolveResult re = fast(in, x6, mode_, v_des);
         out.escape_level = mode_;
         if (re.brake) {
@@ -593,6 +638,7 @@ LoopOutput AsyncPrimaryLoop::plan_(const LoopInput& in, const std::function<int(
             out.status = "hold_prev";
             return out;
         }
+        if (budget_failed()) return budget_hold(in, out);   // the adopted level stays
         mode_ = 4;
         brake(in, out);
         out.status = "escape_brake";

@@ -21,6 +21,12 @@ def load(*parts):
         return json.load(f)
 
 
+def load_optional(*parts):
+    """load(), or None when the file does not exist (sections that skip missing rows)."""
+    path = os.path.join(HERE, *parts)
+    return load(*parts) if os.path.exists(path) else None
+
+
 def pct(x, digits=1):
     return f"{100 * x:.{digits}f}"
 
@@ -373,7 +379,7 @@ def cpp(out):
                "planner; times per call on one laptop core (Apple M1 Max), median.\n")
     out.append(table(["Layer", "Cases", "Agreement with Python", "C++ p50", "Python p50"],
                      [list(r) for r in CPP_PARITY]) + "\n")
-    prof = load("latency", "cycle_profile.json")
+    prof = load_optional("latency", "cycle_profile.json")
     if prof:
         h = prof["planners"]["hae"]
         b = h["buckets"]
@@ -390,7 +396,7 @@ def cpp(out):
     rows = []
     for fname, b_key, label in (("closed_loop_cv_log_d01.66.json", "cpp_async_hae", "C++ primary loop, Python ladder"),
                                 ("closed_loop_full_cpp_cv_log_d01.66.json", "cpp_full_async_hae", "All C++")):
-        d = load("latency", "results", fname)
+        d = load_optional("latency", "results", fname)
         if not d:
             continue
         W = d["windows"]
@@ -408,10 +414,10 @@ def cpp(out):
                    "latencies are contended.\n")
         out.append(table(["C++ planner", "Windows", "Python collisions / at fault", "C++ collisions / at fault",
                           "Windows with the same decisions", "C++ loop latency p50 / p99 / max (ms)"], rows) + "\n")
-    base = load("nuplan_results", "cv_log_d01.66.json")
+    base = load_optional("nuplan_results", "cv_log_d01.66.json")
     rows = []
     for budget in ("off", 2000, 1000, 500):
-        d = base if budget == "off" else load("latency", "results", f"budget_{budget}_cv_log_d01.66.json")
+        d = base if budget == "off" else load_optional("latency", "results", f"budget_{budget}_cv_log_d01.66.json")
         if not d:
             continue
         W = [w["async_hae"] for w in d["windows"]]
@@ -421,6 +427,8 @@ def cpp(out):
         out.append("Opt-in per-cycle OSQP iteration budget of the primary loop (Python HAE-async, closed loop, all 64 logs; "
                    "off is the archived main run):\n")
         out.append(table(["Budget per cycle", "Collisions / at fault", "Windows with L4", "Mean speed (m/s)"], rows) + "\n")
+        out.append("At 500 iterations truncated primary solves change one window into an at-fault merge; 1,000 and more "
+                   "leave the collisions and faults unchanged. Details: `sim/latency/README.md`.\n")
     c, o = t["clarabel"], t["osqp"]
     out.append(f"Clarabel in place of OSQP (experiment, recorded QP attempts): {c[0]} / {c[1]} / {c[2]} ms p50 / p99 / max "
                f"against OSQP's {o[0]} / {o[1]} / {o[2]} ms; 99.4 % the same accept / reject; not used by the planner.\n")

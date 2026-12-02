@@ -88,6 +88,13 @@ public:
     // gets min(max_iter, what is left); at zero a solve reports infeasible without
     // running OSQP. nullopt: off.
     void set_iteration_budget(std::optional<long long> budget) { budget_ = budget; }
+    void add_budget(long long n) {
+        if (budget_) *budget_ += n;
+    }
+    // a solve was refused or stopped at the budget's cap since the last clear
+    // (DirectCoupledOSQP.budget_hit)
+    bool budget_hit() const { return budget_hit_; }
+    void clear_budget_hit() { budget_hit_ = false; }
 
     // OSQP solves and iterations so far (for per-cycle accounting)
     long long solves() const { return n_solves_; }
@@ -123,6 +130,7 @@ private:
     bool has_ws_ = false;
     long long n_solves_ = 0, n_iters_ = 0;
     std::optional<long long> budget_;
+    bool budget_hit_ = false;
     long long max_iter_now_ = 0;
     void* solver_ = nullptr;             // OSQPSolver*
 };

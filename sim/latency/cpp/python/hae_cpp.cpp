@@ -130,6 +130,11 @@ py::array_t<double> rows_array(const hae::Rows& rows) {
 
 PYBIND11_MODULE(hae_cpp, m) {
     m.doc() = "C++ HAE-async primary loop";
+#ifdef HAE_HAVE_CLARABEL
+    m.attr("has_clarabel") = true;   // the exact backstop is built in
+#else
+    m.attr("has_clarabel") = false;
+#endif
     py::class_<hae::AsyncPrimaryLoop>(m, "AsyncPrimaryLoop")
         .def(py::init([](const py::dict& qp_cfg, const py::dict& qc, const py::dict& cc, const py::dict& hp,
                          const py::dict& lp, double v_des, std::vector<double> ref_s, std::vector<double> kappa) {

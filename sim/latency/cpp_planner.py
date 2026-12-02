@@ -85,6 +85,13 @@ class CppAsyncHAE:
         self._ladder = None
         self.oracle_ms = []
 
+    def reset(self):
+        """Episode start (as CoupledAsyncHAE.reset): the next plan() builds a fresh C++
+        loop (and ladder) from that scenario's reference."""
+        self._loop = None
+        self._ladder = None
+        self.oracle_ms = []
+
     def _build(self, scn):
         import nuplan_replay as R
         corridor, qp, loop = _constants(self.m)
@@ -96,6 +103,9 @@ class CppAsyncHAE:
         self._loop = self._module.AsyncPrimaryLoop(self._qp_config, qp, corridor, self._hae, loop, float(self.v_des),
                                                    ref_s.tolist(), np.asarray(kappa, float).tolist())
         if self.CPP_LADDER:
+            if not getattr(self._module, "has_clarabel", False):
+                raise RuntimeError("cpp_full_async_hae needs hae_cpp built with the Clarabel backstop "
+                                   "(-DHAE_CLARABEL=ON, Rust/cargo installed); without it the ladder has no backstop")
             import coupled_planner as C
             o = self._oracle
             ladder_cfg = dict(self._qp_config, max_iter=int(o.qp.max_iter))

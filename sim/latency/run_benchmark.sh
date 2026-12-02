@@ -16,8 +16,9 @@ CASES="${1:?usage: run_benchmark.sh <case_dir> [result_dir]}"
 OUT="${2:-$HERE/results/$(uname -m)-$(date +%Y%m%d)}"
 BUILD="$HERE/cpp/build-bench"
 mkdir -p "$OUT"
-cmake -S "$HERE/cpp" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release > "$BUILD.log"
+# cargo first: a configure without it would cache HAE_CLARABEL=OFF in the build folder
 command -v cargo > /dev/null || { echo "cargo not found: install Rust (https://rustup.rs)"; exit 2; }
+cmake -S "$HERE/cpp" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DHAE_CLARABEL=ON > "$BUILD.log"
 cmake --build "$BUILD" -j "$(getconf _NPROCESSORS_ONLN)" --target corridor_parity qp_parity fast_solve_parity \
   cycle_parity ladder_parity >> "$BUILD.log"
 {

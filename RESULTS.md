@@ -448,7 +448,9 @@ Opt-in per-cycle OSQP iteration budget of the primary loop (Python HAE-async, cl
 | --- | ---: | ---: | ---: |
 | off | 8 / 4 | 35 | 4.326 |
 | 2000 | 8 / 4 | 35 | 4.326 |
-| 1000 | 8 / 4 | 39 | 4.320 |
-| 500 | 8 / 4 | 44 | 4.310 |
+| 1000 | 8 / 4 | 36 | 4.320 |
+| 500 | 9 / 5 | 35 | 4.315 |
+
+At 500 iterations truncated primary solves change one window into an at-fault merge; 1,000 and more leave the collisions and faults unchanged. Details: `sim/latency/README.md`.
 
 Clarabel in place of OSQP (experiment, recorded QP attempts): 3.8 / 8.2 / 11.6 ms p50 / p99 / max against OSQP's 0.88 / 12.8 / 89.0 ms; 99.4 % the same accept / reject; not used by the planner.

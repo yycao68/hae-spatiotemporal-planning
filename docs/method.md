@@ -150,8 +150,12 @@ boundary is rejected.
 lanes, each with up to three footprint re-solves and three steering retries (in L2 two merge targets with up to six
 merge iterations), and a cycle can run two such solves (the current mode and the nominal check, or the current mode
 and the adopted level), so up to 72 OSQP solves. An opt-in **per-cycle iteration budget** $B$ (`CYCLE_ITERS`) gives each
-solve $\min(500, \text{what is left of } B)$ iterations; once $B$ is spent, the remaining solves report infeasible
-and the cycle holds or brakes as in step 4. The cycle time is then at most about $B\,t_{\mathrm{it}}+t_0$, with
+solve $\min(500, \text{what is left})$ iterations; in a cycle that adopts an escape level, half of $B$ is reserved
+for the adopted level's re-solve. In nominal mode, and for the re-solve of an
+adopted level, a solve that the budget refuses or cuts short is not treated as infeasibility: if no plan results,
+the cycle holds the checked previous plan or brakes, as in step 4, without launching an escape or entering L4. In an
+active escape mode a budget failure escalates as an infeasible solve does: holding a stale plan there stalled an L2
+lane change in front of a follower at a 500-iteration budget. The cycle time is then at most about $B\,t_{\mathrm{it}}+t_0$, with
 $t_{\mathrm{it}}$ the time per OSQP iteration and $t_0$ the fixed part of a cycle ($t_{\mathrm{it}}\approx 15\,\mu$s and
 $t_0\le 2.6$ ms for the C++ implementation on a laptop core). It is off by default.
 

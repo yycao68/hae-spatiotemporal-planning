@@ -1091,7 +1091,9 @@ def make_planners(names):
     if "cpp_async_hae" in names or "cpp_full_async_hae" in names:
         # HAE-async with its primary loop (and, full, its ladder) in C++ (sim/latency;
         # build the hae_cpp module first)
-        sys.path.insert(0, os.path.join(HERE, "latency"))
+        latency_dir = os.path.join(HERE, "latency")
+        if latency_dir not in sys.path:
+            sys.path.insert(0, latency_dir)
         from cpp_planner import CppAsyncHAE, CppFullAsyncHAE
         allp["cpp_async_hae"] = CppAsyncHAE
         allp["cpp_full_async_hae"] = CppFullAsyncHAE

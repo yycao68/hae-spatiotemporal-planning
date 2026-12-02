@@ -144,7 +144,7 @@ def obstacle_record(ob):
     if isinstance(ob, R.Predicted):
         return dict(kind="predicted", s0=ob.s0, v0=ob.v0, a0=ob.a0, l0=ob.l0, ldot=ob.ldot, L=ob.L, W=ob.W,
                     dpsi=ob.dpsi, t_now=ob.t_now, sh=ob.sh, half_w=ob.half_w, hold_length=ob.hold_length,
-                    follows=bool(getattr(ob, "follows", False)))
+                    follows=bool(getattr(ob, "follows", True)))   # scenarios.build_homotopy's default
     if isinstance(ob, R.HeldStop):
         return dict(kind="stop", s=ob.s)
     raise TypeError(f"cannot record obstacle type {type(ob).__name__} (use CV or CA prediction)")

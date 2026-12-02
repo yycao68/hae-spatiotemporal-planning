@@ -64,6 +64,9 @@ private:
     bool stalled(const LoopInput& in, const std::vector<double>& X) const;
     bool slow_progress(const LoopInput& in, const std::vector<double>& X, double v_des) const;
     std::vector<double> centripetal(const double* X_lon) const;
+    void top_up();
+    bool budget_failed() const { return lp_.cycle_iters > 0 && qp_.budget_hit(); }
+    LoopOutput& budget_hold(const LoopInput& in, LoopOutput& out);
 
     QPConfig cfg_;
     QPConstants qc_;
@@ -78,6 +81,7 @@ private:
     int mode_ = 0, escape_left_ = 0, l4_wait_ = 0, clear_ = 0, cooldown_ = 0, cycle_ = 0, brake_cycle_ = -1;
     std::optional<int> pending_;
     bool braking_ = false, last_set_ = false;
+    long long reserve_ = 0;           // the half of the cycle's budget held for its second solve
     Rows last_lon_, last_lat_;
 };
 

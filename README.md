@@ -174,8 +174,9 @@ and `profile_latency.py` exercise the earlier per-axis planners and are kept for
 - **SSC** is a reimplementation of the planner's core, not the authors' full system.
 - **Timing** is measured on a laptop (Python, and C++ on one core); no embedded board has been measured. The
   primary loop's 500-iteration cap bounds one QP solve, not a cycle; the opt-in per-cycle iteration budget
-  (`--cycle-iters`) bounds the cycle. The escape ladder's measured time exceeds the 100 ms escape-delay model in
-  1.7 % of launches (see [sim/latency](sim/latency/README.md)).
+  (`--cycle-iters`) bounds the cycle. A budget of 1,000 iterations leaves the replay's collisions and faults unchanged; 500 adds one at-fault
+  window. The escape ladder's measured time exceeds the 100 ms escape-delay model in 1.7 % of launches (see
+  [sim/latency](sim/latency/README.md)).
 
 ## Citation
 

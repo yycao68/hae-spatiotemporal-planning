@@ -156,8 +156,9 @@ void lateral_entry_rows(const double* x0, const double* lat_cap, double jlat_cap
 // TripleIntegrator powers for reach_envelope: Mp_free (N,3), Mv_free, Mp_u (N,N), Mv_u
 struct Batch {
     int N;
+    double dt;
     std::vector<double> Mp_free, Mv_free, Mp_u, Mv_u;
-    explicit Batch(int N_, double dt) : N(N_), Mp_free(3 * N_), Mv_free(3 * N_), Mp_u(N_ * N_, 0.0), Mv_u(N_ * N_, 0.0) {
+    explicit Batch(int N_, double dt_) : N(N_), dt(dt_), Mp_free(3 * N_), Mv_free(3 * N_), Mp_u(N_ * N_, 0.0), Mv_u(N_ * N_, 0.0) {
         const double A[3][3] = {{1.0, dt, 0.5 * p2(dt)}, {0.0, 1.0, dt}, {0.0, 0.0, 1.0}};
         const double B[3] = {p3(dt) / 6.0, p2(dt) / 2.0, dt};
         std::vector<std::array<double, 9>> P(N + 1);
@@ -596,7 +597,13 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
         double quad = 0, lin = 0;
         for (int i = 0; i < n_; ++i) quad += zc[i] * (Pd_[i] * zc[i]);
         for (int i = 0; i < n_; ++i) lin += q_[i] * zc[i];
-        res.obj_val = 0.5 * quad + lin + N * (cfg_.w_v * p2(ref_v) + cfg_.w_l * p2(req.l_target));
+        double cst = N * (cfg_.w_v * p2(ref_v) + cfg_.w_l * p2(req.l_target));   // obj_constant
+        if (cfg_.ref_rise) {
+            double vv = 0;
+            for (double v : target_v) vv += v * v;
+            cst = cfg_.w_v * vv + N * cfg_.w_l * p2(req.l_target);
+        }
+        res.obj_val = 0.5 * quad + lin + cst;
         res.status = FastStatus::Optimal;
         res.status_text = "optimal_clarabel";
         res.X.resize(6 * (N + 1));
@@ -608,6 +615,7 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
     OSQPSolver* solver = static_cast<OSQPSolver*>(solver_);
     const long long cap = budget_ ? std::min<long long>(cfg_.max_iter, *budget_) : cfg_.max_iter;
     if (cap <= 0) {   // the cycle's iteration budget is spent
+        budget_hit_ = true;
         res.status = FastStatus::InfeasibleFast;
         res.budget_out = true;
         res.status_text = "iteration_budget";
@@ -628,7 +636,10 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
     res.osqp_iter = solver->info->iter;
     ++n_solves_;
     n_iters_ += res.osqp_iter;
-    if (budget_) *budget_ -= res.osqp_iter;
+    if (budget_) {
+        *budget_ -= res.osqp_iter;
+        if (cap < cfg_.max_iter && st == 7) budget_hit_ = true;   // stopped at the budget's cap
+    }
     const double* sx = solver->solution->x;
     const double* sy = solver->solution->y;
     bool have_x = (st == 1 || st == 2 || st == 7 || st == 8);
@@ -804,7 +815,7 @@ SolveResult CoupledQP::solve(SolveRequest r, bool backstop, std::string* status)
 void reach_envelope_scalar(int N, double dt, const double* x0, double a_floor, double a_ceil, double j_max,
                            std::vector<double>& lo, std::vector<double>& hi) {
     static thread_local std::unique_ptr<Batch> batch;
-    if (!batch || batch->N != N) batch.reset(new Batch(N, dt));
+    if (!batch || batch->N != N || batch->dt != dt) batch.reset(new Batch(N, dt));
     const std::vector<double> fl(N + 1, a_floor), cl(N + 1, a_ceil);
     reach_envelope(*batch, x0, fl.data(), cl.data(), j_max, dt, nullptr, lo, hi);
 }

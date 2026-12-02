@@ -750,6 +750,9 @@ class DirectCoupledOSQP:
         self.iter_budget = None
         self.max_iter = 6000                  # the configured cap (set_max_iter)
         self._max_iter_now = 6000             # the cap OSQP currently has
+        # a solve this cycle was refused or cut short by the budget (the caller resets
+        # it per cycle): a failure may then be the budget's, not infeasibility
+        self.budget_hit = False
         self.prob = osqp.OSQP() if solver is None else solver
         self.prob.setup(P, self.q, self.A, self.l, self.u, verbose=False,
                         eps_abs=5e-4, eps_rel=5e-4, max_iter=6000, polish=True,
@@ -875,6 +878,7 @@ class DirectCoupledOSQP:
         # the caller holds or brakes. Off (None) it changes nothing.
         cap = self.max_iter if self.iter_budget is None else min(self.max_iter, int(self.iter_budget))
         if cap <= 0:
+            self.budget_hit = True
             self.obj_val = np.inf
             return None, "iteration_budget", time.perf_counter() - t0
         if cap != self._max_iter_now:
@@ -884,6 +888,8 @@ class DirectCoupledOSQP:
         res = self.prob.solve()
         if self.iter_budget is not None:
             self.iter_budget -= int(res.info.iter)
+            if cap < self.max_iter and res.info.status_val == 7:     # stopped at the budget's cap
+                self.budget_hit = True
         # Warm start only from a CONVERGED solve: an infeasible or capped solve
         # leaves a far-off iterate behind, and the next candidate warm-started
         # from it (e.g. the open lane right after the blocked one) then failed to
