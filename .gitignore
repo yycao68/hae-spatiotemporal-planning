@@ -41,3 +41,6 @@ notes/
 sim/nuplan_results/official_161_standalone.json
 paper_rewritten_ieee.tex
 paper_rewritten_ieee.pdf
+
+# C++ build output
+sim/latency/cpp/build/
