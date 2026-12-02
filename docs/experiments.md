@@ -114,6 +114,24 @@ nuPlan scenarios so that lane changes, nudging around parked vehicles and overta
 has 80 scenarios. Our planners run unchanged through the devkit wrapper. Same-protocol PDM-Closed and IDM runs are
 pending; the published scores are quoted for orientation only.
 
+## C++ implementation and timing
+
+HAE-async is reimplemented in C++ (`sim/latency/`): the time-aware corridor, the QP fast path on the OSQP C library
+(the version the Python package bundles), the exact backstop on Clarabel (the Python package's version), the
+primary loop and the escape ladder. Each layer is checked against the Python planner on recorded inputs of the
+nuPlan replay (16 logs, 12,000 cycles): the corridor bit for bit, the QP and the loop by decision (accept / reject,
+status, escape level, hold) and by plan difference, because OSQP's iterations amplify last-bit differences. The
+complete C++ planner then runs in closed loop in the replay (all 64 logs) next to the Python planner.
+
+| Study | Design | Question |
+|---|---|---|
+| Cycle profile | Exclusive time per function of every planning cycle (16 logs) | Where a Python cycle spends its time |
+| Parity | Recorded corridor calls, QP attempts, fast solves, complete cycles and ladder calls replayed in C++ | Does the C++ planner decide as the Python one? |
+| Closed loop | `cpp_async_hae` (C++ loop, Python ladder) and `cpp_full_async_hae` (all C++) against `async_hae`, main setting, 1,050 windows | Same collisions, faults and decisions over whole windows? |
+| Timing | Single core, per cycle and per ladder call; QP solves and OSQP iterations per cycle | Median, tail and worst-case cycle time; the cost per iteration |
+| Per-cycle iteration budget | Closed loop with 2,000, 1,000 and 500 OSQP iterations per cycle | What a hard cycle-time bound costs in safety and progress |
+| Clarabel in place of OSQP | Every recorded QP attempt solved with Clarabel instead | Solver choice: median, tail, decisions |
+
 ## Not evaluated
 
 Val14 itself, learning-based planners, the original EPSILON/SSC code, other integrated planners (for example

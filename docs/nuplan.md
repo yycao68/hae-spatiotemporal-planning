@@ -62,6 +62,12 @@ require all twelve files to contain the same 1,050 windows. For a quick check, w
 (`--logs 1 --out /tmp/replay-smoke.json`) and analyse it with `python3 nuplan_analysis.py /tmp/replay-smoke.json`;
 running the analysis without arguments rewrites the archived report.
 
+Two further planners run HAE-async in C++ (build the `hae_cpp` module first, see
+[sim/latency](../sim/latency/README.md)): `cpp_async_hae` (C++ primary loop, Python escape ladder) and
+`cpp_full_async_hae` (both in C++). `--cycle-iters <n>` gives HAE-async's primary loop an OSQP iteration budget per
+cycle (opt-in; it needs `--out`). `python3 latency/compare_closed_loop.py <file> --b cpp_full_async_hae --ignore
+backstop` compares two planners of one replay file window by window.
+
 The devkit SimplePlanner and IDMPlanner (`nuplan_official_baselines.py`) run in the same replay with the
 window's expert path as route (the windows carry no roadblock IDs) and the replay's virtual stop obstacles as
 observations; IDM does not choose lane changes. These are custom-protocol scores, not challenge scores.

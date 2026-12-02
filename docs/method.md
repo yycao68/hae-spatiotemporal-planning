@@ -146,6 +146,22 @@ The primary loop never waits for the ladder (`CoupledAsyncHAE`):
 When lane changes are not permitted, an active or pending L2 is discarded and a retained plan that crosses the lane
 boundary is rejected.
 
+**Cycle-time bound.** The 500-iteration cap bounds one solve, not a cycle: a fast solve tries up to two candidate
+lanes, each with up to three footprint re-solves and three steering retries (in L2 two merge targets with up to six
+merge iterations), and a cycle can run two such solves (the current mode and the nominal check, or the current mode
+and the adopted level), so up to 72 OSQP solves. An opt-in **per-cycle iteration budget** $B$ (`CYCLE_ITERS`) gives each
+solve $\min(500, \text{what is left of } B)$ iterations; once $B$ is spent, the remaining solves report infeasible
+and the cycle holds or brakes as in step 4. The cycle time is then at most about $B\,t_{\mathrm{it}}+t_0$, with
+$t_{\mathrm{it}}$ the time per OSQP iteration and $t_0$ the fixed part of a cycle ($t_{\mathrm{it}}\approx 15\,\mu$s and
+$t_0\le 2.6$ ms for the C++ implementation on a laptop core). It is off by default.
+
+**Escape delay.** The evaluation models the ladder's time as a fixed 100 ms. The ladder itself is not bounded by
+it: it runs the synchronous planner, whose solves have a 6,000-iteration cap and the exact backstop. Measured on the
+nuPlan replay, a ladder call takes 7 ms at the median but 185 ms at p99, in C++ as in Python, and 1.7 % of launches
+exceed 100 ms. The hold in step 4 does not depend on the delay (each retained cycle is re-checked against the current
+predictions), so a longer delay lengthens the hold, not the safety argument; the replay can use the measured time
+instead of the model (`--escape-ms 0`).
+
 ## 6. Formal guarantee for the L4 stop
 
 **Model.** On the longitudinal channel $z=[s,v,a]^\top$, $\dot z = Az + Bj + E\,d$ with $E=[0,1,0]^\top$, so

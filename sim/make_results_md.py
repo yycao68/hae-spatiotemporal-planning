@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import os
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
@@ -345,11 +347,91 @@ def experiments(out):
     ], ["---"] * 3) + "\n")
 
 
+# parity tests and per-call timings of the C++ implementation: outputs of
+# sim/latency/run_benchmark.sh in sim/latency/results/apple-m1max-20261202/ (one laptop core)
+CPP_PARITY = [
+    ("Corridor construction", "16,440 calls", "every value bit-identical", "5.6 us", "1.37 ms"),
+    ("QP fast path (OSQP 1.0.0)", "8,362 attempts", "accept / reject, OSQP status and iterations all equal; plans within 9e-14",
+     "0.86 ms", "1.25 ms"),
+    ("Exact backstop (Clarabel 0.11.1)", "93 solves", "status and plan / no plan all equal; plans within 7e-4", "", ""),
+    ("Fast solve (all modes)", "13,258 calls", "plan / no plan and flags all equal; plans within 9e-14", "1.27 ms", "7.05 ms"),
+    ("Primary loop, complete cycles", "12,000 cycles", "status, level, hold, launches all equal; trajectories within 2e-11",
+     "1.26 ms", "7.37 ms"),
+    ("Escape ladder", "659 calls", "level and status all equal; plans within 1e-6 in 655 (1 cm in 4)", "7.5 ms",
+     "16.9 ms"),
+]
+CPP_TIMING = dict(loop_p99=16.8, loop_max=44.0, py_p99=36.9, py_max=82.2, iter_us=14.6, intercept_ms=0.19, fixed_ms=2.6,
+                  ladder_p99=187.7, ladder_max=467.2, ladder_over_100=11, ladder_calls=659,
+                  clarabel=(3.8, 8.2, 11.6), osqp=(0.88, 12.8, 89.0))
+
+
+def cpp(out):
+    out.append("## 9. C++ implementation of HAE-async\n")
+    out.append("HAE-async reimplemented in C++ (`sim/latency/`, details in its README): the corridor, the QP fast path on "
+               "the OSQP C library, the exact backstop on Clarabel, the primary loop and the escape ladder. Parity: recorded "
+               "inputs of the nuPlan replay (main setting, first 16 logs) replayed in C++ and compared with the Python "
+               "planner; times per call on one laptop core (Apple M1 Max), median.\n")
+    out.append(table(["Layer", "Cases", "Agreement with Python", "C++ p50", "Python p50"],
+                     [list(r) for r in CPP_PARITY]) + "\n")
+    prof = load("latency", "cycle_profile.json")
+    if prof:
+        h = prof["planners"]["hae"]
+        b = h["buckets"]
+        out.append(f"Python cycle profile (HAE-sync, {h['cycles']:,} cycles): corridor construction "
+                   f"{pct(b['corridor']['share'])} %, OSQP {pct(b['OSQP solve (C)']['share'])} %, everything else below "
+                   f"{pct(max(v['share'] for k, v in b.items() if k not in ('corridor', 'OSQP solve (C)')))} %. Source: "
+                   "`sim/latency/cycle_profile.json`.\n")
+    t = CPP_TIMING
+    out.append(f"Primary-loop cycle (12,000 recorded cycles): C++ p99 {t['loop_p99']} ms, max {t['loop_max']} ms (Python "
+               f"{t['py_p99']} / {t['py_max']} ms); cycle time about {t['intercept_ms']} ms + {t['iter_us']} us per OSQP "
+               f"iteration, at most {t['fixed_ms']} ms beyond the iteration term. Escape ladder (C++): p99 {t['ladder_p99']} "
+               f"ms, max {t['ladder_max']} ms; {t['ladder_over_100']} of {t['ladder_calls']} launches exceed the 100 ms "
+               "escape-delay model (Python likewise).\n")
+    rows = []
+    for fname, b_key, label in (("closed_loop_cv_log_d01.66.json", "cpp_async_hae", "C++ primary loop, Python ladder"),
+                                ("closed_loop_full_cpp_cv_log_d01.66.json", "cpp_full_async_hae", "All C++")):
+        d = load("latency", "results", fname)
+        if not d:
+            continue
+        W = d["windows"]
+        same = sum(w["async_hae"]["statuses"] == w[b_key]["statuses"] and w["async_hae"]["levels"] == w[b_key]["levels"]
+                   and w["async_hae"]["collided"] == w[b_key]["collided"] for w in W)
+        lat = np.concatenate([np.asarray(w[b_key]["lat_ms"], float) for w in W])
+        rows.append([label, f"{len(W):,}", f"{sum(bool(w['async_hae']['collided']) for w in W)} / "
+                     f"{sum(bool(w['async_hae']['genuine']) for w in W)}",
+                     f"{sum(bool(w[b_key]['collided']) for w in W)} / {sum(bool(w[b_key]['genuine']) for w in W)}",
+                     f"{same:,}", f"{np.percentile(lat, 50):.2f} / {np.percentile(lat, 99):.1f} / {lat.max():.1f}"])
+    if rows:
+        out.append("Closed loop in the nuPlan replay (main setting, all 64 logs) against the Python HAE-async; the one window "
+                   "that differs drifts apart through last-bit differences (open loop on Python's states the C++ loop "
+                   "reproduces it). The first run is single-process; the all-C++ run used nine parallel workers, so its "
+                   "latencies are contended.\n")
+        out.append(table(["C++ planner", "Windows", "Python collisions / at fault", "C++ collisions / at fault",
+                          "Windows with the same decisions", "C++ loop latency p50 / p99 / max (ms)"], rows) + "\n")
+    base = load("nuplan_results", "cv_log_d01.66.json")
+    rows = []
+    for budget in ("off", 2000, 1000, 500):
+        d = base if budget == "off" else load("latency", "results", f"budget_{budget}_cv_log_d01.66.json")
+        if not d:
+            continue
+        W = [w["async_hae"] for w in d["windows"]]
+        rows.append([str(budget), f"{sum(bool(w['collided']) for w in W)} / {sum(bool(w['genuine']) for w in W)}",
+                     str(sum(4 in w["levels"] for w in W)), f"{np.mean([w['avg_v'] for w in W]):.3f}"])
+    if rows:
+        out.append("Opt-in per-cycle OSQP iteration budget of the primary loop (Python HAE-async, closed loop, all 64 logs; "
+                   "off is the archived main run):\n")
+        out.append(table(["Budget per cycle", "Collisions / at fault", "Windows with L4", "Mean speed (m/s)"], rows) + "\n")
+    c, o = t["clarabel"], t["osqp"]
+    out.append(f"Clarabel in place of OSQP (experiment, recorded QP attempts): {c[0]} / {c[1]} / {c[2]} ms p50 / p99 / max "
+               f"against OSQP's {o[0]} / {o[1]} / {o[2]} ms; 99.4 % the same accept / reject; not used by the planner.\n")
+
+
 def main():
     out = ["# Detailed results\n",
            "Generated by `sim/make_results_md.py` from the archived result files; do not edit by hand. The manuscript reports a "
            "subset of these numbers under its page limit. All results are simulation: a point-mass / kinematic-bicycle model "
-           "and a single-process Python prototype, so timings validate the algorithm, not a deployment.\n",
+           "and a single-process Python prototype (with a C++ implementation of HAE-async, section 9), so timings validate the "
+           "algorithm on a laptop, not a deployment.\n",
            "Sections 1-6 come from one batch on one host (source revision `6c575d3`), except the official PDM-Closed and "
            "IDMPlanner runs, which come from an earlier run of the same protocol; a complete rerun on `99d2fd6`, these two "
            "planners included, reproduced every non-timing number, and the golden regression of the current defaults "
@@ -362,8 +444,8 @@ def main():
            "both.\n",
            "Contents: 1 designed scenarios - 2 larger sample and comfort - 3 asynchronous schedule, adversarial events and the "
            "L4 certificate - 4 robustness map, threshold sensitivity, bicycle replay - 5 nuPlan replay - 6 official nuPlan "
-           "simulation - 7 interPlan - 8 opt-in experiments.\n"]
-    for section in (synthetic, larger_sample, asynchronous, robustness, replay, official, interplan, experiments):
+           "simulation - 7 interPlan - 8 opt-in experiments - 9 C++ implementation.\n"]
+    for section in (synthetic, larger_sample, asynchronous, robustness, replay, official, interplan, experiments, cpp):
         section(out)
     with open(os.path.join(ROOT, "RESULTS.md"), "w") as f:
         f.write("\n".join(out))

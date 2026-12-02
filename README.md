@@ -28,9 +28,10 @@ coupled QP:
 | **HAE-async** | The ladder runs off the loop; only its level is adopted after a delay, behind a checked hold (the "asynchronous" in the name). | `CoupledAsyncHAE` | `async_hae` | `async_hae_planner` |
 | **Coupled, no HAE** | The same QP without the ladder. | `CoupledSingleStage` | `no_hae` | `no_hae_planner` |
 
-Everything here is **simulation** (point-mass axes, a kinematic-bicycle replay, nuPlan closed loop) with a
-single-process **Python** prototype. Timings validate the algorithm on the host they were measured on; they are
-not real-time or hardware results.
+Everything here is **simulation** (point-mass axes, a kinematic-bicycle replay, nuPlan closed loop). The planners
+are a single-process **Python** prototype; HAE-async also has a **C++** implementation (`sim/latency/`), checked
+against the Python planner cycle by cycle and in closed loop. Timings are from the host they were measured on (a
+laptop); they are not embedded or hardware results.
 
 ## Results at a glance
 
@@ -59,6 +60,7 @@ The official nuPlan scores are on the Val14 scenario **types** taken from the mi
 | `docs/nuplan.md` | nuPlan setup and runs: devkit environment, official protocol, interPlan, Val14, opt-in experiments. |
 | `sim/` | Planners, scenarios, evaluation scripts, tests and the archived JSON results. |
 | `sim/nuplan_official/` | nuPlan devkit wrapper, launch scripts, Hydra configs and the official-results summarizer. |
+| `sim/latency/` | C++ implementation of HAE-async (primary loop, escape ladder, Clarabel backstop), its parity tests against Python, the cycle profiler, timing and benchmark scripts. See its [README](sim/latency/README.md). |
 | `sim/figs/`, `figures/` | Figures and their scripts. |
 | `run_batch.py` | Full batch: every synthetic study, the six nuPlan replay settings and the analyses. |
 
@@ -76,6 +78,16 @@ pip install -r requirements.txt
 The nuPlan experiments need a second environment (Python 3.11) with the nuPlan devkit and tuPlan Garage, and
 the nuPlan maps and logs, which are downloaded separately under the nuPlan license. See
 [docs/nuplan.md](docs/nuplan.md).
+
+The C++ implementation (`sim/latency/cpp`, optional) needs a C++17 compiler, CMake 3.20 or newer and Rust (`cargo`,
+for the Clarabel backstop); CMake fetches OSQP 1.0.0 and Clarabel 0.11.1 itself. Its Python module, for
+closed-loop runs in the nuPlan replay, also needs `pybind11`:
+
+```bash
+cmake -S sim/latency/cpp -B sim/latency/cpp/build -DCMAKE_BUILD_TYPE=Release \
+      -DHAE_PYTHON=ON -DPython_EXECUTABLE=$(which python3)
+cmake --build sim/latency/cpp/build -j
+```
 
 ## Quick start
 
@@ -109,6 +121,8 @@ copy (`git archive`, as in the full batch below) and diff the JSON files.
 | nuPlan replay, six settings (needs the nuPlan mini logs) | `python3 nuplan_replay.py ...` (see `run_batch.py`), `python3 nuplan_analysis.py`, `python3 nuplan_section6.py` | `nuplan_results/analysis.json`, `section6.json` | ~2.5 h |
 | Warm start versus factorization reuse | `python3 nuplan_factorization.py --windows 120` | `nuplan_results/factorization_verified.json` | host dependent |
 | Official nuPlan simulation (devkit environment) | `sim/nuplan_official/run_matrix.sh` from the repository root | `nuplan_official/official_results.json` | ~3 h |
+| C++ implementation: parity with Python and timing (needs the nuPlan mini logs to write the cases) | `latency/make_cases.sh`, then `latency/run_benchmark.sh <cases>` (from the repository root: `sim/latency/...`) | `latency/results/<arch>-<date>/` | ~1 h |
+| C++ HAE-async in closed loop; per-cycle iteration budget | `python3 nuplan_replay.py --planners async_hae,cpp_async_hae ...` (or `cpp_full_async_hae`), `--cycle-iters <n>`; `python3 latency/compare_closed_loop.py <file>` | `latency/results/*.json` | 10-40 min |
 | Figures (failure modes, architecture, scenarios D and E) | `python3 ../figures/make_fig1_failure_modes.py`, `make_architecture_fig.py`, `make_scenario_figs.py` | `figs/` | ~1 min |
 
 **Full batch.** `python run_batch.py` from a frozen copy of the repository root runs every synthetic study, the
@@ -138,6 +152,7 @@ D=$(mktemp -d) && git archive HEAD | tar -x -C "$D" && cd "$D" && python run_bat
 | `nuplan_replay.py`, `nuplan_analysis.py`, `nuplan_section6.py` | nuPlan replay, rates with log-bootstrap intervals, paired differences. |
 | `nuplan_official/` | Devkit planner wrapper (`hae_nuplan_planner.py`), launchers, summarizer, interPlan launcher and opt-in experiments. |
 | `golden.py`, `invariants.py` | Regression set and per-step invariant checker. |
+| `latency/` | C++ HAE-async (`cpp/`: corridor, QP fast path, Clarabel backstop, primary loop, escape ladder, Python module), the case dumpers and parity tests, `cpp_planner.py` (`cpp_async_hae`, `cpp_full_async_hae` for the replay), `cycle_profile.py`. |
 | `make_results_md.py` | Generates `RESULTS.md`. |
 
 `verify_results.py` (except `check_batch_dynamics`), `baselines_ci.py`, `ablation.py`, `direct_osqp_proto.py`
@@ -157,6 +172,10 @@ and `profile_latency.py` exercise the earlier per-axis planners and are kept for
 - **Official nuPlan results** use the Val14 scenario types of the mini logs, not Val14; Val14 and the
   interPlan comparison with same-protocol baselines are not yet run here.
 - **SSC** is a reimplementation of the planner's core, not the authors' full system.
+- **Timing** is measured on a laptop (Python, and C++ on one core); no embedded board has been measured. The
+  primary loop's 500-iteration cap bounds one QP solve, not a cycle; the opt-in per-cycle iteration budget
+  (`--cycle-iters`) bounds the cycle. The escape ladder's measured time exceeds the 100 ms escape-delay model in
+  1.7 % of launches (see [sim/latency](sim/latency/README.md)).
 
 ## Citation
 
