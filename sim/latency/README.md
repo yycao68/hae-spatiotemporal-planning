@@ -1,6 +1,9 @@
 # Latency
 
-Work towards a C++ implementation of the primary planning loop and its timing.
+A C++ implementation of HAE-async's primary planning loop, checked cycle by cycle against the Python planner,
+and its timing. Summary (16 nuPlan replay logs, 12,000 cycles, Apple M-series laptop, one core): every cycle
+agrees with Python; the C++ primary loop takes 1.26 ms at the median, 16.8 ms at p99 and 43 ms at most, against
+7.4 / 36 / 90 ms in Python. Details below; embedded (ARM board) timing is still to do.
 
 | File | Contents |
 |---|---|
@@ -9,7 +12,8 @@ Work towards a C++ implementation of the primary planning loop and its timing.
 | `dump_corridor_cases.py` | Replays a recorded corpus with the Python planners and dumps every corridor construction (inputs, outputs, Python time) |
 | `dump_qp_cases.py` | Same for every fast-path QP attempt, per QP instance in call order (inputs, OSQP status and iterations, accepted plan, steering-check result, Python time without the backstop) |
 | `dump_fast_solve_cases.py` | Same for every HAE-async fast solve (`CoupledAsyncHAE._fast_solve`, the primary loop's compute), per planner in call order |
-| `cpp/` | C++ library (CMake): `hae_corridor`, the time-aware corridor (`scenarios.build_homotopy` with the replay's obstacle predictions); `hae_qp`, the coupled QP's fast path (`DirectCoupledOSQP._solve_once` without the exact backstop, the steering-check retries) and `first_step_steering_ok`; `hae_primary`, HAE-async's per-mode fast solve (candidate lanes, `reach_max`, `solve_footprint_consistent` with the forward-AEB check, `merge_topology`); `corridor_parity`, `qp_parity` and `fast_solve_parity`, their parity tests and benchmarks |
+| `dump_cycle_cases.py` | Same for complete HAE-async planning cycles (`CoupledAsyncHAE.plan`): inputs, the off-loop ladder's level at each launch, Python's primary-loop latency, outputs |
+| `cpp/` | C++ library (CMake): `hae_async_loop`, HAE-async's complete primary loop (mode state machine, hold check, brake law; `cycle_parity` replays recorded cycles end to end); `hae_corridor`, the time-aware corridor (`scenarios.build_homotopy` with the replay's obstacle predictions); `hae_qp`, the coupled QP's fast path (`DirectCoupledOSQP._solve_once` without the exact backstop, the steering-check retries) and `first_step_steering_ok`; `hae_primary`, HAE-async's per-mode fast solve (candidate lanes, `reach_max`, `solve_footprint_consistent` with the forward-AEB check, `merge_topology`); `corridor_parity`, `qp_parity` and `fast_solve_parity`, their parity tests and benchmarks |
 
 ```bash
 python3 sim/latency/cycle_profile.py --logs 16                  # profile
@@ -89,3 +93,35 @@ does not in these logs.
 
 About 2.9 times faster in total. The tail is OSQP: a fast solve makes up to two candidates x three footprint solves
 x three steering retries of at most 7.6 ms each (500 iterations); the C++ code around them is microseconds.
+
+## C++ HAE-async primary loop, end to end
+
+```bash
+python3 sim/latency/dump_cycle_cases.py --corpus <corpus> --cycles 100000 --out <cycle_cases.txt>
+sim/latency/cpp/build/cycle_parity <cycle_cases.txt>   # exit 0 if every cycle agrees with Python
+```
+
+`AsyncPrimaryLoop` is `CoupledAsyncHAE.plan`: the centripetal offsets from the reference curvature, the fast solve in
+the current mode, the L1 / L2 triggers and their hysteresis, the L4 standing relaunch, launching an escape and adopting
+its level after the modelled 100 ms delay, the checked hold (`shifted_plan_if_safe`: the executed step swept at 21
+samples with segment tests, the margin over the certified rows, the first-step steering check) and the L4 brake law
+(`coupled_brake`: lateral stop ramps, budget-limited braking, reduced braking near standstill, steering feasibility,
+the slope fallback). The escape ladder itself runs off the loop and is not ported: the loop takes the level the
+Python ladder returned at each launch as recorded input.
+
+All 12,000 cycles of the 16-log corpus (300 windows, each a fresh loop) agree with Python: the same status, escape
+level, hold flag and escape launches, the same number of trajectory rows, and trajectories within 2e-11.
+
+| Cycle status | Cycles | C++ p50 | C++ p99 | C++ max | Python p50 | Python p99 | Python max |
+|---|---|---|---|---|---|---|---|
+| optimal | 10,630 | 1.24 ms | 14.4 ms | 43.4 ms | 6.94 ms | 33.3 ms | 83.9 ms |
+| hold_track | 513 | 4.17 ms | 14.6 ms | 21.9 ms | 9.93 ms | 30.4 ms | 36.2 ms |
+| escape_applied | 513 | 4.36 ms | 29.5 ms | 39.4 ms | 17.8 ms | 51.6 ms | 90.4 ms |
+| hold_brake | 224 | 0.10 ms | 36.6 ms | 40.9 ms | 11.1 ms | 39.9 ms | 48.9 ms |
+| escape_brake | 89 | 0.05 ms | 29.6 ms | 29.8 ms | 8.95 ms | 36.7 ms | 36.8 ms |
+| hold_prev (+ brake) | 31 | 7.4 ms | 14.9 ms | 14.9 ms | 19.2 ms | 30.1 ms | 43.9 ms |
+| **all** | **12,000** | **1.26 ms** | **16.8 ms** | **43.4 ms** | 7.37 ms | 36.2 ms | 90.4 ms |
+
+Python's time is the planner's reported primary-loop latency (the off-loop escape excluded), measured while
+dumping. The C++ tail is the number of QP solves a cycle makes (a cycle that returns to nominal or adopts an escape
+solves in two modes), each bounded by OSQP's 500-iteration cap (at most 7.6 ms here).

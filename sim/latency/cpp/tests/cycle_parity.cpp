@@ -1,0 +1,187 @@
+// End-to-end HAE-async primary loop: replays the cycles written by
+// dump_cycle_cases.py through AsyncPrimaryLoop (a fresh loop per window, the
+// off-loop ladder's recorded level supplied at each launch) and compares every
+// cycle's output with Python's, then times the C++ cycle against Python's
+// primary-loop latency.
+//
+//   cycle_parity <cases.txt>
+//
+// Exit status 0 if every cycle has the same status, level, hold flag, number of
+// rows and a trajectory within 1e-6.
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "hae/async_loop.hpp"
+
+namespace {
+
+[[noreturn]] void fail(const std::string& msg) {
+    std::cerr << "parse error: " << msg << "\n";
+    std::exit(2);
+}
+
+void expect(std::istream& in, const char* tag) {
+    std::string t;
+    if (!(in >> t) || t != tag) fail(std::string("expected ") + tag + ", got " + t);
+}
+
+std::vector<double> read_vec(std::istream& in, size_t n) {
+    std::vector<double> v(n);
+    for (auto& x : v)
+        if (!(in >> x)) fail("vector");
+    return v;
+}
+
+double pct(std::vector<double> v, double q) {
+    if (v.empty()) return NAN;
+    std::sort(v.begin(), v.end());
+    return v[static_cast<size_t>(q * (v.size() - 1))];
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 2) {
+        std::cerr << "usage: cycle_parity <cases.txt>\n";
+        return 2;
+    }
+    std::ifstream in(argv[1]);
+    if (!in) fail("cannot open cases");
+    hae::CorridorConstants cc;
+    expect(in, "KC");
+    in >> cc.ego_half_w >> cc.obs_half_w >> cc.lat_buffer >> cc.lon_margin >> cc.lon_half >> cc.lane_width >>
+        cc.pred_lat_t >> cc.v_cap;
+    hae::QPConstants qc;
+    int N;
+    double dt;
+    expect(in, "KQ");
+    in >> N >> dt >> qc.solve_margin >> qc.rollout_tol >> qc.heading_tan >> qc.lat_road_lo >> qc.lat_road_hi >>
+        qc.entry_lat_scale >> qc.wheelbase >> qc.steer_max >> qc.steer_rate_max >> qc.steer_v_floor >> qc.a_budget >>
+        qc.aeb_release_request >> qc.aeb_first_jerk_min;
+    hae::LoopParams lp;
+    expect(in, "KL");
+    in >> lp.stall_v >> lp.clear_range >> lp.clear_lat >> lp.l2_ratio >> lp.clear_cycles >> lp.clear_cycles_l3 >>
+        lp.l4_relaunch >> lp.cooldown >> lp.escape_ms >> lp.centripetal_max;
+
+    std::unique_ptr<hae::AsyncPrimaryLoop> loop;
+    long long windows = 0, n = 0, agree = 0, same_status = 0, launch_mismatch = 0, bad_windows = 0;
+    bool window_bad = false;
+    std::map<std::string, long long> status_count;
+    std::vector<double> diffs, t_cpp, t_py;
+    std::map<std::string, std::vector<double>> t_cpp_status, t_py_status;
+    int shown = 0;
+    std::string tag;
+    while (in >> tag) {
+        if (tag == "W") {
+            hae::QPConfig cfg;
+            hae::HAEParams hp;
+            int has_rise, sharp, nref;
+            double rise, v_des;
+            in >> cfg.k_hard >> cfg.v_max >> cfg.a_max >> cfg.j_max >> cfg.jl_max >> cfg.w_v >> cfg.w_l >> cfg.w_j >>
+                cfg.w_slack >> cfg.max_iter >> has_rise >> rise >> hp.l1_lambda >> hp.l1_vref >> sharp >> v_des >> nref;
+            cfg.N = N;
+            cfg.dt = dt;
+            if (has_rise) cfg.ref_rise = rise;
+            hp.sharp_aeb = sharp;
+            expect(in, "RS");
+            std::vector<double> ref_s = read_vec(in, nref);
+            expect(in, "KA");
+            std::vector<double> kappa = read_vec(in, nref);
+            loop.reset(new hae::AsyncPrimaryLoop(cfg, qc, cc, hp, lp, v_des, ref_s, kappa));
+            bad_windows += window_bad;
+            window_bad = false;
+            ++windows;
+            continue;
+        }
+        if (tag != "Y") fail("expected Y, got " + tag);
+        hae::LoopInput li;
+        int allow, n_launch, level = 4;
+        long long py_ns;
+        in >> li.t >> li.X_lon[0] >> li.X_lon[1] >> li.X_lon[2] >> li.X_lat[0] >> li.X_lat[1] >> li.X_lat[2] >> allow >>
+            li.desired_speed >> py_ns >> n_launch;
+        if (n_launch) in >> level;
+        li.view.allow_lane_change = allow;
+        int M;
+        expect(in, "O");
+        in >> M;
+        li.view.obstacles.resize(M);
+        for (auto& ob : li.view.obstacles) {
+            int kind, follows;
+            in >> kind >> ob.s0 >> ob.v0 >> ob.a0 >> ob.l0 >> ob.ldot >> ob.t_now >> ob.sh >> ob.half_w >>
+                ob.hold_length >> follows >> ob.s;
+            ob.kind = kind ? hae::Obstacle::Kind::Stop : hae::Obstacle::Kind::Predicted;
+            ob.follows = follows;
+        }
+        expect(in, "Z");
+        int rows, lvl, hold;
+        std::string status;
+        in >> rows >> status >> lvl >> hold;
+        const std::vector<double> lon = read_vec(in, 3 * rows), lat = read_vec(in, 3 * rows);
+
+        bool asked = false;
+        const auto ta = std::chrono::steady_clock::now();
+        const hae::LoopOutput o = loop->plan(li, [&]() {
+            asked = true;
+            return level;
+        });
+        const double ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - ta).count();
+        ++n;
+        ++status_count[status];
+        t_cpp.push_back(ns);
+        t_py.push_back(static_cast<double>(py_ns));
+        t_cpp_status[status].push_back(ns);
+        t_py_status[status].push_back(static_cast<double>(py_ns));
+        launch_mismatch += asked != static_cast<bool>(n_launch);
+        double d = INFINITY;
+        if (static_cast<int>(o.lon.size()) == rows) {
+            d = 0;
+            for (int k = 0; k < rows; ++k)
+                for (int j = 0; j < 3; ++j) {
+                    d = std::max(d, std::fabs(o.lon[k][j] - lon[3 * k + j]));
+                    d = std::max(d, std::fabs(o.lat[k][j] - lat[3 * k + j]));
+                }
+            diffs.push_back(d);
+        }
+        same_status += o.status == status;
+        const bool ok = o.status == status && o.escape_level == lvl && o.hold_brake == static_cast<bool>(hold) &&
+                        d <= 1e-6 && asked == static_cast<bool>(n_launch);
+        agree += ok;
+        if (!ok) {
+            window_bad = true;
+            if (shown++ < 8)
+                std::cerr << "window " << windows << " cycle t=" << li.t << ": Python " << status << " L" << lvl
+                          << " hold " << hold << " rows " << rows << " launch " << n_launch << " | C++ " << o.status
+                          << " L" << o.escape_level << " hold " << o.hold_brake << " rows " << o.lon.size()
+                          << " launch " << asked << " | max diff " << d << "\n";
+        }
+    }
+    bad_windows += window_bad;
+    std::printf("windows %lld, cycles %lld: agree %lld (%.3f %%); same status %lld; launch mismatches %lld; windows "
+                "with any difference %lld\n",
+                windows, n, agree, 100.0 * agree / n, same_status, launch_mismatch, bad_windows);
+    std::printf("trajectory max abs diff (same row count): p50 %.3g, p99 %.3g, max %.3g\n", pct(diffs, .5),
+                pct(diffs, .99), pct(diffs, 1.));
+    for (auto& [st, cnt] : status_count)
+        std::printf("  %-16s %6lld cycles: C++ p50 %8.1f us p99 %8.1f us max %8.1f us | Python p50 %8.1f us p99 %8.1f "
+                    "us max %8.1f us\n",
+                    st.c_str(), cnt, pct(t_cpp_status[st], .5) / 1e3, pct(t_cpp_status[st], .99) / 1e3,
+                    pct(t_cpp_status[st], 1.) / 1e3, pct(t_py_status[st], .5) / 1e3, pct(t_py_status[st], .99) / 1e3,
+                    pct(t_py_status[st], 1.) / 1e3);
+    double sc = 0, sp = 0;
+    for (double v : t_cpp) sc += v;
+    for (double v : t_py) sp += v;
+    std::printf("primary-loop cycle: C++ p50 %.2f ms p95 %.2f ms p99 %.2f ms max %.2f ms | Python p50 %.2f ms p95 %.2f "
+                "ms p99 %.2f ms max %.2f ms; total C++ %.0f ms, Python %.0f ms (%.1fx)\n",
+                pct(t_cpp, .5) / 1e6, pct(t_cpp, .95) / 1e6, pct(t_cpp, .99) / 1e6, pct(t_cpp, 1.) / 1e6,
+                pct(t_py, .5) / 1e6, pct(t_py, .95) / 1e6, pct(t_py, .99) / 1e6, pct(t_py, 1.) / 1e6, sc / 1e6,
+                sp / 1e6, sp / sc);
+    return agree == n ? 0 : 1;
+}

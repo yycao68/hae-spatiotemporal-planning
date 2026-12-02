@@ -57,3 +57,13 @@ target_compile_options(hae_primary PRIVATE ${HAE_FLAGS})
 add_executable(fast_solve_parity tests/fast_solve_parity.cpp)
 target_link_libraries(fast_solve_parity PRIVATE hae_primary)
 target_compile_options(fast_solve_parity PRIVATE ${HAE_FLAGS})
+
+# HAE-async's complete primary loop (state machine, hold check, brake law)
+add_library(hae_async_loop src/async_loop.cpp)
+target_include_directories(hae_async_loop PUBLIC include)
+target_link_libraries(hae_async_loop PUBLIC hae_primary)
+target_compile_options(hae_async_loop PRIVATE ${HAE_FLAGS})
+
+add_executable(cycle_parity tests/cycle_parity.cpp)
+target_link_libraries(cycle_parity PRIVATE hae_async_loop)
+target_compile_options(cycle_parity PRIVATE ${HAE_FLAGS})
