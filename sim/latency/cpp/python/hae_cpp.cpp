@@ -159,6 +159,7 @@ PYBIND11_MODULE(hae_cpp, m) {
                  in.X_lat = X_lat;
                  in.t = t;
                  in.view.obstacles = obstacles_of(obstacles);
+                 const long long iters0 = loop.qp().iterations();
                  double oracle_ns = 0;
                  auto timed_oracle = [&]() {
                      const auto t0 = std::chrono::steady_clock::now();
@@ -171,7 +172,8 @@ PYBIND11_MODULE(hae_cpp, m) {
                  const double total =
                      std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count();
                  return py::make_tuple(rows_array(out.lon), rows_array(out.lat), out.status, out.escape_level,
-                                       out.hold_brake, out.launched, total - oracle_ns, oracle_ns);
+                                       out.hold_brake, out.launched, total - oracle_ns, oracle_ns,
+                                       loop.qp().iterations() - iters0);
              });
     // the escape ladder (CoupledSingleStageHAE.plan up to its level); plan() resets the
     // stall watchdog first, as CoupledAsyncHAE does before each launch, and returns

@@ -449,7 +449,7 @@ Opt-in per-cycle OSQP iteration budget of the primary loop (Python HAE-async, cl
 | off | 8 / 4 | 35 | 4.326 |
 | 2000 | 8 / 4 | 35 | 4.326 |
 | 1000 | 8 / 4 | 36 | 4.320 |
-| 500 | 9 / 5 | 35 | 4.315 |
+| 500 | 9 / 5 | 31 | 4.315 |
 
 At 500 iterations truncated primary solves change one window into an at-fault merge; 1,000 and more leave the collisions and faults unchanged. Details: `sim/latency/README.md`.
 

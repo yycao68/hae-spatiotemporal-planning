@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 
 namespace hae {
 
@@ -394,7 +395,10 @@ AsyncPrimaryLoop::AsyncPrimaryLoop(const QPConfig& qp_cfg, const QPConstants& qc
                                    const HAEParams& hp, const LoopParams& lp, double v_des, std::vector<double> ref_s,
                                    std::vector<double> kappa)
     : cfg_(qp_cfg), qc_(qc), cc_(cc), hp_(hp), lp_(lp), qp_(qp_cfg, qc), solver_(qp_, cc, hp), v_des_(v_des),
-      ref_s_(std::move(ref_s)), kappa_(std::move(kappa)) {}
+      ref_s_(std::move(ref_s)), kappa_(std::move(kappa)) {
+    if (qp_cfg.clarabel_only && lp.cycle_iters > 0)
+        throw std::invalid_argument("the iteration budget needs the OSQP primary (clarabel_only ignores it)");
+}
 
 // coupled_planner.centripetal_offsets (np.interp of the curvature)
 std::vector<double> AsyncPrimaryLoop::centripetal(const double* X_lon) const {
@@ -509,7 +513,8 @@ LoopOutput AsyncPrimaryLoop::plan(const LoopInput& in, const std::function<int()
     // per-cycle budget (CoupledAsyncHAE.plan)
     if (lp_.cycle_iters > 0) {
         // half reserved only in a cycle that will adopt an escape level (CoupledAsyncHAE.plan)
-        const bool adopting = pending_.has_value() && escape_left_ <= 1;
+        const bool adopting = pending_.has_value() && escape_left_ <= 1 &&
+                              !(*pending_ == 2 && !in.view.allow_lane_change);   // a dropped L2 is not adopted
         qp_.set_iteration_budget(adopting ? lp_.cycle_iters / 2 : lp_.cycle_iters);
         reserve_ = adopting ? lp_.cycle_iters - lp_.cycle_iters / 2 : 0;
     } else {
@@ -579,9 +584,7 @@ LoopOutput AsyncPrimaryLoop::plan_(const LoopInput& in, const std::function<int(
         out.status = "optimal";
         return out;
     }
-    // in nominal mode, no plan because the iteration budget ran out: hold or brake,
-    // launch nothing (in an escape mode a budget failure escalates as before)
-    if (!X && budget_failed() && mode_ == 0 && escape_left_ <= 0 && !pending_) return budget_hold(in, out);
+    // a primary failure, also one the budget caused, launches the escape as usual
     clear_ = 0;
     bool launched = false;
     const bool standing_l4 = mode_ == 4 && in.X_lon[1] <= 0.0;

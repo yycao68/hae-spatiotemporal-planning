@@ -196,12 +196,15 @@ iteration budget, with the hold or brake as the outcome when it runs out; see th
 `CoupledAsyncHAE.CYCLE_ITERS` (Python; `--cycle-iters` in `nuplan_replay.py` and `dump_cycle_cases.py`) and
 `LoopParams::cycle_iters` (C++) give the primary loop an OSQP iteration budget per cycle. Each solve runs with
 `max_iter = min(500, what is left)`; in a cycle that adopts an escape level, half of the budget is reserved for
-the adopted level's re-solve (reserving it in every cycle left escape modes too few iterations at 500). Once it is spent, further solves report infeasible
-without running OSQP (status `iteration_budget`). In nominal mode, and for the re-solve of an adopted
-level, a failure the budget caused (a solve refused, or stopped at a cap the budget lowered) is not treated as
-infeasibility: the loop holds the checked previous plan or brakes for that cycle, but launches no escape and does not
-enter L4. In an active escape mode a budget failure escalates as before (holding there stalled an L2 lane change in
-front of a follower at a 500 budget, an at-fault collision). The cycle then
+the adopted level's re-solve (a pending L2 that is dropped because lane changes are no longer allowed reserves
+nothing). Once it is spent, further solves report infeasible
+without running OSQP (status `iteration_budget`). If the budget cuts the adopted level's
+re-solve short (a solve refused, or stopped unconverged at a cap the budget lowered), the level stays adopted: the
+loop holds the checked previous plan or brakes for that cycle instead of entering L4. Every other failure, also one
+the budget caused, is handled as without a budget: the escape is launched (it runs off the loop, so it costs the
+primary nothing). Two earlier rules were dropped: holding instead of escalating in every mode stalled an L2 lane
+change in front of a follower at 500 iterations, and holding in nominal mode could mask real infeasibility (the
+escape was never launched while the budget kept running out). `clarabel_only` cannot be combined with a budget. The cycle then
 takes at most about budget x time per iteration + the fixed part (at most 2.6 ms here). It is off by default: with it
 off, the golden regression shows 0 differing fields against the code before it was added.
 
@@ -214,7 +217,7 @@ all 64 logs (1,050 windows), HAE-async in Python against the archived default ru
 | off (default) | 8 / 4 | 35 | 108 | 4.326 m/s | - |
 | 2,000 | 8 / 4 | 35 | 109 | 4.326 m/s | 1,047 |
 | 1,000 | 8 / 4 | 36 | 111 | 4.320 m/s | 1,033 |
-| 500 | 9 / 5 | 35 | 120 | 4.315 m/s | 938 |
+| 500 | 9 / 5 | 31 | 125 | 4.315 m/s | 935 |
 
 At 500 iterations one window gains an at-fault collision (`2021.06.08.12.54.54_veh-26_04262_04732`, t0 = 321 s):
 the primary solves stop at the cap and their truncated iterates still pass the acceptance test, so the planner

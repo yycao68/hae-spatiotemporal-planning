@@ -53,10 +53,10 @@ class CoupledAsyncHAE:
     # re-solves x steering retries, in up to two modes), so only a budget bounds the
     # cycle: each solve gets min(PRIMARY_ITERS, what is left), and once it is spent
     # the remaining solves report infeasible and the loop holds or brakes. In a
-    # cycle that adopts an escape level half of it is reserved for that re-solve.
-    # In nominal mode and for the adopted level's re-solve, a
-    # failure the budget caused launches no escape and sets no L4 (hold the checked
-    # previous plan or brake this cycle); in an escape mode it escalates as before.
+    # cycle that adopts an escape level half of it is reserved for that re-solve,
+    # and if the budget still cuts that re-solve short the level stays adopted (hold
+    # the checked previous plan or brake this cycle) instead of entering L4. Any
+    # other failure, also a budget one, is handled as without a budget.
     CYCLE_ITERS = None
     COOLDOWN = 5            # cycles (1 s) without progress-triggered relaunch after a level-0 result
 
@@ -202,7 +202,10 @@ class CoupledAsyncHAE:
             # half the budget is reserved only in a cycle that will adopt an escape
             # level (its re-solve follows the primary solve); otherwise the primary
             # gets all of it (halving it every cycle starved L2 merges at 500)
-            adopting = self.pending_mode is not None and self.escape_left <= 1
+            # (a pending L2 that _plan drops because lane changes are no longer allowed
+            # is not adopted)
+            adopting = (self.pending_mode is not None and self.escape_left <= 1
+                        and not (self.pending_mode == 2 and not getattr(scn, "allow_lane_change", False)))
             self._reserve = budget - budget // 2 if budget is not None and adopting else 0
             self.qp.iter_budget = None if budget is None else (budget // 2 if adopting else budget)
             self.qp.budget_hit = False
@@ -347,13 +350,9 @@ class CoupledAsyncHAE:
             self.escape_left = 0; self.pending_mode = None
             info["status"] = "optimal"
             return lon, lat, info
-        # in nominal mode, no plan because the iteration budget ran out (not because
-        # the mode is infeasible): hold or brake this cycle, launch nothing. In an
-        # escape mode a budget failure escalates as before: holding a stale plan
-        # stalled an L2 lane change in front of a follower at a 500 budget
-        if (X is None and self._budget_failed() and self.mode == 0
-                and self.escape_left <= 0 and self.pending_mode is None):
-            return self._budget_hold(scn, t0, X0_lon, X0_lat, info)
+        # a primary failure, also one the iteration budget caused, launches the escape
+        # as usual: the ladder runs off the loop with its own solver, so it costs the
+        # primary nothing, and holding instead could mask real infeasibility
         self.clear_cycles = 0
 
         # ---- PRIMARY could not certify: run/await the asynchronous escape ----

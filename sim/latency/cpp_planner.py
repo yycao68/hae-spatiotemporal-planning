@@ -134,12 +134,12 @@ class CppAsyncHAE:
             _, _, info = o.plan(scn, X0_lon, X0_lat, t0)
             return int(info.get("escape_level", 4))
 
-        lon, lat, status, level, hold, launched, cycle_ns, oracle_ns = self._loop.plan(
+        lon, lat, status, level, hold, launched, cycle_ns, oracle_ns, osqp_iters = self._loop.plan(
             obstacles, allow, desired, lon0, lat0, float(t0), oracle_level)
         if launched:
             self.oracle_ms.append(oracle_ns / 1e6)
         info = dict(status=status, escape_level=int(level), escaped=int(level) > 0, hold_brake=bool(hold),
-                    aeb=False, latency_ms=cycle_ns / 1e6)
+                    aeb=False, latency_ms=cycle_ns / 1e6, osqp_iters=int(osqp_iters))
         return lon, lat, info
 
 

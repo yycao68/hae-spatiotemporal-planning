@@ -888,7 +888,9 @@ class DirectCoupledOSQP:
         res = self.prob.solve()
         if self.iter_budget is not None:
             self.iter_budget -= int(res.info.iter)
-            if cap < self.max_iter and res.info.status_val == 7:     # stopped at the budget's cap
+            # stopped at the budget's lowered cap without converging (OSQP may report
+            # an inaccurate status there instead of max_iter_reached)
+            if cap < self.max_iter and int(res.info.iter) >= cap and res.info.status_val != 1:
                 self.budget_hit = True
         # Warm start only from a CONVERGED solve: an infeasible or capped solve
         # leaves a far-off iterate behind, and the next candidate warm-started

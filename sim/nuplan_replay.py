@@ -917,7 +917,8 @@ def replay(planner, scn, meta):
         n_obs.append(len(view.obstacles))
         lon, latr, info = planner.plan(view, X_lon, X_lat, t)
         lat.append(info["latency_ms"])
-        iters.append(it_acc[0])
+        # a planner without a Python QP (the C++ planners) reports its own count
+        iters.append(it_acc[0] if qp is not None else int(info.get("osqp_iters", 0)))
         bk_cycles.append(n_bk[0] > before)
         statuses.append(str(info.get("status", "")))
         # a minimum-risk stop / brake-hold issued while the ego already stands
@@ -1173,6 +1174,8 @@ def main():
     args = ap.parse_args()
     if args.logs < 0:
         ap.error("--logs must be nonnegative")
+    if args.cycle_iters < 0:
+        ap.error("--cycle-iters must be nonnegative (0: no budget)")
     if not args.out and (args.logs or args.planners != ap.get_default("planners")
                          or args.lat_buffer != LAT_BUFFER
                          or args.escape_ms != ESCAPE_MS_DEFAULT

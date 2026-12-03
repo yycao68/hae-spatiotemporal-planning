@@ -638,7 +638,9 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
     n_iters_ += res.osqp_iter;
     if (budget_) {
         *budget_ -= res.osqp_iter;
-        if (cap < cfg_.max_iter && st == 7) budget_hit_ = true;   // stopped at the budget's cap
+        // stopped at the budget's lowered cap without converging (OSQP may report an
+        // inaccurate status there instead of max_iter_reached)
+        if (cap < cfg_.max_iter && res.osqp_iter >= cap && st != 1) budget_hit_ = true;
     }
     const double* sx = solver->solution->x;
     const double* sy = solver->solution->y;

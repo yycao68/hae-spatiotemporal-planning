@@ -176,7 +176,7 @@ def rebuild_obstacle(o):
 
 def check_corpus(path, model):
     """Replay a corpus file with fresh planners and compare every cycle's outputs."""
-    classes = R.make_planners(["hae", "async_hae"])
+    classes = {}            # built for the planners the corpus recorded
     n = exact = same_decision = 0
     worst = 0.0
     planner = window = None
@@ -185,6 +185,8 @@ def check_corpus(path, model):
             rec = json.loads(line)
             if rec["type"] == "window":
                 window = rec
+                if rec["planner"] not in classes:
+                    classes.update(R.make_planners([rec["planner"]]))
                 planner = classes[rec["planner"]](model, v_des=rec["v_des"])
                 continue
             inp, out = rec["inputs"], rec["outputs"]
