@@ -305,3 +305,23 @@ where OSQP's capped iterates fail the acceptance test. Its plans differ from OSQ
 relative tolerance of 5e-4 (and at its cap), so on flat parts of the objective (the soft corridor tail) its accepted
 plans are not the optimum. Replacing OSQP would change the planner's behaviour and every reported result; it is not
 done. A better-targeted use is the off-loop ladder, whose tail (p99 185 ms) is the 6,000-iteration OSQP solves.
+
+## Experiment: the escape ladder on Clarabel
+
+The ladder's tail is its OSQP solves (6,000-iteration cap) and the backstop. With `QPConfig::clarabel_only` on the
+ladder's QP only (C++; `ladder_parity <ladder_cases> --clarabel`, `cycle_parity <cycle_cases> --ladder-clarabel`,
+replay planner `cpp_full_async_hae_clarabel`), every ladder solve runs on Clarabel; the primary loop is unchanged.
+
+| Ladder call (659 launches of the corpus) | p50 | p99 | max | above 100 ms | same level as Python |
+|---|---|---|---|---|---|
+| C++, OSQP + Clarabel backstop (as Python) | 7.4 ms | 185 ms | 0.46 s | 11 | 659 |
+| C++, Clarabel only | 14.9 ms | 42.7 ms | 131 ms | 1 | 659 |
+| Python | 16.9 ms | 192 ms | 0.48 s | 13 | - |
+
+The level, the only thing HAE-async takes from the ladder, is the same as Python's at every launch (the ladder's own
+plans differ by up to 1.9 m, as in the QP experiment, but the loop never executes them). With it, all 12,000
+recorded cycles still agree with Python, and in closed loop on all 64 logs
+(`results/closed_loop_clarabel_ladder_cv_log_d01.66.json`, 9 workers) the results are identical to the C++ planner
+with the OSQP ladder: 8 / 4 collisions / at fault, decisions identical in 1,049 of 1,050 windows. On Clarabel the
+ladder's median doubles but its p99 falls from 185 to 43 ms, so the 100 ms escape-delay model holds for all but one
+of 659 launches. It is an experiment, not the default: the Python ladder (and HAE-sync) still use OSQP.

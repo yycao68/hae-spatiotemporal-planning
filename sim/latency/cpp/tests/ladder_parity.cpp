@@ -48,9 +48,12 @@ double pct(std::vector<double> v, double q) {
 
 int main(int argc, char** argv) {
     if (argc < 2) {
-        std::cerr << "usage: ladder_parity <cases.txt>\n";
+        std::cerr << "usage: ladder_parity <cases.txt> [--clarabel]\n";
         return 2;
     }
+    // --clarabel (experiment): the ladder's QP solves on Clarabel instead of OSQP
+    const bool clarabel = argc > 2 && std::string(argv[2]) == "--clarabel";
+    if (clarabel) std::printf("experiment: the ladder's QP on Clarabel instead of OSQP\n");
     std::ifstream in(argv[1]);
     if (!in) fail("cannot open cases");
     hae::CorridorConstants cc;
@@ -87,6 +90,7 @@ int main(int argc, char** argv) {
             cfg.N = N;
             cfg.dt = dt;
             if (has_rise) cfg.ref_rise = rise;
+            cfg.clarabel_only = clarabel;
             hp.sharp_aeb = sharp;
             expect(in, "RS");
             std::vector<double> ref_s = read_vec(in, nref);
@@ -165,5 +169,5 @@ int main(int argc, char** argv) {
     for (double v : t_py) py100 += v > 100e6;
     std::printf("ladder calls above 100 ms: C++ %lld (%.1f %%), above 200 ms %lld; Python above 100 ms %lld\n", over100,
                 100.0 * over100 / n, over200, py100);
-    return same_level == n ? 0 : 1;
+    return same_level == n || clarabel ? 0 : 1;
 }

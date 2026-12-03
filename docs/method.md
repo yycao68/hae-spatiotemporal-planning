@@ -162,7 +162,9 @@ $t_0\le 2.6$ ms for the C++ implementation on a laptop core). It is off by defau
 **Escape delay.** The evaluation models the ladder's time as a fixed 100 ms. The ladder itself is not bounded by
 it: it runs the synchronous planner, whose solves have a 6,000-iteration cap and the exact backstop. Measured on the
 nuPlan replay, a ladder call takes 7 ms at the median but 185 ms at p99, in C++ as in Python, and 1.7 % of launches
-exceed 100 ms. The hold in step 4 does not depend on the delay (each retained cycle is re-checked against the current
+exceed 100 ms. With the ladder's
+QP on Clarabel instead (an experiment in the C++ implementation), its p99 falls to 43 ms and only one of 659 launches
+exceeds 100 ms, with the same level at every launch. The hold in step 4 does not depend on the delay (each retained cycle is re-checked against the current
 predictions), so a longer delay lengthens the hold, not the safety argument; the replay can use the measured time
 instead of the model (`--escape-ms 0`).
 

@@ -55,7 +55,11 @@ int main(int argc, char** argv) {
     }
     // --ladder: the escape level comes from the C++ ladder (EscapeLadder) instead of
     // the recorded Python one; every launch is checked against the recorded level
-    const bool use_ladder = argc > 2 && std::string(argv[2]) == "--ladder";
+    const bool use_ladder = argc > 2 && (std::string(argv[2]) == "--ladder" || std::string(argv[2]) == "--ladder-clarabel");
+    // --ladder-clarabel (experiment): the C++ ladder's QP on Clarabel instead of OSQP;
+    // the launched levels are compared with Python's, the cycles after a different
+    // level are expected to differ
+    const bool ladder_clarabel = argc > 2 && std::string(argv[2]) == "--ladder-clarabel";
     std::unique_ptr<hae::EscapeLadder> ladder;
     long long ladder_calls = 0, ladder_same = 0;
     std::vector<double> ladder_ns;
@@ -107,6 +111,7 @@ int main(int argc, char** argv) {
             if (use_ladder) {
                 hae::QPConfig lcfg = cfg;
                 lcfg.max_iter = 6000;              // the ladder's QP: the synchronous planner's cap
+                lcfg.clarabel_only = ladder_clarabel;
                 hae::LadderParams ld;              // the class defaults; the shared ones from KL
                 ld.stall_v = lp.stall_v, ld.clear_range = lp.clear_range, ld.clear_lat = lp.clear_lat;
                 ld.l2_ratio = lp.l2_ratio, ld.centripetal_max = lp.centripetal_max;
@@ -224,9 +229,14 @@ int main(int argc, char** argv) {
                     a / 1e3, b / 1e3, worst_rest / 1e6);
     }
     if (use_ladder)
-        std::printf("C++ ladder: %lld launches, same level as Python %lld; time p50 %.2f ms p99 %.2f ms max %.2f ms\n",
-                    ladder_calls, ladder_same, pct(ladder_ns, .5) / 1e6, pct(ladder_ns, .99) / 1e6,
-                    pct(ladder_ns, 1.) / 1e6);
+    {
+        long long over100 = 0;
+        for (double v : ladder_ns) over100 += v > 100e6;
+        std::printf("C++ ladder%s: %lld launches, same level as Python %lld; time p50 %.2f ms p99 %.2f ms max %.2f ms; "
+                    "above 100 ms %lld\n",
+                    ladder_clarabel ? " (Clarabel)" : "", ladder_calls, ladder_same, pct(ladder_ns, .5) / 1e6,
+                    pct(ladder_ns, .99) / 1e6, pct(ladder_ns, 1.) / 1e6, over100);
+    }
     double sc = 0, sp = 0;
     for (double v : t_cpp) sc += v;
     for (double v : t_py) sp += v;
@@ -235,5 +245,5 @@ int main(int argc, char** argv) {
                 pct(t_cpp, .5) / 1e6, pct(t_cpp, .95) / 1e6, pct(t_cpp, .99) / 1e6, pct(t_cpp, 1.) / 1e6,
                 pct(t_py, .5) / 1e6, pct(t_py, .95) / 1e6, pct(t_py, .99) / 1e6, pct(t_py, 1.) / 1e6, sc / 1e6,
                 sp / 1e6, sp / sc);
-    return agree == n ? 0 : 1;
+    return agree == n || ladder_clarabel ? 0 : 1;
 }

@@ -66,6 +66,7 @@ class CppAsyncHAE:
     name = "HAE-async, primary loop in C++"
     FIRST_SOLVE_COMPILES = False
     CPP_LADDER = False          # True: the escape ladder in C++ too (CppFullAsyncHAE)
+    LADDER_CLARABEL = False     # experiment: the C++ ladder's QP on Clarabel instead of OSQP
 
     def __init__(self, model, v_des=16.7, *, sharp_aeb=False):
         import hae_cpp
@@ -108,7 +109,7 @@ class CppAsyncHAE:
                                    "(-DHAE_CLARABEL=ON, Rust/cargo installed); without it the ladder has no backstop")
             import coupled_planner as C
             o = self._oracle
-            ladder_cfg = dict(self._qp_config, max_iter=int(o.qp.max_iter))
+            ladder_cfg = dict(self._qp_config, max_iter=int(o.qp.max_iter), clarabel_only=bool(self.LADDER_CLARABEL))
             ladder = dict(stall_ds=o.STALL_DS, stall_v=o.STALL_V, clear_range=o.CLEAR_RANGE, clear_lat=o.CLEAR_LAT,
                           stall_count=o.STALL_COUNT, l2_ratio=o.L2_RATIO, l2_gain=o.L2_GAIN,
                           max_escape_level=o.max_escape_level, centripetal_max=C.CENTRIPETAL_MAX)
@@ -148,3 +149,10 @@ class CppFullAsyncHAE(CppAsyncHAE):
     parameters configure the C++ ladder) but never called."""
     name = "HAE-async, primary loop and ladder in C++"
     CPP_LADDER = True
+
+
+class CppFullAsyncHAEClarabel(CppFullAsyncHAE):
+    """Experiment: HAE-async in C++ with the escape ladder's QP on Clarabel instead of
+    OSQP (a tighter ladder time; the primary loop is unchanged)."""
+    name = "HAE-async in C++, ladder on Clarabel"
+    LADDER_CLARABEL = True

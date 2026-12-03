@@ -368,7 +368,8 @@ CPP_PARITY = [
 ]
 CPP_TIMING = dict(loop_p99=16.8, loop_max=44.0, py_p99=36.9, py_max=82.2, iter_us=14.6, intercept_ms=0.19, fixed_ms=2.6,
                   ladder_p99=187.7, ladder_max=467.2, ladder_over_100=11, ladder_calls=659,
-                  clarabel=(3.8, 8.2, 11.6), osqp=(0.88, 12.8, 89.0))
+                  clarabel=(3.8, 8.2, 11.6), osqp=(0.88, 12.8, 89.0),
+                  ladder_clarabel=(14.9, 42.7, 131.0), ladder_clarabel_over_100=1)
 
 
 def cpp(out):
@@ -431,7 +432,11 @@ def cpp(out):
                    "leave the collisions and faults unchanged. Details: `sim/latency/README.md`.\n")
     c, o = t["clarabel"], t["osqp"]
     out.append(f"Clarabel in place of OSQP (experiment, recorded QP attempts): {c[0]} / {c[1]} / {c[2]} ms p50 / p99 / max "
-               f"against OSQP's {o[0]} / {o[1]} / {o[2]} ms; 99.4 % the same accept / reject; not used by the planner.\n")
+               f"against OSQP's {o[0]} / {o[1]} / {o[2]} ms; 99.4 % the same accept / reject; not used by the planner. "
+               f"On the escape ladder's QP only (experiment): ladder call {t['ladder_clarabel'][0]} / "
+               f"{t['ladder_clarabel'][1]} / {t['ladder_clarabel'][2]} ms p50 / p99 / max, "
+               f"{t['ladder_clarabel_over_100']} of {t['ladder_calls']} launches above 100 ms, the same level as Python "
+               "at every launch, and closed-loop results identical to the OSQP ladder.\n")
 
 
 def main():

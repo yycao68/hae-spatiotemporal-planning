@@ -453,4 +453,4 @@ Opt-in per-cycle OSQP iteration budget of the primary loop (Python HAE-async, cl
 
 At 500 iterations truncated primary solves change one window into an at-fault merge; 1,000 and more leave the collisions and faults unchanged. Details: `sim/latency/README.md`.
 
-Clarabel in place of OSQP (experiment, recorded QP attempts): 3.8 / 8.2 / 11.6 ms p50 / p99 / max against OSQP's 0.88 / 12.8 / 89.0 ms; 99.4 % the same accept / reject; not used by the planner.
+Clarabel in place of OSQP (experiment, recorded QP attempts): 3.8 / 8.2 / 11.6 ms p50 / p99 / max against OSQP's 0.88 / 12.8 / 89.0 ms; 99.4 % the same accept / reject; not used by the planner. On the escape ladder's QP only (experiment): ladder call 14.9 / 42.7 / 131.0 ms p50 / p99 / max, 1 of 659 launches above 100 ms, the same level as Python at every launch, and closed-loop results identical to the OSQP ladder.

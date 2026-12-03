@@ -64,6 +64,7 @@ hae::QPConfig qp_config(const py::dict& d) {
     c.w_slack = get<double>(d, "w_slack");
     c.max_iter = get<int>(d, "max_iter");
     if (!d["ref_rise"].is_none()) c.ref_rise = get<double>(d, "ref_rise");
+    if (d.contains("clarabel_only")) c.clarabel_only = get<bool>(d, "clarabel_only");
     return c;
 }
 
