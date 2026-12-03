@@ -58,6 +58,7 @@ class CoupledAsyncHAE:
     # the checked previous plan or brake this cycle) instead of entering L4. Any
     # other failure, also a budget one, is handled as without a budget.
     CYCLE_ITERS = None
+    NOMINAL_AMIN = -5.0     # braking bound of the L0 / L1 fast solves (the nuPlan comfort variant lowers it)
     COOLDOWN = 5            # cycles (1 s) without progress-triggered relaunch after a level-0 result
 
     def __init__(self, model, v_des=16.7, *, sharp_aeb=False):
@@ -112,7 +113,7 @@ class CoupledAsyncHAE:
         ego_s = X0_lon[0]
         if mode == 2:                                  # adjacent-lane topology
             return self._fast_topology(scn, ego_s, t0, x6, v_des), False
-        amin = A_EMERGENCY if mode == 3 else -5.0
+        amin = A_EMERGENCY if mode == 3 else self.NOMINAL_AMIN
         o = self._oracle                               # one source for the HAE parameters
         # L1 only raises a stale intent (same rule as the synchronous planner)
         ref_v = 0.0 if mode == 3 else (max(o.L1_VREF, v_des) if mode == 1 else v_des)

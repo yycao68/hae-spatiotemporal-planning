@@ -104,8 +104,12 @@ the newest complete run per planner and mode and checks the 435 scenario IDs. A 
 `escape_ms`; use separate processes.
 
 - **nuPlan comfort limits** (ablation): append `planner.hae_planner.comfort_a_max=2.4
-  planner.hae_planner.comfort_j_max=4.13 planner.hae_planner.comfort_a_min=-4.05` (also for `no_hae_planner`) and
-  name the run `off_hae_planner_c2.4_4.13_m4.05_nr`; only the nominal and L1 solves change.
+  planner.hae_planner.comfort_j_max=4.13 planner.hae_planner.comfort_a_min=-4.05` (also for `no_hae_planner` and
+  `async_hae_planner`) and name the run `off_hae_planner_c2.4_4.13_m4.05_nr`; only the nominal and L1 solves change
+  (for HAE-async its primary L0 / L1 solves and its ladder's nominal and L1 solves).
+- **Where the score is lost against PDM-Closed:** `~/nuplan-env/bin/python sim/nuplan_official/diagnose_vs_pdm.py
+  <our run> <PDM-Closed run>` recomputes each scenario's CLS from its metrics and reports, per metric, the CLS our
+  planner would gain with PDM-Closed's value, comfort failures by component and multiplier failures by scenario type.
 - **Viewer:** `sim/nuplan_official/nuboard.sh off_hae_planner_nr off_idm_planner_nr` opens nuBoard at
   http://localhost:5006 with the map, agents, the planned trajectory and the metrics frame by frame.
 - **Reading the scores:** the no-at-fault metric gives partial credit (one at-fault collision with a static

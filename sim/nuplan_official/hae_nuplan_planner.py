@@ -100,7 +100,7 @@ def _init_project(d0: float, escape_ms: float) -> None:
 
 
 _VARIANTS = ("hae", "async_hae", "no_hae", "ssc")
-_COMFORT_VARIANTS = ("hae", "no_hae")     # the classes that build their QP from QP_KW
+_COMFORT_VARIANTS = ("hae", "no_hae", "async_hae")
 
 
 def _planner_class(variant: str, qp_limits: Optional[dict] = None):
@@ -122,6 +122,8 @@ def _planner_class(variant: str, qp_limits: Optional[dict] = None):
         return cls
     limits = dict(qp_limits)
     a_min = limits.pop("a_min", None)     # a solve argument, not a QP constructor one
+    if variant == "async_hae":
+        return _async_comfort_class(cls, qp_limits, limits, a_min)
 
     def __init__(self, model, *args, **kwargs):
         cls.__init__(self, model, *args, **kwargs)
@@ -141,6 +143,38 @@ def _planner_class(variant: str, qp_limits: Optional[dict] = None):
 
     return type(cls.__name__ + "Comfort", (cls,), {"__init__": __init__, "COMFORT_LIMITS": dict(qp_limits),
                                                    "_solve_candidates": _solve_candidates})
+
+
+def _async_comfort_class(cls, qp_limits, limits, a_min):
+    """HAE-async with the comfort limits: its L0 / L1 fast solves run on a second QP
+    with the limits (same iteration cap, no backstop), L2 and L3 on the full QP, and
+    its off-loop ladder is HAE-sync's comfort variant with the same limits, so that
+    the levels it chooses are decided under the same nominal limits."""
+    from coupled_planner import make_qp, DirectCoupledOSQP
+
+    def __init__(self, model, *args, **kwargs):
+        cls.__init__(self, model, *args, **kwargs)
+        self.qp_comfort = make_qp(model, prepare_backstop=False, **limits)
+        if isinstance(self.qp_comfort, DirectCoupledOSQP):
+            self.qp_comfort.set_max_iter(cls.PRIMARY_ITERS)
+        else:
+            self.qp_comfort.osqp_max_iter = cls.PRIMARY_ITERS
+        oracle = self._oracle
+        self._oracle = _planner_class("hae", qp_limits)(model, oracle.v_des, sharp_aeb=oracle.sharp_aeb)
+
+    def _fast_solve(self, scn, X0_lon, t0, x6, mode, v_des):
+        if mode not in (0, 1):
+            return cls._fast_solve(self, scn, X0_lon, t0, x6, mode, v_des)
+        full, self.qp = self.qp, self.qp_comfort
+        try:
+            return cls._fast_solve(self, scn, X0_lon, t0, x6, mode, v_des)
+        finally:
+            self.qp = full
+
+    attrs = {"__init__": __init__, "COMFORT_LIMITS": dict(qp_limits), "_fast_solve": _fast_solve}
+    if a_min is not None:
+        attrs["NOMINAL_AMIN"] = float(a_min)
+    return type(cls.__name__ + "Comfort", (cls,), attrs)
 
 
 def _category(obj) -> str:
@@ -179,7 +213,10 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
     def __getstate__(self):
         """The simulation log pickles the planner; solver objects (OSQP, Clarabel)
         and map handles cannot be pickled and are not needed to read the log."""
-        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass", "_map_radius", "_iteration", "stats")
+        # every constructor setting must be kept: the devkit also pickles the planner
+        # to hand it to the Ray workers (a setting left out is silently lost there)
+        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass",
+                "_map_radius", "_iteration", "stats")
         return {k: v for k, v in self.__dict__.items() if k in keep}
 
     # ------------------------------------------------------------------ API
