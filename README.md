@@ -48,8 +48,8 @@ Headline tables: **[RESULTS.md](RESULTS.md)**; earlier and development tables: [
 | C++ implementation ([sim/latency](sim/latency/README.md)) | HAE-async in C++ (primary loop and escape ladder, backstop on Clarabel) agrees with Python on all 12,000 recorded cycles and, in closed loop on all 1,050 replay windows, gives the same collisions and faults; primary loop 1.25 ms per cycle at the median, 16.6 ms p99, 43 ms max on one laptop core (Python 7.4 / 36 / 90 ms); an opt-in iteration budget bounds the cycle. No embedded timing yet. |
 
 The 435-scenario scores above are on the Val14 scenario **types** taken from the mini logs. The full Val14 split
-(1,118 scenarios) is in [docs/nuplan.md](docs/nuplan.md#val14): baseline HAE-sync 73.94 / 73.97 CLS (non-reactive /
-reactive, out of 100) against PDM-Closed 92.84 / 92.13; the best profile (comfort limits, lateral shift,
+(1,118 scenarios) is in [docs/nuplan.md](docs/nuplan.md#val14): untuned HAE-sync 73.94 / 73.97 CLS (non-reactive /
+reactive, out of 100) against PDM-Closed 92.84 / 92.13; the tuned profile (comfort limits, lateral shift,
 heading margin, turn limit; developed as opt-in settings, now the default of the `hae_planner` configs) reaches 81.19 / 83.23. The profile was
 developed with repeated looks at Val14, so that is not an independent result. Tables: [RESULTS.md, section 10](RESULTS.md#10-full-val14-1118-scenarios) and the development studies in [section 11 of the archive](docs/results_archive.md).
 
@@ -173,7 +173,7 @@ and `profile_latency.py` exercise the earlier per-axis planners and are kept for
   line, turns skipped, idealized perception). The adapted devkit SimplePlanner and IDMPlanner use the same
   windows but are not official challenge scores.
 - **Official nuPlan results** in RESULTS.md use the Val14 scenario types of the mini logs; the full Val14 runs are in
-  [docs/nuplan.md](docs/nuplan.md#val14) and are not an independent test of the best profile. The interPlan comparison
+  [docs/nuplan.md](docs/nuplan.md#val14) and are not an independent test of the tuned profile. The interPlan comparison
   with same-protocol baselines is not yet run here.
 - **SSC** is a reimplementation of the planner's core, not the authors' full system.
 - **Timing** is measured on a laptop (Python, and C++ on one core); no embedded board has been measured. The

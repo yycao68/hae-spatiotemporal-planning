@@ -343,15 +343,15 @@ def interplan(out):
     out.append(table(["Paired difference", "Score change (95 % interval)", "Scenarios changed"], rows,
                      ["---", "---:", "---:"]) + "\n")
     out.append("HAE-sync has fewer at-fault scenarios than PDM-Closed (2 against 7) but far more drivable-area failures "
-               "(121 against 12); the score gap is mainly road compliance. These are the baseline settings, not the best "
-               "profile, and the best profile has not been run on interPlan.\n")
+               "(121 against 12); the score gap is mainly road compliance. These are the untuned settings, not the tuned "
+               "profile, and the tuned profile has not been run on interPlan.\n")
 
 
 def experiments(out):
     out.append("## 8. Opt-in experiments (off by default)\n")
     out.append("These ran on the official mini cohort (interPlan for the bypass) and are not part of the default planners. "
                "The acceleration and corner-reset trials fixed their decision rule and a held-out log split before the runs. "
-               "None was adopted. The options evaluated afterwards, some of which form the best profile, are in sections 10 and 11.\n")
+               "None was adopted. The options evaluated afterwards, some of which form the tuned profile, are in sections 10 and 11.\n")
     out.append(table(["Experiment", "Switch", "Outcome"], [
         ["Nominal acceleration cap 2.4 m/s^2 and/or rising speed reference", "`comfort_a_max`, `comfort_ref_rise`",
          "Cap only: +0.9 / +0.4 CLS points on 17 held-out logs, intervals include zero, held-out at-fault scenarios 7 -> 9 (NR) "
@@ -469,11 +469,11 @@ def arrow(before, after):
 
 # paired PDM-Closed minus baseline HAE-Sync intervals of the 2026-12-01 Val14 review (its run directory is not part of
 # this repository; val14_best_profile.json holds per-scenario scores but no log IDs to resample)
-VAL14_BASELINE_PAIRS = [("PDM-Closed - HAE-Sync (baseline)", "+18.90 [+16.59, +21.34]", "+18.15 [+16.00, +20.35]"),
-                        ("HAE-Async - HAE-Sync (baseline)", "-0.15 [-0.89, +0.61]", "-0.10 [-0.95, +0.72]")]
-VAL14_NAMES = {"PDM-Closed (earlier)": "PDM-Closed", "HAE-Sync default (earlier)": "HAE-Sync, baseline",
-               "HAE-Async default": "HAE-Async, baseline", "HAE-Sync best": "HAE-Sync, best profile",
-               "HAE-Async best": "HAE-Async, best profile", "No HAE best": "No HAE, best profile"}
+VAL14_BASELINE_PAIRS = [("PDM-Closed - HAE-Sync (untuned)", "+18.90 [+16.59, +21.34]", "+18.15 [+16.00, +20.35]"),
+                        ("HAE-Async - HAE-Sync (untuned)", "-0.15 [-0.89, +0.61]", "-0.10 [-0.95, +0.72]")]
+VAL14_NAMES = {"PDM-Closed (earlier)": "PDM-Closed", "HAE-Sync default (earlier)": "HAE-Sync, untuned",
+               "HAE-Async default": "HAE-Async, untuned", "HAE-Sync best": "HAE-Sync, tuned profile",
+               "HAE-Async best": "HAE-Async, tuned profile", "No HAE best": "No HAE, tuned profile"}
 VAL14_METRICS = [("road", "drivable area"), ("making", "making progress"), ("ttc", "TTC"), ("comfort", "comfort"),
                  ("speed", "speed limit"), ("direction", "direction"), ("nofault", "no-at-fault"), ("progress", "route progress")]
 
@@ -498,7 +498,7 @@ def val14(out):
     out.append("### HAE-Sync with cumulative opt-in settings\n")
     base = {m: best["modes"][m]["planners"]["HAE-Sync default (earlier)"] for m in modes}
     pdm = {m: best["modes"][m]["planners"]["PDM-Closed (earlier)"] for m in modes}
-    rows = [["Baseline", both(*(f"{base[m]['cls']:.2f}" for m in modes)), "-",
+    rows = [["Untuned", both(*(f"{base[m]['cls']:.2f}" for m in modes)), "-",
              both(*(base[m]["road_failures"] for m in modes)), both(*(base[m]["at_fault_cases"] for m in modes)),
              both(*(f"{pdm[m]['cls'] - base[m]['cls']:.2f}" for m in modes))]]
 
@@ -515,20 +515,20 @@ def val14(out):
     step("+ `turn_limit`", {m: tm[m]["tl50"]["cls"] for m in modes},
          {m: (tm[m]["tl50"]["delta_vs_shift50"], tm[m]["tl50"]["delta_vs_shift50_ci95"]) for m in modes},
          {m: tm[m]["tl50"]["road_failures"] for m in modes}, {m: tm[m]["tl50"]["at_fault_cases"] for m in modes})
-    step("+ `heading_extent` (best profile)", {m: tm[m]["het50"]["cls"] for m in modes},
+    step("+ `heading_extent` (tuned profile)", {m: tm[m]["het50"]["cls"] for m in modes},
          {m: (tm[m]["het50_vs_tl50"]["delta"], tm[m]["het50_vs_tl50"]["ci95"]) for m in modes},
          {m: tm[m]["het50"]["road_failures"] for m in modes}, {m: tm[m]["het50"]["at_fault_cases"] for m in modes})
     out.append(table(["HAE-Sync setting", "CLS NR / R", "Change from the row above, NR / R (95 % interval)",
                       "Road failures NR / R", "At-fault scenarios NR / R", "Gap to PDM-Closed NR / R"], rows) + "\n")
     cb = shift["callback_replan_ms_p50_p99_n_logs"]
-    out.append(f"The best profile is `{', '.join(best['profile'])}`. It is the default of `hae_planner`, "
-               "`async_hae_planner` and `no_hae_planner`; the `*_baseline` configs hold the earlier settings. Replanning "
+    out.append(f"The tuned profile is `{', '.join(best['profile'])}`. It is the default of `hae_planner`, "
+               "`async_hae_planner` and `no_hae_planner`; the `*_baseline` configs hold the untuned settings. Replanning "
                f"callback of the lateral-shift run ({cb['nr'][2]:,} callbacks per mode): p50 / p99 {cb['nr'][0]:.1f} / "
-               f"{cb['nr'][1]:.0f} ms NR, {cb['r'][0]:.1f} / {cb['r'][1]:.0f} ms R. Baseline and comfort runs: "
-               + "; ".join(f"{k.replace('control', 'baseline').replace('_nr', ' NR').replace('_r', ' R')} {v[0]:.1f} / {v[1]:.0f} ms"
+               f"{cb['nr'][1]:.0f} ms NR, {cb['r'][0]:.1f} / {cb['r'][1]:.0f} ms R. Untuned and comfort runs: "
+               + "; ".join(f"{k.replace('control', 'untuned').replace('_nr', ' NR').replace('_r', ' R')} {v[0]:.1f} / {v[1]:.0f} ms"
                            for k, v in comfort["callback_ms_p50_p99"].items())
                + ".\n")
-    out.append("### All schedules and the ablation, baseline and best profile\n")
+    out.append("### All schedules and the ablation, untuned and tuned profile\n")
     rows = []
     for key in VAL14_NAMES:
         p = {m: best["modes"][m]["planners"][key] for m in modes}
@@ -545,10 +545,10 @@ def val14(out):
     out.append("Paired differences in CLS points (95 % interval):\n")
     pairs = {m: best["modes"][m]["pairs"] for m in modes}
     rows = [list(r) for r in VAL14_BASELINE_PAIRS]
-    rows += [[n.replace("default", "baseline"), ci(pairs["nr"][n]["delta"], pairs["nr"][n]["ci95"]),
+    rows += [[n.replace("default", "untuned").replace("best", "tuned"), ci(pairs["nr"][n]["delta"], pairs["nr"][n]["ci95"]),
               ci(pairs["r"][n]["delta"], pairs["r"][n]["ci95"])] for n in pairs["nr"]]
     out.append(table(["Difference", "NR", "R"], rows, ["---", "---:", "---:"]) + "\n")
-    out.append("With the best profile the recovery levels make no measurable difference in non-reactive traffic and help in "
+    out.append("With the tuned profile the recovery levels make no measurable difference in non-reactive traffic and help in "
                "reactive traffic (fewer at-fault scenarios) at the cost of more no-progress scenarios; the two schedules are "
                "not separable. Tuning and confirmation of the lateral shift (mini logs, then 96 Singapore drives):\n")
     tune = shift["tuning_and_confirmation"]
@@ -567,15 +567,15 @@ def val14_cutin(out):
     src = d["source"]
     out.append("### Cut-in margin and tracker check on Val14\n")
     out.append(f"Source: `val14_cutin_relax.json` (`{src['run']}`, source `{src['source_revision']}`), built by "
-               "`sim/nuplan_official/val14_paired.py`. Four runs on one frozen source and the devkit LQR tracker: the best "
-               "profile (control) and the best profile with `cutin_relax=0.5`, each with non-reactive and reactive agents. "
-               "The control was rerun on this source. `archived best` is the earlier best-profile run of the table above, "
+               "`sim/nuplan_official/val14_paired.py`. Four runs on one frozen source and the devkit LQR tracker: the tuned "
+               "profile (control) and the tuned profile with `cutin_relax=0.5`, each with non-reactive and reactive agents. "
+               "The control was rerun on this source. `archived tuned` is the earlier tuned-profile run of the table above, "
                "which used the project's `AEBReleaseTracker`; the merged `run_official.sh` now defaults to the devkit LQR "
                "tracker (`AEB_TRACKER=1` restores the earlier one). "
                f"{src['caveat']}\n")
     rows = []
     for label, key in (("`cutin_relax=0.5` against the control", "cutin_relax"),
-                       ("Control (LQR) against archived best (AEBReleaseTracker)", "tracker")):
+                       ("Control (LQR) against archived tuned (AEBReleaseTracker)", "tracker")):
         cells = []
         for mode in ("nr", "r"):
             p = d["pairs"][f"{key}_{mode}"]
@@ -592,7 +592,7 @@ def val14_cutin(out):
     arms = d["arms"]
     out.append("CLS of the four runs: control " + " / ".join(f"{arms['control_' + m]['cls']:.2f}" for m in ("nr", "r"))
                + ", `cutin_relax` " + " / ".join(f"{arms['cutin_relax_' + m]['cls']:.2f}" for m in ("nr", "r"))
-               + ", archived best " + " / ".join(f"{arms['archived_best_' + m]['cls']:.2f}" for m in ("nr", "r"))
+               + ", archived tuned " + " / ".join(f"{arms['archived_best_' + m]['cls']:.2f}" for m in ("nr", "r"))
                + ". `cutin_relax` changes about 3-4 % of the scenarios and its interval includes zero in both modes, "
                "so it stays off by default; the swap of tracker changes more scenarios and moves the mean by about "
                "-0.15 to -0.18 points, also within the interval.\n")
@@ -753,7 +753,7 @@ def development(out):
     out.append("Source: `mini_option_screens.json`, built by `sim/nuplan_official/mini_option_screens.py` from the per-case "
                f"results of the development runs (run directories and manifest hashes are in the file). {ms['design']} The base "
                "arm is the profile in force when the option was screened: `sh50` is comfort + lateral shift, `tl` adds "
-               "`turn_limit`, `het` is the best profile. Cells give the CLS change with its interval and the counts of new "
+               "`turn_limit`, `het` is the tuned profile. Cells give the CLS change with its interval and the counts of new "
                "road failures, new / lost at-fault scenarios and new no-progress scenarios. Only the turn-limit and "
                "heading-margin rows led to the Val14 runs of section 10; none of the other options was adopted.\n")
     groups = [("Turn limit and heading margin", ["turn_limit", "turn_limit_v2", "heading_extent_ramp", "heading_with_turn_limit",
@@ -815,8 +815,8 @@ def main():
            "IDMPlanner runs, which come from an earlier run of the same protocol; a complete rerun on `rerun-2026-11-29`, these two "
            "planners included, reproduced every non-timing number, and the golden regression of the current defaults "
            "matches it. Sections 7 and 8 were run separately on another host. Sections 10 and 11 come from later nuPlan runs "
-           "(December 2026, runs named in each archive) and describe the best profile that is now the default of the "
-           "`hae_planner` configs; sections 1-9 were produced with the `*_baseline` settings. Timings vary with the host and its load.\n",
+           "(December 2026, runs named in each archive) and describe the tuned profile that is now the default of the "
+           "`hae_planner` configs; sections 1-9 were produced with the untuned (`*_baseline`) settings. Timings vary with the host and its load.\n",
            "Names: **HAE** is the four-level recovery ladder. **HAE-sync** is the coupled QP with the ladder run inside "
            "the control loop (`CoupledSingleStageHAE`, key `hae`, nuPlan planner `hae_planner`); **HAE-async** runs the same "
            "ladder off the loop (`CoupledAsyncHAE`, `async_hae`, `async_hae_planner`); **Coupled, no HAE** is the same QP "

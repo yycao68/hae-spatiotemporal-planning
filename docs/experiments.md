@@ -134,7 +134,7 @@ complete C++ planner then runs in closed loop in the replay (all 64 logs) next t
 
 ## Not evaluated
 
-An independent Val14 test of the best profile (the profile was developed with repeated looks at Val14, see
+An independent Val14 test of the tuned profile (the profile was developed with repeated looks at Val14, see
 [nuplan.md](nuplan.md#val14)), learning-based planners, the original EPSILON/SSC code, other integrated planners (for example
 Frenetix), embedded timing, and hardware. A C++ implementation of HAE-async (primary loop and escape ladder), checked
 cycle by cycle and in closed loop against the Python planner, is timed on a laptop in

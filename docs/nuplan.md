@@ -155,26 +155,26 @@ The complete tables (metric means, paired intervals, per-planner counts) are gen
 [RESULTS.md, section 10](../RESULTS.md#10-full-val14-1118-scenarios); the development studies behind the settings
 are in [section 11 of the archive](results_archive.md#11-development-studies-behind-the-val14-profile-mini-singapore-interplan).
 
-With the baseline settings, PDM-Closed leads HAE-Sync by 18.90 / 18.15 points (paired log-bootstrap 95 % intervals
+With the untuned settings, PDM-Closed leads HAE-Sync by 18.90 / 18.15 points (paired log-bootstrap 95 % intervals
 [16.59, 21.34] and [16.00, 20.35]); HAE-Async minus HAE-Sync is -0.15 [-0.89, 0.61] / -0.10 [-0.95, 0.72]. Road
 compliance is the largest contributor to the gap in both modes. The opt-in settings of the next table were developed
 afterwards, each run against the preceding one:
 
 | HAE-Sync setting (cumulative) | NR CLS | R CLS | Gap to PDM-Closed (NR / R) |
 |---|---:|---:|---:|
-| Baseline | 73.94 | 73.97 | 18.90 / 18.15 |
+| Untuned | 73.94 | 73.97 | 18.90 / 18.15 |
 | + comfort limits | 76.63 | 77.01 | 16.21 / 15.12 |
 | + lateral shift | 78.00 | 78.64 | 14.85 / 13.49 |
 | + `turn_limit` | 80.79 | 81.96 | 12.06 / 10.17 |
-| + `heading_extent` (best profile) | 81.19 | 83.23 | 11.65 / 8.90 |
+| + `heading_extent` (tuned profile) | 81.19 | 83.23 | 11.65 / 8.90 |
 
 | Planner | NR CLS | R CLS | Road failures NR / R | At-fault scenarios NR / R | No-progress NR / R |
 |---|---:|---:|---:|---:|---:|
 | PDM-Closed | 92.84 | 92.13 | 4 / 6 | 23 / 26 | 10 / 10 |
-| HAE-Sync, best profile | 81.19 | 83.23 | 55 / 51 | 74 / 41 | 30 / 36 |
-| HAE-Async, best profile | 80.82 | 82.73 | 51 / 49 | 83 / 48 | 32 / 37 |
-| No HAE, best profile | 81.32 | 81.85 | 50 / 59 | 88 / 78 | 20 / 17 |
-| HAE-Async, baseline | 73.80 | 73.88 | 114 / 125 | 98 / 83 | 27 / 27 |
+| HAE-Sync, tuned profile | 81.19 | 83.23 | 55 / 51 | 74 / 41 | 30 / 36 |
+| HAE-Async, tuned profile | 80.82 | 82.73 | 51 / 49 | 83 / 48 | 32 / 37 |
+| No HAE, tuned profile | 81.32 | 81.85 | 50 / 59 | 88 / 78 | 20 / 17 |
+| HAE-Async, untuned | 73.80 | 73.88 | 114 / 125 | 98 / 83 | 27 / 27 |
 
 HAE-Async gains +7.02 [+5.32, +8.72] / +8.86 [+7.03, +10.72] from the profile and differs from HAE-Sync by
 -0.37 [-1.20, +0.46] / -0.50 [-1.26, +0.30]. HAE-Sync minus No HAE is -0.13 [-1.48, +1.26] (NR) and +1.38
@@ -185,22 +185,22 @@ and a lower comfort pass rate (0.854 against 0.938). Per-scenario outcomes are a
 
 Tracker: the runs above used the project's `AEBReleaseTracker` (the old `run_official.sh` default). The merged
 `run_official.sh` uses the devkit LQR tracker unless `AEB_TRACKER=1` is set, so set it to reproduce these numbers. A rerun of
-the best profile with the LQR tracker scored 81.02 / 83.08 (-0.18 / -0.15 points, intervals include zero;
+the tuned profile with the LQR tracker scored 81.02 / 83.08 (-0.18 / -0.15 points, intervals include zero;
 [RESULTS.md, section 10](../RESULTS.md#10-full-val14-1118-scenarios)). `cutin_relax=0.5` changed +0.06 / +0.04 points on the same
 source (intervals include zero) and stays off.
 
 Caveat: Val14 was examined ten times while these settings were developed, so none of these rows is an independent
 holdout. The settings were chosen on the mini logs, on Singapore training drives and on a development split of
-Val14-disjoint mini logs first. The best profile (`comfort_a_max=2.2`, `comfort_j_max=3.8`, `comfort_a_min=-3.8`,
+Val14-disjoint mini logs first. The tuned profile (`comfort_a_max=2.2`, `comfort_j_max=3.8`, `comfort_a_min=-3.8`,
 `yaw_rate_max=0.85`, `comfort_w_j=0.6`, `lateral_shift=true`, `shift_tracking=0.5`, `heading_extent=true`,
 `turn_limit=true`) is now the default of `hae_planner`, `async_hae_planner` and `no_hae_planner`; the previous settings
-are kept as `hae_planner_baseline`, `async_hae_planner_baseline` and `no_hae_planner_baseline`, and every result in
+(called untuned; this profile is called tuned) are kept as `hae_planner_baseline`, `async_hae_planner_baseline` and `no_hae_planner_baseline`, and every result in
 [RESULTS.md](../RESULTS.md) was produced with those (the Val14 option rows with the listed options switched on). The Python constructors keep their old defaults.
 
 ## Opt-in experiments
 
 The experiments below are off in the `*_baseline` configs; the first group of
-options of the table is on in the best profile of the [Val14 section](#val14). Outcomes are
+options of the table is on in the tuned profile of the [Val14 section](#val14). Outcomes are
 summarized in [RESULTS.md, section 8](../RESULTS.md#8-opt-in-experiments-off-by-default). Each trial script
 freezes its configuration, source digest, scenario IDs and log split in a manifest before running; use a new
 output directory for every run.
@@ -213,10 +213,10 @@ output directory for every run.
 | Release positive drive at braking onset | `AEB_TRACKER=1` for `run_official.sh` (our planners only); `DecoupledBaseline(model, release_on_detection=True)` | `python -m nuplan_official.onset_trial --source-root <matrix> --root <dir>` |
 | Hard first-step braking in a confirmed AEB QP | `planner.hae_planner.sharp_aeb=true`; `CoupledSingleStageHAE(model, sharp_aeb=True)` | `python -m nuplan_official.onset_trial --compare-sharp ...`, `python -m nuplan_official.aeb_distance_audit ...` |
 | Static-obstacle bypass | `planner.hae_planner.static_bypass=true` (also `ssc_planner`) | `run_interplan.sh` with the override |
-| Own-lane lateral target moved away from a close drivable-area edge | `lateral_shift`, `shift_tracking` | `run_official.sh` with the override (in the best profile) |
-| Lane-clearance checks widened by the body's lateral extent from the heading error | `heading_extent` (`shift_heading` for the shift target) | same (`heading_extent` is in the best profile) |
-| Speed and acceleration cap in and before turns (curvature >= 0.03 1/m) | `turn_limit`, `curve_a_lat` | same (`turn_limit` is in the best profile) |
-| nuPlan-aligned comfort limits and jerk weight | `comfort_a_max`, `comfort_j_max`, `comfort_a_min`, `comfort_w_j`, `yaw_rate_max` | same (in the best profile; HAE-Async takes them too) |
+| Own-lane lateral target moved away from a close drivable-area edge | `lateral_shift`, `shift_tracking` | `run_official.sh` with the override (in the tuned profile) |
+| Lane-clearance checks widened by the body's lateral extent from the heading error | `heading_extent` (`shift_heading` for the shift target) | same (`heading_extent` is in the tuned profile) |
+| Speed and acceleration cap in and before turns (curvature >= 0.03 1/m) | `turn_limit`, `curve_a_lat` | same (`turn_limit` is in the tuned profile) |
+| nuPlan-aligned comfort limits and jerk weight | `comfort_a_max`, `comfort_j_max`, `comfort_a_min`, `comfort_w_j`, `yaw_rate_max` | same (in the tuned profile; HAE-Async takes them too) |
 | Safe front / rear / left / right distances | `front_tau`, `rear_tau`, `lat_gap`, `lat_tau` | same |
 | Lateral-speed cost, yaw-aware drivable rows, adjacent-lane tolerance | `comfort_w_ld`, `drivable_rows` + `rows_yaw`, `adjacent_tol` | same |
 | Predicted yaw error in the heading margins; L4 / fallback braking shaped for the LQR tracker | `yaw_ff`, `curv_ff`; `brake_inversion` | same |
