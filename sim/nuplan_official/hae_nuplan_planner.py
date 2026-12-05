@@ -84,6 +84,9 @@ B_CURVE = 2.0         # m/s^2: comfortable deceleration that anticipates a curve
 CURVE_LOOKAHEAD = 80.0  # m
 V_DES_MIN, V_DES_MAX = 5.0, 22.0
 TURN_KAPPA, TURN_LOOK = 0.03, 15.0   # 1/m (radius 33 m), m ahead: turn_limit applies in and this far before a part of the route at least this curved
+COAST_A_MAX = 0.1   # [m/s^2] lift-off: twice the QP's SOLVE_MARGIN, since a smaller bound makes the tightened row negative
+NEIGHBOUR_MIN_V, NEIGHBOUR_LAT = 2.0, 5.5          # [m/s, m] moving, within 1.5 lanes of the ego
+NEIGHBOUR_DPSI = (np.radians(10.), np.radians(90.))   # heading difference of a vehicle steering towards the ego lane
 TURN_A_LAT, TURN_A_MAX = 2.0, 1.0    # m/s^2: lateral acceleration of the turn speed limit, longitudinal acceleration cap
 FALLBACK_DECEL = 4.0  # m/s^2 of the braking plan after a planner exception
 TRACKER_GAIN, TRACKER_LOOK = 10. / 11., 1.0   # nuPlan LQR: accel = -gain (v - v_ref(t + look)), from q=10, r=1, 10 x 0.1 s
@@ -252,7 +255,9 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                  rear_tau: Optional[float] = None, lat_gap: Optional[float] = None, lat_tau: Optional[float] = None,
                  comfort_w_ld: Optional[float] = None, rows_yaw: Optional[float] = None, adjacent_tol: Optional[float] = None,
                  yaw_ff: Optional[float] = None, curv_ff: Optional[float] = None,
-                 brake_inversion: Optional[float] = None):
+                 brake_inversion: Optional[float] = None, cutin_relax: Optional[float] = None,
+                 cutin_coast: bool = False, cutin_gain: Optional[float] = None,
+                 cutin_anticipate: Optional[float] = None):
         super().__init__(map_radius)
         if variant not in _VARIANTS:
             raise ValueError(f"variant must be one of {_VARIANTS}, got {variant!r}")
@@ -264,14 +269,14 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         self._static_bypass = static_bypass
         if variant not in _COMFORT_VARIANTS and (drivable_rows or lateral_shift or heading_extent or shift_heading or turn_limit or any(value is not None for value in
                 (comfort_a_max, comfort_j_max, comfort_a_min, comfort_ref_rise, comfort_w_j, yaw_rate_max, ttc_tau, curve_a_lat,
-                 front_tau, rear_tau, lat_gap, lat_tau, comfort_w_ld, rows_yaw, adjacent_tol, yaw_ff, curv_ff, brake_inversion))):
+                 front_tau, rear_tau, lat_gap, lat_tau, comfort_w_ld, rows_yaw, adjacent_tol, yaw_ff, curv_ff, brake_inversion, cutin_relax, cutin_gain, cutin_anticipate))):
             raise ValueError(f"comfort limits, drivable rows and the TTC margin are implemented for {_COMFORT_VARIANTS}, not {variant!r}")
         if not (np.isfinite(shift_tracking) and 0. <= shift_tracking <= 1.5):
             raise ValueError(f"shift_tracking must be within [0, 1.5] m, got {shift_tracking!r}")
         for name, value in (("comfort_w_j", comfort_w_j), ("yaw_rate_max", yaw_rate_max), ("ttc_tau", ttc_tau), ("curve_a_lat", curve_a_lat),
                             ("front_tau", front_tau), ("rear_tau", rear_tau), ("lat_gap", lat_gap), ("lat_tau", lat_tau),
                             ("comfort_w_ld", comfort_w_ld), ("rows_yaw", rows_yaw), ("adjacent_tol", adjacent_tol),
-                            ("yaw_ff", yaw_ff), ("curv_ff", curv_ff)):
+                            ("yaw_ff", yaw_ff), ("curv_ff", curv_ff), ("cutin_relax", cutin_relax), ("cutin_gain", cutin_gain), ("cutin_anticipate", cutin_anticipate)):
             if value is not None and not (np.isfinite(value) and value > 0.):
                 raise ValueError(f"{name} must be positive and finite, got {value!r}")
         if not all(isinstance(flag, bool) for flag in (drivable_rows, lateral_shift, heading_extent, shift_heading, turn_limit)):
@@ -300,6 +305,18 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         if (lat_gap is not None or lat_tau is not None) and not any(
                 value is not None for value in (comfort_a_max, comfort_j_max, comfort_a_min, comfort_ref_rise, comfort_w_j, comfort_w_ld)):
             raise ValueError("the lateral safe distance bounds the nominal QP only, so it needs a comfort limit")
+        if cutin_relax is not None and cutin_relax > 3.:
+            raise ValueError(f"cutin_relax is a distance beyond contact within (0, 3] m, got {cutin_relax!r}")
+        self._cutin_relax = None if cutin_relax is None else float(cutin_relax)
+        if not isinstance(cutin_coast, bool) or (cutin_coast and cutin_relax is None):
+            raise ValueError("cutin_coast must be boolean and needs cutin_relax")
+        self._cutin_coast = cutin_coast
+        if cutin_gain is not None and (cutin_relax is None or cutin_gain > 5.):
+            raise ValueError("cutin_gain is a time within (0, 5] s and needs cutin_relax")
+        self._cutin_gain = None if cutin_gain is None else float(cutin_gain)
+        if cutin_anticipate is not None and (not cutin_coast or cutin_anticipate > 40.):
+            raise ValueError("cutin_anticipate is a distance within (0, 40] m and needs cutin_coast")
+        self._cutin_anticipate = None if cutin_anticipate is None else float(cutin_anticipate)
         self._front_tau, self._rear_tau = (None if v is None else float(v) for v in (front_tau, rear_tau))
         self._lat_gap, self._lat_tau = (None if v is None else float(v) for v in (lat_gap, lat_tau))
         self._variant = PlannerVariant(variant).value
@@ -319,7 +336,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         # to hand it to the Ray workers (a setting left out is silently lost there)
         keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass", "_map_radius", "_iteration", "stats",
                 "_drivable_rows", "_ttc_tau", "_yaw_rate_max", "_lateral_shift", "_shift_tracking", "_heading_extent", "_shift_heading", "_curve_a_lat", "_turn_limit",
-                "_front_tau", "_rear_tau", "_lat_gap", "_lat_tau", "_rows_yaw", "_adjacent_tol", "_yaw_ff", "_ff_rate", "_curv_ff", "_curv_rate", "_brake_inversion")
+                "_front_tau", "_rear_tau", "_lat_gap", "_lat_tau", "_rows_yaw", "_adjacent_tol", "_yaw_ff", "_ff_rate", "_curv_ff", "_curv_rate", "_cutin_relax", "_cutin_coast", "_cutin_gain", "_cutin_anticipate", "_brake_inversion")
         return {k: v for k, v in self.__dict__.items() if k in keep}
 
     # ------------------------------------------------------------------ API
@@ -625,9 +642,35 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         kappa = float(np.max(np.abs(self._kappa[m]))) if np.any(m) else 0.0
         return kappa if kappa >= TURN_KAPPA else 0.0
 
-    def _accel_cap(self, X_lon, model):
-        """Longitudinal acceleration cap of the nominal QP in or just before a turn, None elsewhere."""
-        return TURN_A_MAX if self._turn_curvature(float(X_lon[0])) else None
+    def _lift_off(self, scn, t_now, X_lon, ego_l):
+        """True while a leader at least as fast as the ego is inside the full longitudinal margin in the ego's lane: the
+        ego then only lifts off the throttle (no acceleration) and the faster vehicle opens the gap by itself."""
+        s0, v0, lane = float(X_lon[0]), float(X_lon[1]), scenarios.nearest_lane(ego_l)
+        for ob in scn.obstacles:
+            if getattr(ob, "all_lanes", False):
+                continue
+            s_o, l_o, v_o = ob.state(t_now)
+            gap = s_o - s0
+            if 0. <= gap < scenarios.LON_MARGIN and v_o >= v0 and scenarios.ob_in_lanes(ob, l_o, {lane}):
+                return True
+            # a vehicle in a neighbouring lane that is steering towards the ego lane (10-90 deg off the ego direction,
+            # closing laterally; a few degrees are lane noise) may cut in later: give the distance early
+            if (self._cutin_anticipate and 0. <= gap < self._cutin_anticipate and v_o >= NEIGHBOUR_MIN_V
+                    and NEIGHBOUR_DPSI[0] <= abs(getattr(ob, "dpsi", 0.)) < NEIGHBOUR_DPSI[1]
+                    and not scenarios.ob_in_lanes(ob, l_o, {lane}) and abs(l_o - ego_l) < NEIGHBOUR_LAT
+                    and abs(ob.state(t_now + 1.)[1] - ego_l) < abs(l_o - ego_l)):
+                return True
+        return False
+
+    def _accel_cap(self, X_lon, model, scn=None, t_now=0., ego_l=0.):
+        """Longitudinal acceleration cap of the nominal QP: the turn cap in or just before a turn, COAST_A_MAX while a faster
+        leader is inside the margin (cutin_coast); None elsewhere."""
+        caps = []
+        if self._turn_limit and self._turn_curvature(float(X_lon[0])):
+            caps.append(TURN_A_MAX)
+        if self._cutin_coast and scn is not None and self._lift_off(scn, t_now, X_lon, ego_l):
+            caps.append(COAST_A_MAX)
+        return min(caps) if caps else None
 
     def _v_curve(self, s_ego: float) -> float:
         """Curvature speed limit of the reference line ahead, as a map layer would
@@ -711,12 +754,14 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         scn.curvature = R.curvature_function(self._ref, self._sgn)   # centripetal term of the budget
         scn.ttc_tau = self._ttc_tau
         scn.front_tau, scn.rear_tau = self._front_tau, self._rear_tau
+        scn.cutin_relax, scn.cutin_gain = self._cutin_relax, self._cutin_gain
         if self._lat_gap is not None or self._lat_tau is not None:
             ego_l0 = float(X_lat[0])
             scn.safe_rows = lambda x, m, rows: scenarios.lateral_safe_rows(
                 scn, t_now, float(x[0]), ego_l0, float(x[1]), m, rows, (self._lat_gap or 0.) + (self._lat_tau or 0.) * max(float(x[1]), 0.))
-        if self._turn_limit:
-            scn.accel_cap = self._accel_cap
+        if self._turn_limit or self._cutin_coast:
+            ego_l_now = float(X_lat[0])
+            scn.accel_cap = lambda x, m: self._accel_cap(x, m, scn, t_now, ego_l_now)
         if self._rows is not None:
             scn.road_rows = self._road_rows
         if self._shift is not None:

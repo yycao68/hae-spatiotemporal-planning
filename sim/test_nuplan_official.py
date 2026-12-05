@@ -1818,6 +1818,29 @@ class AlignedProfile(unittest.TestCase):
         line.front_tau = 1.
         np.testing.assert_allclose(base, scenarios.build_homotopy(line, 0., 0., 0., model, current_lane=0.).s_ub)
 
+    def test_cutin_relax_keeps_the_current_gap_of_a_vehicle_that_is_not_closing(self):
+        import scenarios
+        model = TripleIntegrator(N=40, dt=0.2)
+
+        def bound(ego_v, lead_v, gap, relax):
+            scn = scenarios.Scenario('t', 0., ego_v, [scenarios.Obstacle(s0=gap, v=lead_v, lane0=0.)])
+            scn.cutin_relax = relax
+            return scenarios.build_homotopy(scn, 0., 0., 0., model, current_lane=0.).s_ub
+
+        buffer = 0.5
+        coast = 10. * model.dt * np.arange(1, model.N + 1)              # the ego keeps its speed
+        plain, relaxed = bound(10., 12., 5.5, None), bound(10., 12., 5.5, buffer)
+        self.assertLess(plain[0], coast[0])                             # a faster cut-in at 5.5 m forced the ego to brake
+        self.assertTrue(np.all(relaxed >= coast - 1e-9))                # relaxed: coasting is inside the corridor
+        np.testing.assert_allclose(relaxed - plain, scenarios.LON_MARGIN - 5.5, atol=1e-9)   # the margin shrank to the gap
+        np.testing.assert_allclose(bound(10., 10., 5.5, buffer), coast, atol=1e-9)           # equal speed: the gap is kept
+        np.testing.assert_allclose(bound(10., 12., 20., buffer), bound(10., 12., 20., None))  # far enough: unchanged
+        np.testing.assert_allclose(bound(10., 8., 5.5, buffer), bound(10., 8., 5.5, None))    # slower, closing: unchanged
+        close = bound(10., 12., 3., buffer)                              # nearer than contact + buffer: floor applies
+        self.assertAlmostEqual(close[0], 3. + 12. * model.dt - (scenarios.LON_HALF + buffer))
+        scn = scenarios.Scenario('t', 0., 10., [scenarios.Obstacle(s0=5.5, v=12., lane0=0.)])   # no cutin_relax set
+        np.testing.assert_allclose(scenarios.build_homotopy(scn, 0., 0., 0., model, current_lane=0.).s_ub, plain)
+
     def test_rear_time_gap_follows_the_closing_speed_of_a_follower(self):
         import scenarios
         model = TripleIntegrator(N=40, dt=0.2)
@@ -1945,6 +1968,104 @@ class AlignedProfile(unittest.TestCase):
         nominal = wrapper._planner_class('hae', {'w_ld': 1.})(TripleIntegrator(N=40, dt=0.2))
         self.assertEqual(nominal.qp_comfort.Pd[6 * 1 + 4], 2.)
         self.assertEqual(nominal.qp.Pd[6 * 1 + 4], 0.)                                   # the escape QP is unchanged
+
+    def test_cutin_anticipate_lifts_off_for_a_neighbouring_lane_vehicle_that_may_cut_in(self):
+        import scenarios
+        p = wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, cutin_relax=.5, cutin_coast=True, cutin_anticipate=12.)
+        self.assertEqual(p.__getstate__()['_cutin_anticipate'], 12.)
+
+        class Neighbour:                                                  # constant-velocity vehicle with a lateral drift
+            half_w = 1.0
+
+            def __init__(self, gap, speed, lane, drift, dpsi):
+                self.gap, self.speed, self.lane, self.drift, self.dpsi = gap, speed, lane, drift, dpsi
+
+            def state(self, t):
+                return self.gap + self.speed * t, self.lane + self.drift * t, self.speed
+
+        def cap(gap, lead_v=8., lane=-3.5, dpsi=np.radians(20.), drift=1.5, ego_v=10.):
+            scn = scenarios.Scenario('t', 0., ego_v, [Neighbour(gap, lead_v, lane, drift, dpsi)])
+            return p._accel_cap([0., ego_v, 0.], None, scn, 0., 0.)
+
+        self.assertEqual(cap(10.), wrapper.COAST_A_MAX)                                   # 20 deg towards the ego lane, 10 m ahead: lift off
+        self.assertEqual(cap(10., lead_v=12.), wrapper.COAST_A_MAX)
+        self.assertEqual(cap(10., dpsi=np.radians(80.)), wrapper.COAST_A_MAX)
+        self.assertIsNone(cap(10., dpsi=np.radians(5.)))                 # a few degrees are lane noise, not a cut-in
+        self.assertIsNone(cap(10., dpsi=0.))
+        self.assertIsNone(cap(10., drift=-1.5))                          # steering away from the ego lane
+        self.assertIsNone(cap(14.))                                      # beyond the window
+        self.assertIsNone(cap(-3.))                                      # behind the ego
+        self.assertIsNone(cap(10., dpsi=np.radians(100.)))               # oncoming or crossing
+        self.assertIsNone(cap(10., lead_v=0.5))                          # parked or walking
+        self.assertIsNone(cap(10., lane=-9.))                            # two lanes away
+        plain = wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, cutin_relax=.5, cutin_coast=True)
+        scn = scenarios.Scenario('t', 0., 10., [Neighbour(10., 8., -3.5, 1.5, np.radians(20.))])
+        self.assertIsNone(plain._accel_cap([0., 10., 0.], None, scn, 0., 0.))
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, cutin_relax=.5, cutin_anticipate=12.)   # needs coast
+
+    def test_cutin_gain_shrinks_the_margin_in_proportion_to_the_relative_speed(self):
+        import scenarios
+        model = TripleIntegrator(N=40, dt=0.2)
+
+        def first_bound(lead_v, gain, gap=8., ego_v=10.):
+            scn = scenarios.Scenario('t', 0., ego_v, [scenarios.Obstacle(s0=gap, v=lead_v, lane0=0.)])
+            scn.cutin_relax, scn.cutin_gain = 0.5, gain
+            return scenarios.build_homotopy(scn, 0., 0., 0., model, current_lane=0.).s_ub[0]
+
+        step = lambda lead_v: lead_v * model.dt
+        floor = scenarios.LON_HALF + 0.5
+        self.assertAlmostEqual(first_bound(11., 1.), 8. + step(11.) - (scenarios.LON_MARGIN - 1. * 1.))   # 1 m/s faster, 1 s
+        self.assertAlmostEqual(first_bound(10.5, 1.), 8. + step(10.5) - (scenarios.LON_MARGIN - .5))     # proportional
+        self.assertAlmostEqual(first_bound(12., 1.), 8. + step(12.) - floor)                              # 2 m/s: already at the floor
+        self.assertAlmostEqual(first_bound(20., 1.), 8. + step(20.) - floor)                              # clamped at contact + buffer
+        self.assertAlmostEqual(first_bound(9., 1.), 8. + step(9.) - scenarios.LON_MARGIN)                 # closing: unchanged
+        self.assertAlmostEqual(first_bound(11., 1.), first_bound(11., 1., gap=8.))
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, cutin_gain=1.)                    # needs cutin_relax
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, cutin_relax=.5, cutin_gain=6.)
+
+    def test_lift_off_cap_solves_in_the_exact_backstop(self):
+        # a zero bound made the tightened acceleration row negative: "Parameter value must be nonnegative"
+        import coupled_planner
+        qp = coupled_planner.CoupledQP(TripleIntegrator(N=40, dt=0.2))
+        qp.a_max = wrapper.COAST_A_MAX
+        states, status, _ = qp.solve(np.array([0., 10., 0.5, 0., 0., 0.]), np.full(40, -1e4), np.full(40, 1e4), 0., 10.,
+                                     exact_only=True)
+        self.assertIsNotNone(states)
+        self.assertTrue(np.all(states[2] <= wrapper.COAST_A_MAX + 1e-6) or states[2, 0] > wrapper.COAST_A_MAX)
+
+    def test_cutin_coast_caps_acceleration_only_while_a_faster_leader_is_inside_the_margin(self):
+        import scenarios
+        p = wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, cutin_relax=.5, cutin_coast=True)
+        self.assertTrue(p.__getstate__()['_cutin_coast'])
+
+        def cap(gap, lead_v, ego_v=10., lane=0.):
+            scn = scenarios.Scenario('t', 0., ego_v, [scenarios.Obstacle(s0=gap, v=lead_v, lane0=lane)])
+            return p._accel_cap([0., ego_v, 0.], None, scn, 0., 0.)
+
+        self.assertEqual(cap(5.5, 12.), wrapper.COAST_A_MAX)                              # faster and inside the margin: lift off
+        self.assertEqual(cap(5.5, 10.), wrapper.COAST_A_MAX)                              # equal speed counts as not closing
+        self.assertIsNone(cap(5.5, 8.))                                  # closing: the ordinary corridor decides
+        self.assertIsNone(cap(scenarios.LON_MARGIN + 1., 12.))           # already beyond the margin
+        self.assertIsNone(cap(5.5, 12., lane=3.5))                       # another lane
+        self.assertIsNone(wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, cutin_relax=.5)._accel_cap(
+            [0., 10., 0.], None, scenarios.Scenario('t', 0., 10., [scenarios.Obstacle(s0=5.5, v=12., lane0=0.)]), 0., 0.))
+        for kw in ({'cutin_coast': True}, {'cutin_relax': .5, 'cutin_coast': 1}):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, **kw)
+
+    def test_cutin_relax_validates_and_is_kept_when_pickled(self):
+        p = wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, cutin_relax=.5)
+        self.assertEqual(p._cutin_relax, .5)
+        self.assertEqual(p.__getstate__()['_cutin_relax'], .5)
+        self.assertIsNone(wrapper.HAENuPlanPlanner(variant='hae')._cutin_relax)
+        for value in (0., -1., 3.5, float('nan')):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, cutin_relax=value)
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant='ssc', cutin_relax=.5)
 
     def test_safe_distance_options_validate_and_reach_the_scenario(self):
         p = wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, front_tau=1., rear_tau=.5, lat_gap=.3, lat_tau=.02)

@@ -474,6 +474,13 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
     front_tau = float(getattr(scn, "front_tau", 0.0) or 0.0)
     rear_tau = float(getattr(scn, "rear_tau", 0.0) or 0.0)
     ego_speed = max(float(getattr(scn, "ego_v", 0.0)), 0.0)
+    # a leader or cut-in vehicle that is at least as fast as the ego is not closing: its margin shrinks to the current
+    # gap (never below contact plus cutin_relax metres), so a faster vehicle that cuts in closer than LON_MARGIN does not
+    # make the corridor infeasible and force a hard brake
+    cutin_relax = float(getattr(scn, "cutin_relax", 0.0) or 0.0) if getattr(scn, "ego_v", None) is not None else 0.0
+    # with cutin_gain the margin follows the relative speed instead of the current gap:
+    # LON_MARGIN - cutin_gain * (v_obj - v_ego), between contact + cutin_relax and LON_MARGIN
+    cutin_gain = float(getattr(scn, "cutin_gain", 0.0) or 0.0)
     if ttc_tau or front_tau:
         stop_station = comfort_stop_station(ego_s, ego_speed, dt, N)
     for k in range(N):
@@ -501,7 +508,12 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                 l_ego_k = (ego_l_path[k] if ego_l_path is not None
                            else ego_l if ego_l is not None else l_target)
                 if id(ob) not in skip_ub or lateral_overlap(ob, l_o, l_ego_k):
-                    bound = s_o - LON_MARGIN
+                    margin = LON_MARGIN
+                    if cutin_relax and v_o >= ego_speed and not getattr(ob, "all_lanes", False):
+                        floor = getattr(ob, "hold_length", LON_HALF) + abs(getattr(ob, "sh", 0.0)) + cutin_relax
+                        margin = min(LON_MARGIN, max(floor, LON_MARGIN - cutin_gain * (v_o - ego_speed) if cutin_gain
+                                                     else s_o0 - ego_s))
+                    bound = s_o - margin
                     if ttc_tau and not getattr(ob, "all_lanes", False):
                         bound -= min(ttc_tau * max(0.0, ego_speed - v_o), max(0.0, bound - stop_station[k]))
                     if front_tau and not getattr(ob, "all_lanes", False):
