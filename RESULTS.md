@@ -154,7 +154,7 @@ Clarabel in place of OSQP (experiment, recorded QP attempts): 3.8 / 8.2 / 11.6 m
 
 tuPlan Garage's `val14_split`: 1,118 fixed scenario IDs from the nuPlan validation logs, 14 scenario types, official devkit simulation with the LQR tracker (`sim/nuplan_official/run_official.sh`, `SPLIT=val14`), CLS out of 100, non-reactive (NR) and reactive (R) agents. Every run covers the same IDs. Intervals resample whole logs (5000 draws). Sources: `comfort_val14.json`, `lateral_shift_val14.json`, `turn_limit_val14.json` and `val14_best_profile.json` in `sim/nuplan_official/`.
 
-**Caveat.** Val14 was examined nine times while the settings below were developed (the lateral-shift run is the second look, `turn_limit` the seventh, `heading_extent` + `turn_limit` the eighth, the all-planner rerun the ninth), so none of the rows is an independent holdout. The settings were fixed on the mini logs and on Singapore training drives first (section 11); the heading-margin row was run although its mini result against `turn_limit` was neutral.
+**Caveat.** Val14 was examined ten times while the settings below were developed (the lateral-shift run is the second look, `turn_limit` the seventh, `heading_extent` + `turn_limit` the eighth, the all-planner rerun the ninth, the cut-in check the tenth), so none of the rows is an independent holdout. The settings were fixed on the mini logs and on Singapore training drives first (section 11); the heading-margin row was run although its mini result against `turn_limit` was neutral.
 
 ### HAE-Sync with cumulative opt-in settings
 
