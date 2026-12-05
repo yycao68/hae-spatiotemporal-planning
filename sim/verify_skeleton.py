@@ -189,7 +189,7 @@ def main():
                for _ in range(60)]
     lat_hae = [p.set_corridor(x0, s_lo, s_hi, l_lo, l_hi, np.full(p.N, 25.0)) or p.solve()[2]
                for _ in range(60)]
-    print("\n[C2] HAE = pure first-order linear-cost injection")
+    print("\n[C2] HAE level L1 = pure first-order linear-cost injection")
     print(f"   max|P_nominal - P_HAE| = {dP:.3e}  (0 => Hessian untouched)")
     print(f"   core latency  nominal p50={pctl(lat_nom,50):.3f} ms  "
           f"HAE p50={pctl(lat_hae,50):.3f} ms")

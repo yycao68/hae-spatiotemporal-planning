@@ -196,11 +196,14 @@ class Homotopy:
 EGO_HALF_W = LAT_HALF / 2
 OBS_HALF_W = LAT_HALF / 2
 LAT_BUFFER = 0.5
+# Extra ego half-width of the lane-membership tests (_in_lane, lane_clear_dist) from the heading offset of the body, set per
+# cycle by the nuPlan wrapper. Not in lateral_overlap/alongside_at: an obstacle beside the ego must keep setting no bound.
+EGO_EXTRA = 0.0
 
 
 def _in_lane(l_obs: float, l_lane: float, half_w: float | None = None) -> bool:
     hw = OBS_HALF_W if half_w is None else half_w
-    return abs(l_obs - l_lane) < EGO_HALF_W + hw + LAT_BUFFER
+    return abs(l_obs - l_lane) < EGO_HALF_W + EGO_EXTRA + hw + LAT_BUFFER
 
 
 def alongside_at(ob, ego_s, ego_l, t0, state0=None):
@@ -296,10 +299,55 @@ def lateral_overlap(obstacle, lateral, ego_lateral):
     return abs(lateral - ego_lateral) < EGO_HALF_W + (OBS_HALF_W if width is None else width)
 
 
+LAT_ALONG_BUFFER, MIN_ROW_WIDTH = 1.0, 0.2   # m: slack on the longitudinal overlap of lateral_safe_rows, narrowest corridor it leaves
+
+
+def lateral_safe_rows(scn, t0, ego_s, ego_l, ego_v, model, rows, distance):
+    """Lateral rows (lo, hi), each (N,), that keep `distance` of free space between the ego's side and every
+    obstacle it passes, intersected with `rows`. At step k an obstacle counts when it overlaps the ego's
+    constant-speed station longitudinally (hold_length + LAT_ALONG_BUFFER) and is already laterally clear of the
+    ego (no overlap at t0): one on the left bounds the row from above, one on the right from below. An obstacle in
+    the ego's way is the corridor's business, and stop lines span every lane, so neither sets a row. A squeezed
+    corridor is kept MIN_ROW_WIDTH wide around its middle."""
+    N, dt = model.N, model.dt
+    lo, hi = (np.array(r, float) for r in rows)
+    stations = ego_s + max(float(ego_v), 0.0) * dt * np.arange(1, N + 1)
+    for ob in scn.obstacles:
+        if getattr(ob, "all_lanes", False):
+            continue
+        half_w = getattr(ob, "half_w", None)
+        half_w = OBS_HALF_W if half_w is None else half_w
+        reach = getattr(ob, "hold_length", LON_HALF) + LAT_ALONG_BUFFER
+        need = EGO_HALF_W + half_w + distance
+        for k in range(N):
+            s_o, l_o, _ = ob_state(scn, ob, t0 + (k + 1) * dt)
+            if abs(s_o + getattr(ob, "sh", 0.0) - stations[k]) >= reach or abs(l_o - ego_l) < EGO_HALF_W + half_w:
+                continue
+            if l_o > ego_l:
+                hi[k] = min(hi[k], l_o - need)
+            else:
+                lo[k] = max(lo[k], l_o + need)
+    narrow = hi - lo < MIN_ROW_WIDTH
+    mid = 0.5 * (lo + hi)
+    return np.where(narrow, mid - 0.5 * MIN_ROW_WIDTH, lo), np.where(narrow, mid + 0.5 * MIN_ROW_WIDTH, hi)
+
+
+TTC_STOP_DECEL, TTC_STOP_LAG = 3.0, 0.4     # m/s^2, s: the stop that the TTC-aware margin always leaves reachable
+
+
+def comfort_stop_station(ego_s, v0, dt, n):
+    """(n,) ego station at steps 1..n of a stop that holds the speed for TTC_STOP_LAG, then brakes at
+    TTC_STOP_DECEL: the closest a corridor bound may come before the QP (braking limit >= 4) is infeasible."""
+    t = dt * np.arange(1, n + 1)
+    v0 = max(float(v0), 0.0)
+    braking = np.minimum(np.maximum(t - TTC_STOP_LAG, 0.0), v0 / TTC_STOP_DECEL)
+    return ego_s + v0 * np.minimum(t, TTC_STOP_LAG) + v0 * braking - 0.5 * TTC_STOP_DECEL * braking ** 2
+
+
 def lane_clear_dist(half_w: float | None = None) -> float:
     """Lateral distance from a lane centre beyond which the ego no longer
     overlaps an obstacle in that lane (same test as _in_lane)."""
-    return EGO_HALF_W + (OBS_HALF_W if half_w is None else half_w) + LAT_BUFFER
+    return EGO_HALF_W + EGO_EXTRA + (OBS_HALF_W if half_w is None else half_w) + LAT_BUFFER
 
 
 def ob_in_lanes(ob, l_o: float, lanes) -> bool:
@@ -417,6 +465,17 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
     forward_gap0 = big
     # station at t0, once per obstacle (it was re-evaluated at every step k)
     station0 = {id(ob): ob_state(scn, ob, t0)[0] for ob in scn.obstacles}
+    # TTC-aware margin: nuPlan's TTC metric projects the ego and every object at constant velocity,
+    # so a leader is also kept ttc_tau seconds of CLOSING speed away, except that the bound never
+    # comes closer than a comfortable stop (comfort_stop_station) leaves reachable
+    ttc_tau = float(getattr(scn, "ttc_tau", 0.0) or 0.0)
+    # safe distances that grow with speed: a leader is kept front_tau seconds of the ego's own speed away (same
+    # comfortable-stop floor), a follower rear_tau seconds of its closing speed behind the ego
+    front_tau = float(getattr(scn, "front_tau", 0.0) or 0.0)
+    rear_tau = float(getattr(scn, "rear_tau", 0.0) or 0.0)
+    ego_speed = max(float(getattr(scn, "ego_v", 0.0)), 0.0)
+    if ttc_tau or front_tau:
+        stop_station = comfort_stop_station(ego_s, ego_speed, dt, N)
     for k in range(N):
         t = t0 + (k + 1) * dt
         # Nominal construction is deliberately conservative and treats both lanes
@@ -427,7 +486,7 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
         else:
             lanes = {current_lane, l_target}
         for ob in scn.obstacles:
-            s_o, l_o, _ = ob_state(scn, ob, t)
+            s_o, l_o, v_o = ob_state(scn, ob, t)
             by_lane = ob_in_lanes(ob, l_o, lanes)
             by_footprint = (not by_lane and ego_l_path is not None
                             and not getattr(ob, "all_lanes", False)
@@ -442,15 +501,23 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
                 l_ego_k = (ego_l_path[k] if ego_l_path is not None
                            else ego_l if ego_l is not None else l_target)
                 if id(ob) not in skip_ub or lateral_overlap(ob, l_o, l_ego_k):
-                    s_ub[k] = min(s_ub[k], s_o - LON_MARGIN)
+                    bound = s_o - LON_MARGIN
+                    if ttc_tau and not getattr(ob, "all_lanes", False):
+                        bound -= min(ttc_tau * max(0.0, ego_speed - v_o), max(0.0, bound - stop_station[k]))
+                    if front_tau and not getattr(ob, "all_lanes", False):
+                        bound -= min(front_tau * ego_speed, max(0.0, bound - stop_station[k]))
+                    s_ub[k] = min(s_ub[k], bound)
             elif getattr(ob, "follows", True):
                 l_ego_k = (ego_l_path[k] if ego_l_path is not None
                            else ego_l if ego_l is not None else l_target)
                 if id(ob) in skip_ub and not lateral_overlap(ob, l_o, l_ego_k):
                     continue                      # alongside, behind the ego's centre
-                lb = s_o + LON_MARGIN
+                rear_gap = LON_MARGIN
+                if rear_tau and not getattr(ob, "all_lanes", False):
+                    rear_gap += rear_tau * max(0.0, v_o - ego_speed)
+                lb = s_o + rear_gap
                 if swept:   # frozen at its station at the first horizon step
-                    swept_lb = max(swept_lb, ob_state(scn, ob, t0 + dt)[0] + LON_MARGIN)
+                    swept_lb = max(swept_lb, ob_state(scn, ob, t0 + dt)[0] + rear_gap)
                 capped = rear is not None and (by_footprint or ob_in_lanes(ob, l_o, {own}))
                 if capped:
                     lb = min(lb, rear[1][k])

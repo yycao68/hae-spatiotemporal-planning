@@ -7,6 +7,7 @@ import numpy as np
 
 from .front_corner_warning import ALIGN_TOL_US, LONG_HORIZONS_US, MapTiles, forecasts_at_callback, front_xy
 from .hae_nuplan_planner import DT_PLAN, HAENuPlanPlanner
+from planner_variants import PlannerVariant
 
 THRESHOLD_M = .30
 
@@ -15,7 +16,7 @@ class CornerResetPlanner(HAENuPlanPlanner):
     def __init__(self, mode, tracker, motion_model):
         if mode not in ('warn', 'reset'):
             raise ValueError(f'Unsupported corner intervention: {mode}')
-        super().__init__(variant='hae')
+        super().__init__(variant=PlannerVariant.HAE_SYNC)
         self._corner_mode = mode
         self._forecast_tracker = tracker
         self._forecast_model = motion_model

@@ -1,0 +1,2375 @@
+{
+  "scope": "Singapore training, seven balanced types. Two adaptively designed policies on the same 28 development drives; one frozen winner evaluated once on 14 separate reserve drives. Not a Val14 rerun.",
+  "checkpoint": "64441dd186cf68e31277319c924cc26f829a3028",
+  "cohort_sha256": "aef0188a87671a811254e55fdfbac99ed4ef08b697fca04a285baeea4b5b36f2",
+  "gates": "In both modes: positive mean CLS, >=1 road rescue or fewer at-fault cases, no newly failing road or making-progress cases, no case with increased at-fault events, no mean progress loss (1e-10 numerical tolerance), no internal errors. Flag and reject p99 above max(200 ms, control p99). Common-state shadow must be neutral and all candidates accounted for. Choose highest mean two-mode gain among passing arms; test once on reserve, never reselect.",
+  "return_span_m": 5.244997616777345,
+  "comparison": "All changes vs default HAE-Sync within traffic mode and cohort. Percentile intervals from 5000 paired drive resamples; exploratory with few drives.",
+  "scored_simulations": 588,
+  "smoke_excluded": 6,
+  "selected_on_development": "return_guarded",
+  "decision": "keep_default",
+  "reserve_consumed": true,
+  "stages": {
+    "compact_development": {
+      "run": "hae-guarded-sg-20261202.PhMRiamI",
+      "source_sha256": "f43c7383d1a43856b2789ecdae94d2de395ef27b76438252c94a1e64f911086c",
+      "drives": 28,
+      "scored_simulations": 280,
+      "decision": "keep_default_reserve_locked",
+      "winner": null,
+      "outcomes": {
+        "nr": {
+          "arms": {
+            "control": {
+              "n": 28,
+              "score_100": 60.27984663489053,
+              "road": 7,
+              "fault_cases": 3,
+              "fault_events": 4,
+              "progress": 0.8633808501296499,
+              "no_progress": 1,
+              "ttc": 0.8214285714285714,
+              "comfort": 0.5714285714285714,
+              "callback_ms": [
+                5.070853454526514,
+                141.71033847494962
+              ],
+              "checked": 0,
+              "warnings": 0,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "pdm": {
+              "n": 28,
+              "score_100": 89.01655854772397,
+              "road": 0,
+              "fault_cases": 0,
+              "fault_events": 0,
+              "progress": 0.9167069368048992,
+              "no_progress": 1,
+              "ttc": 0.8928571428571429,
+              "comfort": 0.9642857142857143,
+              "callback_ms": null,
+              "checked": 0,
+              "warnings": 0,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "guarded_shadow": {
+              "n": 28,
+              "score_100": 60.27984663489053,
+              "road": 7,
+              "fault_cases": 3,
+              "fault_events": 4,
+              "progress": 0.8633808501296499,
+              "no_progress": 1,
+              "ttc": 0.8214285714285714,
+              "comfort": 0.5714285714285714,
+              "callback_ms": [
+                16.406478476710618,
+                149.4945338868998
+              ],
+              "checked": 1615,
+              "warnings": 566,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 40
+            },
+            "joint_cached": {
+              "n": 28,
+              "score_100": 65.95798246207717,
+              "road": 5,
+              "fault_cases": 3,
+              "fault_events": 4,
+              "progress": 0.8638641596961805,
+              "no_progress": 1,
+              "ttc": 0.8214285714285714,
+              "comfort": 0.5714285714285714,
+              "callback_ms": [
+                15.690896019805223,
+                153.50906342617174
+              ],
+              "checked": 1595,
+              "warnings": 584,
+              "adopted": 65,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "compact_guarded": {
+              "n": 28,
+              "score_100": 65.96276994784348,
+              "road": 5,
+              "fault_cases": 3,
+              "fault_events": 4,
+              "progress": 0.8647625119303843,
+              "no_progress": 1,
+              "ttc": 0.8214285714285714,
+              "comfort": 0.5714285714285714,
+              "callback_ms": [
+                14.217624498996884,
+                145.21116850199155
+              ],
+              "checked": 1597,
+              "warnings": 412,
+              "adopted": 147,
+              "errors": 0,
+              "advisory_skips": 37
+            }
+          },
+          "contrasts": {
+            "joint_cached": {
+              "delta_points": 5.678135827186629,
+              "paired_95": [
+                -3.5770057838386404,
+                16.703132460126906
+              ],
+              "progress_delta": 0.0004833095665305677,
+              "rescued_road": [
+                "71d0b4728b745fbc",
+                "def93571f14557be",
+                "ea92d4e5a0d752cc"
+              ],
+              "new_road": [
+                "c4773bc7db0e53b8"
+              ],
+              "increased_fault_events": [],
+              "new_no_progress": [],
+              "wins_ties_losses": [
+                5,
+                21,
+                2
+              ],
+              "callback_limit_ms": 200.0,
+              "gates": {
+                "positive_cls": true,
+                "road_or_fault_benefit": true,
+                "no_new_road": false,
+                "no_increased_fault_events": true,
+                "no_new_no_progress": true,
+                "nondecreasing_mean_progress": true,
+                "clean": true,
+                "callback_budget": true
+              },
+              "qualifies": false
+            },
+            "compact_guarded": {
+              "delta_points": 5.682923312952943,
+              "paired_95": [
+                -3.5893598707656627,
+                16.8015975031309
+              ],
+              "progress_delta": 0.0013816618007344572,
+              "rescued_road": [
+                "71d0b4728b745fbc",
+                "def93571f14557be",
+                "ea92d4e5a0d752cc"
+              ],
+              "new_road": [
+                "c4773bc7db0e53b8"
+              ],
+              "increased_fault_events": [],
+              "new_no_progress": [],
+              "wins_ties_losses": [
+                7,
+                18,
+                3
+              ],
+              "callback_limit_ms": 200.0,
+              "gates": {
+                "positive_cls": true,
+                "road_or_fault_benefit": true,
+                "no_new_road": false,
+                "no_increased_fault_events": true,
+                "no_new_no_progress": true,
+                "nondecreasing_mean_progress": true,
+                "clean": true,
+                "callback_budget": true
+              },
+              "qualifies": false
+            }
+          },
+          "common_state_shadow": {
+            "paired_command_digests": 28,
+            "active_checks": 1615,
+            "warnings": 566,
+            "availability_masks": {
+              "compact_guarded": 201,
+              "none": 365
+            },
+            "families": {
+              "compact_guarded": {
+                "windows": 566,
+                "attempted": 2264,
+                "missing_corridor": 0,
+                "solved": 2234,
+                "road_rejects": 1562,
+                "traffic_rejects": 284,
+                "step_rejects": 965,
+                "progress_rejects": 863,
+                "available_candidates": 284,
+                "available_windows": 201,
+                "recommended_windows": 150
+              }
+            },
+            "overlapping_rejection_counts": true,
+            "cache_control": {
+              "paired_commands": 28,
+              "prior_joint_callback_ms": [
+                48.07116644224152,
+                317.0578470861073
+              ],
+              "cached_joint_callback_ms": [
+                15.690896019805223,
+                153.50906342617174
+              ]
+            }
+          },
+          "cases": {
+            "0137e7d50001568a": {
+              "type": "changing_lane",
+              "drive": "2021.09.27.03.45.53_veh-49",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 86.91357210668616,
+                "guarded_shadow": 0.0,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            },
+            "1a7bcce7d7015161": {
+              "type": "starting_left_turn",
+              "drive": "2021.10.08.05.41.56_veh-50",
+              "scores_100": {
+                "control": 98.91054808829993,
+                "pdm": 100.0,
+                "guarded_shadow": 98.91054808829993,
+                "joint_cached": 98.75103300497456,
+                "compact_guarded": 98.91817572311183
+              }
+            },
+            "1b123600922354f5": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.28.08.27.17_veh-52",
+              "scores_100": {
+                "control": 77.56725247926737,
+                "pdm": 99.45907493444224,
+                "guarded_shadow": 77.56725247926737,
+                "joint_cached": 77.56725247926737,
+                "compact_guarded": 77.57135249650928
+              }
+            },
+            "32e5cbbb160a5a2c": {
+              "type": "changing_lane",
+              "drive": "2021.09.20.06.01.40_veh-51",
+              "scores_100": {
+                "control": 84.40921612482987,
+                "pdm": 100.0,
+                "guarded_shadow": 84.40921612482987,
+                "joint_cached": 84.40921612482987,
+                "compact_guarded": 83.89580462190777
+              }
+            },
+            "34e7641e5d5455a8": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.06.07.45.37_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            },
+            "3790f298baf9523c": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.30.02.45.10_veh-50",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "guarded_shadow": 87.5,
+                "joint_cached": 87.5,
+                "compact_guarded": 87.5
+              }
+            },
+            "3d4c6a9b77a156c0": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.08.27.03.25.14_veh-51",
+              "scores_100": {
+                "control": 96.20735481129333,
+                "pdm": 100.0,
+                "guarded_shadow": 96.20735481129333,
+                "joint_cached": 96.20735481129333,
+                "compact_guarded": 96.20735481129333
+              }
+            },
+            "51fe2990601155d1": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.14.06.39.45_veh-51",
+              "scores_100": {
+                "control": 68.75,
+                "pdm": 100.0,
+                "guarded_shadow": 68.75,
+                "joint_cached": 68.75,
+                "compact_guarded": 68.75
+              }
+            },
+            "581dd9b417195263": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.10.11.07.47.13_veh-50",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "guarded_shadow": 87.5,
+                "joint_cached": 87.5,
+                "compact_guarded": 87.5
+              }
+            },
+            "5931cc88812c5b86": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.10.04.03.30.52_veh-49",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "guarded_shadow": 100.0,
+                "joint_cached": 100.0,
+                "compact_guarded": 100.0
+              }
+            },
+            "59e80648903f5fe9": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.29.01.46.47_veh-49",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "guarded_shadow": 87.5,
+                "joint_cached": 87.5,
+                "compact_guarded": 87.5
+              }
+            },
+            "674419536a0c53ae": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.29.08.40.49_veh-50",
+              "scores_100": {
+                "control": 78.63564158274913,
+                "pdm": 94.38983271576147,
+                "guarded_shadow": 78.63564158274913,
+                "joint_cached": 78.63564158274913,
+                "compact_guarded": 78.63564158274913
+              }
+            },
+            "6ae962c6c37e5558": {
+              "type": "changing_lane",
+              "drive": "2021.09.25.03.29.48_veh-49",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "guarded_shadow": 100.0,
+                "joint_cached": 100.0,
+                "compact_guarded": 100.0
+              }
+            },
+            "6cc1e77ea0445607": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.06.02.21.00_veh-51",
+              "scores_100": {
+                "control": 96.34666217229201,
+                "pdm": 100.0,
+                "guarded_shadow": 96.34666217229201,
+                "joint_cached": 96.34666217229201,
+                "compact_guarded": 96.34666217229201
+              }
+            },
+            "6fc00ab90a925543": {
+              "type": "changing_lane",
+              "drive": "2021.09.27.04.05.07_veh-50",
+              "scores_100": {
+                "control": 98.75158582953209,
+                "pdm": 99.71244605132239,
+                "guarded_shadow": 98.75158582953209,
+                "joint_cached": 98.75697383958557,
+                "compact_guarded": 98.75906590426013
+              }
+            },
+            "71d0b4728b745fbc": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.02.07.06.50_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 34.375,
+                "compact_guarded": 34.375
+              }
+            },
+            "81c5c0c7cadf5704": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.27.08.03.54_veh-52",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 0.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            },
+            "85d5b3713e735df6": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.28.04.07.40_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            },
+            "8eabbbe4e9bf5e23": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.29.08.14.53_veh-53",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 99.40509092030032,
+                "guarded_shadow": 100.0,
+                "joint_cached": 100.0,
+                "compact_guarded": 100.0
+              }
+            },
+            "b3a648226480551d": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.07.06.21.22_veh-51",
+              "scores_100": {
+                "control": 93.91981352113719,
+                "pdm": 100.0,
+                "guarded_shadow": 93.91981352113719,
+                "joint_cached": 93.92226579730836,
+                "compact_guarded": 93.74352258924041
+              }
+            },
+            "bec7f30462065ff5": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.06.01.44.26_veh-51",
+              "scores_100": {
+                "control": 84.77812204008121,
+                "pdm": 100.0,
+                "guarded_shadow": 84.77812204008121,
+                "joint_cached": 84.77812204008121,
+                "compact_guarded": 84.77812204008121
+              }
+            },
+            "c4773bc7db0e53b8": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.29.03.22.12_veh-53",
+              "scores_100": {
+                "control": 56.25,
+                "pdm": 100.0,
+                "guarded_shadow": 56.25,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            },
+            "d0585ba391c7500b": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.29.03.38.25_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 44.226285126440445,
+                "guarded_shadow": 0.0,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            },
+            "def93571f14557be": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.27.01.02.20_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 100.0,
+                "compact_guarded": 100.0
+              }
+            },
+            "e5d93217f81b53c9": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.29.06.46.09_veh-53",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "guarded_shadow": 100.0,
+                "joint_cached": 100.0,
+                "compact_guarded": 100.0
+              }
+            },
+            "ea92d4e5a0d752cc": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.29.00.31.17_veh-49",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 68.35733748131796,
+                "guarded_shadow": 0.0,
+                "joint_cached": 81.0144779583263,
+                "compact_guarded": 81.66560733830808
+              }
+            },
+            "ed33f3fbb95d5d42": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.10.08.03.32.58_veh-51",
+              "scores_100": {
+                "control": 90.80950912745287,
+                "pdm": 100.0,
+                "guarded_shadow": 90.80950912745287,
+                "joint_cached": 90.80950912745287,
+                "compact_guarded": 90.81124925986418
+              }
+            },
+            "f57cf6d1f75f5c20": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.03.08.13.30_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 0.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            }
+          }
+        },
+        "r": {
+          "arms": {
+            "control": {
+              "n": 28,
+              "score_100": 60.3292456967741,
+              "road": 9,
+              "fault_cases": 3,
+              "fault_events": 3,
+              "progress": 0.8737153826087765,
+              "no_progress": 0,
+              "ttc": 0.8571428571428571,
+              "comfort": 0.6071428571428571,
+              "callback_ms": [
+                4.5011460315436125,
+                142.99012271105306
+              ],
+              "checked": 0,
+              "warnings": 0,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "pdm": {
+              "n": 28,
+              "score_100": 89.16351694886083,
+              "road": 0,
+              "fault_cases": 0,
+              "fault_events": 0,
+              "progress": 0.9232946037605736,
+              "no_progress": 1,
+              "ttc": 0.8928571428571429,
+              "comfort": 0.9642857142857143,
+              "callback_ms": null,
+              "checked": 0,
+              "warnings": 0,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "guarded_shadow": {
+              "n": 28,
+              "score_100": 60.3292456967741,
+              "road": 9,
+              "fault_cases": 3,
+              "fault_events": 3,
+              "progress": 0.8737153826087765,
+              "no_progress": 0,
+              "ttc": 0.8571428571428571,
+              "comfort": 0.6071428571428571,
+              "callback_ms": [
+                14.091645542066544,
+                146.12635630997826
+              ],
+              "checked": 1651,
+              "warnings": 569,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 5
+            },
+            "joint_cached": {
+              "n": 28,
+              "score_100": 71.03888725295853,
+              "road": 5,
+              "fault_cases": 1,
+              "fault_events": 1,
+              "progress": 0.8648761000485973,
+              "no_progress": 1,
+              "ttc": 0.9285714285714286,
+              "comfort": 0.6071428571428571,
+              "callback_ms": [
+                14.288250065874308,
+                147.7131732786074
+              ],
+              "checked": 1671,
+              "warnings": 567,
+              "adopted": 82,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "compact_guarded": {
+              "n": 28,
+              "score_100": 66.35838179371602,
+              "road": 7,
+              "fault_cases": 2,
+              "fault_events": 2,
+              "progress": 0.8737769138485565,
+              "no_progress": 0,
+              "ttc": 0.8571428571428571,
+              "comfort": 0.6071428571428571,
+              "callback_ms": [
+                13.534999976400286,
+                145.98753360449328
+              ],
+              "checked": 1642,
+              "warnings": 405,
+              "adopted": 150,
+              "errors": 0,
+              "advisory_skips": 4
+            }
+          },
+          "contrasts": {
+            "joint_cached": {
+              "delta_points": 10.709641556184424,
+              "paired_95": [
+                1.1114272704701387,
+                22.539657843864887
+              ],
+              "progress_delta": -0.008839282560179094,
+              "rescued_road": [
+                "1a7bcce7d7015161",
+                "71d0b4728b745fbc",
+                "def93571f14557be",
+                "f57cf6d1f75f5c20"
+              ],
+              "new_road": [],
+              "increased_fault_events": [],
+              "new_no_progress": [
+                "f57cf6d1f75f5c20"
+              ],
+              "wins_ties_losses": [
+                5,
+                23,
+                0
+              ],
+              "callback_limit_ms": 200.0,
+              "gates": {
+                "positive_cls": true,
+                "road_or_fault_benefit": true,
+                "no_new_road": true,
+                "no_increased_fault_events": true,
+                "no_new_no_progress": false,
+                "nondecreasing_mean_progress": false,
+                "clean": true,
+                "callback_budget": true
+              },
+              "qualifies": false
+            },
+            "compact_guarded": {
+              "delta_points": 6.029136096941906,
+              "paired_95": [
+                -0.003058191658048558,
+                15.625593494801718
+              ],
+              "progress_delta": 6.15312397801596e-05,
+              "rescued_road": [
+                "71d0b4728b745fbc",
+                "def93571f14557be"
+              ],
+              "new_road": [],
+              "increased_fault_events": [],
+              "new_no_progress": [],
+              "wins_ties_losses": [
+                6,
+                21,
+                1
+              ],
+              "callback_limit_ms": 200.0,
+              "gates": {
+                "positive_cls": true,
+                "road_or_fault_benefit": true,
+                "no_new_road": true,
+                "no_increased_fault_events": true,
+                "no_new_no_progress": true,
+                "nondecreasing_mean_progress": true,
+                "clean": true,
+                "callback_budget": true
+              },
+              "qualifies": true
+            }
+          },
+          "common_state_shadow": {
+            "paired_command_digests": 28,
+            "active_checks": 1651,
+            "warnings": 569,
+            "availability_masks": {
+              "compact_guarded": 200,
+              "none": 369
+            },
+            "families": {
+              "compact_guarded": {
+                "windows": 569,
+                "attempted": 2276,
+                "missing_corridor": 0,
+                "solved": 2247,
+                "road_rejects": 1769,
+                "traffic_rejects": 81,
+                "step_rejects": 929,
+                "progress_rejects": 788,
+                "available_candidates": 270,
+                "available_windows": 200,
+                "recommended_windows": 155
+              }
+            },
+            "overlapping_rejection_counts": true,
+            "cache_control": {
+              "paired_commands": 28,
+              "prior_joint_callback_ms": [
+                46.184291946701705,
+                308.65812580683263
+              ],
+              "cached_joint_callback_ms": [
+                14.288250065874308,
+                147.7131732786074
+              ]
+            }
+          },
+          "cases": {
+            "0137e7d50001568a": {
+              "type": "changing_lane",
+              "drive": "2021.09.27.03.45.53_veh-49",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            },
+            "1a7bcce7d7015161": {
+              "type": "starting_left_turn",
+              "drive": "2021.10.08.05.41.56_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 100.0,
+                "compact_guarded": 0.0
+              }
+            },
+            "1b123600922354f5": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.28.08.27.17_veh-52",
+              "scores_100": {
+                "control": 77.56771806133362,
+                "pdm": 98.10850725937776,
+                "guarded_shadow": 77.56771806133362,
+                "joint_cached": 77.56771806133362,
+                "compact_guarded": 77.57181837095814
+              }
+            },
+            "32e5cbbb160a5a2c": {
+              "type": "changing_lane",
+              "drive": "2021.09.20.06.01.40_veh-51",
+              "scores_100": {
+                "control": 98.74306725949693,
+                "pdm": 100.0,
+                "guarded_shadow": 98.74306725949693,
+                "joint_cached": 98.74306725949693,
+                "compact_guarded": 98.65023118758555
+              }
+            },
+            "34e7641e5d5455a8": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.06.07.45.37_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            },
+            "3790f298baf9523c": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.30.02.45.10_veh-50",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "guarded_shadow": 87.5,
+                "joint_cached": 87.5,
+                "compact_guarded": 87.5
+              }
+            },
+            "3d4c6a9b77a156c0": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.08.27.03.25.14_veh-51",
+              "scores_100": {
+                "control": 96.20735481129333,
+                "pdm": 100.0,
+                "guarded_shadow": 96.20735481129333,
+                "joint_cached": 96.20735481129333,
+                "compact_guarded": 96.20735481129333
+              }
+            },
+            "51fe2990601155d1": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.14.06.39.45_veh-51",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "guarded_shadow": 100.0,
+                "joint_cached": 100.0,
+                "compact_guarded": 100.0
+              }
+            },
+            "581dd9b417195263": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.10.11.07.47.13_veh-50",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "guarded_shadow": 87.5,
+                "joint_cached": 87.5,
+                "compact_guarded": 87.5
+              }
+            },
+            "5931cc88812c5b86": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.10.04.03.30.52_veh-49",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "guarded_shadow": 100.0,
+                "joint_cached": 100.0,
+                "compact_guarded": 100.0
+              }
+            },
+            "59e80648903f5fe9": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.29.01.46.47_veh-49",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "guarded_shadow": 87.5,
+                "joint_cached": 87.5,
+                "compact_guarded": 87.5
+              }
+            },
+            "674419536a0c53ae": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.29.08.40.49_veh-50",
+              "scores_100": {
+                "control": 78.63564158274913,
+                "pdm": 89.96088934664168,
+                "guarded_shadow": 78.63564158274913,
+                "joint_cached": 78.63564158274913,
+                "compact_guarded": 78.63564158274913
+              }
+            },
+            "6ae962c6c37e5558": {
+              "type": "changing_lane",
+              "drive": "2021.09.25.03.29.48_veh-49",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "guarded_shadow": 100.0,
+                "joint_cached": 100.0,
+                "compact_guarded": 100.0
+              }
+            },
+            "6cc1e77ea0445607": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.06.02.21.00_veh-51",
+              "scores_100": {
+                "control": 96.34666217229201,
+                "pdm": 100.0,
+                "guarded_shadow": 96.34666217229201,
+                "joint_cached": 96.34666217229201,
+                "compact_guarded": 96.34666217229201
+              }
+            },
+            "6fc00ab90a925543": {
+              "type": "changing_lane",
+              "drive": "2021.09.27.04.05.07_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 99.19235084917908,
+                "guarded_shadow": 0.0,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            },
+            "71d0b4728b745fbc": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.02.07.06.50_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 68.75,
+                "compact_guarded": 68.75
+              }
+            },
+            "81c5c0c7cadf5704": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.27.08.03.54_veh-52",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 0.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            },
+            "85d5b3713e735df6": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.28.04.07.40_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            },
+            "8eabbbe4e9bf5e23": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.29.08.14.53_veh-53",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 99.40509092030032,
+                "guarded_shadow": 100.0,
+                "joint_cached": 100.0,
+                "compact_guarded": 100.0
+              }
+            },
+            "b3a648226480551d": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.07.06.21.22_veh-51",
+              "scores_100": {
+                "control": 92.69232880124898,
+                "pdm": 95.5726088460403,
+                "guarded_shadow": 92.69232880124898,
+                "joint_cached": 92.70187274619603,
+                "compact_guarded": 92.69780168652471
+              }
+            },
+            "bec7f30462065ff5": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.06.01.44.26_veh-51",
+              "scores_100": {
+                "control": 84.77812204008121,
+                "pdm": 100.0,
+                "guarded_shadow": 84.77812204008121,
+                "joint_cached": 84.77812204008121,
+                "compact_guarded": 84.77812204008121
+              }
+            },
+            "c4773bc7db0e53b8": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.29.03.22.12_veh-53",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "guarded_shadow": 87.5,
+                "joint_cached": 87.5,
+                "compact_guarded": 87.5
+              }
+            },
+            "d0585ba391c7500b": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.29.03.38.25_veh-50",
+              "scores_100": {
+                "control": 75.30039333558811,
+                "pdm": 45.77166301165476,
+                "guarded_shadow": 75.30039333558811,
+                "joint_cached": 75.30039333558811,
+                "compact_guarded": 75.30039333558811
+              }
+            },
+            "def93571f14557be": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.27.01.02.20_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 100.0,
+                "compact_guarded": 100.0
+              }
+            },
+            "e5d93217f81b53c9": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.29.06.46.09_veh-53",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "guarded_shadow": 100.0,
+                "joint_cached": 100.0,
+                "compact_guarded": 100.0
+              }
+            },
+            "ea92d4e5a0d752cc": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.29.00.31.17_veh-49",
+              "scores_100": {
+                "control": 48.138082318138956,
+                "pdm": 68.56736433490941,
+                "guarded_shadow": 48.138082318138956,
+                "joint_cached": 79.24850194635579,
+                "compact_guarded": 48.28541577711214
+              }
+            },
+            "ed33f3fbb95d5d42": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.10.08.03.32.58_veh-51",
+              "scores_100": {
+                "control": 90.80950912745287,
+                "pdm": 100.0,
+                "guarded_shadow": 90.80950912745287,
+                "joint_cached": 90.80950912745287,
+                "compact_guarded": 90.81124925986418
+              }
+            },
+            "f57cf6d1f75f5c20": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.03.08.13.30_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 0.0,
+                "guarded_shadow": 0.0,
+                "joint_cached": 0.0,
+                "compact_guarded": 0.0
+              }
+            }
+          }
+        }
+      }
+    },
+    "return_development": {
+      "run": "hae-return-sg-20261202.8GjvoLDL",
+      "source_sha256": "2788b91ccd23befa0e0091c96c7106a2d0dd689fcd9f84901e57afa11c436744",
+      "drives": 28,
+      "scored_simulations": 224,
+      "decision": "evaluate_locked_reserve",
+      "winner": "return_guarded",
+      "outcomes": {
+        "nr": {
+          "arms": {
+            "control": {
+              "n": 28,
+              "score_100": 60.27984663489053,
+              "road": 7,
+              "fault_cases": 3,
+              "fault_events": 4,
+              "progress": 0.8633808501296499,
+              "no_progress": 1,
+              "ttc": 0.8214285714285714,
+              "comfort": 0.5714285714285714,
+              "callback_ms": [
+                4.9610205460339785,
+                142.3533690779003
+              ],
+              "checked": 0,
+              "warnings": 0,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "pdm": {
+              "n": 28,
+              "score_100": 89.01655854772397,
+              "road": 0,
+              "fault_cases": 0,
+              "fault_events": 0,
+              "progress": 0.9167069368048992,
+              "no_progress": 1,
+              "ttc": 0.8928571428571429,
+              "comfort": 0.9642857142857143,
+              "callback_ms": null,
+              "checked": 0,
+              "warnings": 0,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "return_shadow": {
+              "n": 28,
+              "score_100": 60.27984663489053,
+              "road": 7,
+              "fault_cases": 3,
+              "fault_events": 4,
+              "progress": 0.8633808501296499,
+              "no_progress": 1,
+              "ttc": 0.8214285714285714,
+              "comfort": 0.5714285714285714,
+              "callback_ms": [
+                15.477541484870017,
+                144.47031120886075
+              ],
+              "checked": 1615,
+              "warnings": 566,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 40
+            },
+            "return_guarded": {
+              "n": 28,
+              "score_100": 67.95638102010918,
+              "road": 4,
+              "fault_cases": 3,
+              "fault_events": 4,
+              "progress": 0.8642723519571726,
+              "no_progress": 1,
+              "ttc": 0.8214285714285714,
+              "comfort": 0.5714285714285714,
+              "callback_ms": [
+                14.279021008405834,
+                144.50869559543207
+              ],
+              "checked": 1624,
+              "warnings": 417,
+              "adopted": 134,
+              "errors": 0,
+              "advisory_skips": 37
+            }
+          },
+          "contrasts": {
+            "return_guarded": {
+              "delta_points": 7.676534385218646,
+              "paired_95": [
+                -0.018006884191401566,
+                17.72113596035563
+              ],
+              "progress_delta": 0.0008915018275226783,
+              "rescued_road": [
+                "71d0b4728b745fbc",
+                "def93571f14557be",
+                "ea92d4e5a0d752cc"
+              ],
+              "new_road": [],
+              "increased_fault_events": [],
+              "new_no_progress": [],
+              "wins_ties_losses": [
+                7,
+                19,
+                2
+              ],
+              "callback_limit_ms": 200.0,
+              "gates": {
+                "positive_cls": true,
+                "road_or_fault_benefit": true,
+                "no_new_road": true,
+                "no_increased_fault_events": true,
+                "no_new_no_progress": true,
+                "nondecreasing_mean_progress": true,
+                "clean": true,
+                "callback_budget": true
+              },
+              "qualifies": true
+            }
+          },
+          "common_state_shadow": {
+            "paired_command_digests": 28,
+            "active_checks": 1615,
+            "warnings": 566,
+            "availability_masks": {
+              "return_guarded": 201,
+              "none": 365
+            },
+            "families": {
+              "return_guarded": {
+                "windows": 566,
+                "attempted": 2264,
+                "missing_corridor": 0,
+                "solved": 2240,
+                "road_rejects": 1562,
+                "traffic_rejects": 284,
+                "step_rejects": 973,
+                "progress_rejects": 863,
+                "available_candidates": 290,
+                "available_windows": 201,
+                "recommended_windows": 146,
+                "short_span_windows": 21
+              }
+            },
+            "overlapping_rejection_counts": true
+          },
+          "cases": {
+            "0137e7d50001568a": {
+              "type": "changing_lane",
+              "drive": "2021.09.27.03.45.53_veh-49",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 86.91357210668616,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            },
+            "1a7bcce7d7015161": {
+              "type": "starting_left_turn",
+              "drive": "2021.10.08.05.41.56_veh-50",
+              "scores_100": {
+                "control": 98.91054808829993,
+                "pdm": 100.0,
+                "return_shadow": 98.91054808829993,
+                "return_guarded": 98.91817572311183
+              }
+            },
+            "1b123600922354f5": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.28.08.27.17_veh-52",
+              "scores_100": {
+                "control": 77.56725247926737,
+                "pdm": 99.45907493444224,
+                "return_shadow": 77.56725247926737,
+                "return_guarded": 77.57135249650928
+              }
+            },
+            "32e5cbbb160a5a2c": {
+              "type": "changing_lane",
+              "drive": "2021.09.20.06.01.40_veh-51",
+              "scores_100": {
+                "control": 84.40921612482987,
+                "pdm": 100.0,
+                "return_shadow": 84.40921612482987,
+                "return_guarded": 83.89580462190777
+              }
+            },
+            "34e7641e5d5455a8": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.06.07.45.37_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            },
+            "3790f298baf9523c": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.30.02.45.10_veh-50",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "return_shadow": 87.5,
+                "return_guarded": 87.5
+              }
+            },
+            "3d4c6a9b77a156c0": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.08.27.03.25.14_veh-51",
+              "scores_100": {
+                "control": 96.20735481129333,
+                "pdm": 100.0,
+                "return_shadow": 96.20735481129333,
+                "return_guarded": 96.20735481129333
+              }
+            },
+            "51fe2990601155d1": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.14.06.39.45_veh-51",
+              "scores_100": {
+                "control": 68.75,
+                "pdm": 100.0,
+                "return_shadow": 68.75,
+                "return_guarded": 68.75
+              }
+            },
+            "581dd9b417195263": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.10.11.07.47.13_veh-50",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "return_shadow": 87.5,
+                "return_guarded": 87.5
+              }
+            },
+            "5931cc88812c5b86": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.10.04.03.30.52_veh-49",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_shadow": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "59e80648903f5fe9": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.29.01.46.47_veh-49",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "return_shadow": 87.5,
+                "return_guarded": 87.5
+              }
+            },
+            "674419536a0c53ae": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.29.08.40.49_veh-50",
+              "scores_100": {
+                "control": 78.63564158274913,
+                "pdm": 94.38983271576147,
+                "return_shadow": 78.63564158274913,
+                "return_guarded": 78.63564158274913
+              }
+            },
+            "6ae962c6c37e5558": {
+              "type": "changing_lane",
+              "drive": "2021.09.25.03.29.48_veh-49",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_shadow": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "6cc1e77ea0445607": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.06.02.21.00_veh-51",
+              "scores_100": {
+                "control": 96.34666217229201,
+                "pdm": 100.0,
+                "return_shadow": 96.34666217229201,
+                "return_guarded": 96.34666217229201
+              }
+            },
+            "6fc00ab90a925543": {
+              "type": "changing_lane",
+              "drive": "2021.09.27.04.05.07_veh-50",
+              "scores_100": {
+                "control": 98.75158582953209,
+                "pdm": 99.71244605132239,
+                "return_shadow": 98.75158582953209,
+                "return_guarded": 98.75906590426013
+              }
+            },
+            "71d0b4728b745fbc": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.02.07.06.50_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_shadow": 0.0,
+                "return_guarded": 34.375
+              }
+            },
+            "81c5c0c7cadf5704": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.27.08.03.54_veh-52",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 0.0,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            },
+            "85d5b3713e735df6": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.28.04.07.40_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            },
+            "8eabbbe4e9bf5e23": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.29.08.14.53_veh-53",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 99.40509092030032,
+                "return_shadow": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "b3a648226480551d": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.07.06.21.22_veh-51",
+              "scores_100": {
+                "control": 93.91981352113719,
+                "pdm": 100.0,
+                "return_shadow": 93.91981352113719,
+                "return_guarded": 93.74352258924041
+              }
+            },
+            "bec7f30462065ff5": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.06.01.44.26_veh-51",
+              "scores_100": {
+                "control": 84.77812204008121,
+                "pdm": 100.0,
+                "return_shadow": 84.77812204008121,
+                "return_guarded": 84.77812204008121
+              }
+            },
+            "c4773bc7db0e53b8": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.29.03.22.12_veh-53",
+              "scores_100": {
+                "control": 56.25,
+                "pdm": 100.0,
+                "return_shadow": 56.25,
+                "return_guarded": 56.25
+              }
+            },
+            "d0585ba391c7500b": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.29.03.38.25_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 44.226285126440445,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            },
+            "def93571f14557be": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.27.01.02.20_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_shadow": 0.0,
+                "return_guarded": 100.0
+              }
+            },
+            "e5d93217f81b53c9": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.29.06.46.09_veh-53",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_shadow": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "ea92d4e5a0d752cc": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.29.00.31.17_veh-49",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 68.35733748131796,
+                "return_shadow": 0.0,
+                "return_guarded": 81.23671736174776
+              }
+            },
+            "ed33f3fbb95d5d42": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.10.08.03.32.58_veh-51",
+              "scores_100": {
+                "control": 90.80950912745287,
+                "pdm": 100.0,
+                "return_shadow": 90.80950912745287,
+                "return_guarded": 90.81124925986418
+              }
+            },
+            "f57cf6d1f75f5c20": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.03.08.13.30_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 0.0,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            }
+          }
+        },
+        "r": {
+          "arms": {
+            "control": {
+              "n": 28,
+              "score_100": 60.3292456967741,
+              "road": 9,
+              "fault_cases": 3,
+              "fault_events": 3,
+              "progress": 0.8737153826087765,
+              "no_progress": 0,
+              "ttc": 0.8571428571428571,
+              "comfort": 0.6071428571428571,
+              "callback_ms": [
+                4.3657710193656385,
+                141.9044804293662
+              ],
+              "checked": 0,
+              "warnings": 0,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "pdm": {
+              "n": 28,
+              "score_100": 89.16351694886083,
+              "road": 0,
+              "fault_cases": 0,
+              "fault_events": 0,
+              "progress": 0.9232946037605736,
+              "no_progress": 1,
+              "ttc": 0.8928571428571429,
+              "comfort": 0.9642857142857143,
+              "callback_ms": null,
+              "checked": 0,
+              "warnings": 0,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "return_shadow": {
+              "n": 28,
+              "score_100": 60.32924569677412,
+              "road": 9,
+              "fault_cases": 3,
+              "fault_events": 3,
+              "progress": 0.8737153826087765,
+              "no_progress": 0,
+              "ttc": 0.8571428571428571,
+              "comfort": 0.6071428571428571,
+              "callback_ms": [
+                14.154145959764719,
+                145.92924045282413
+              ],
+              "checked": 1651,
+              "warnings": 569,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 5
+            },
+            "return_guarded": {
+              "n": 28,
+              "score_100": 66.3588371242337,
+              "road": 7,
+              "fault_cases": 2,
+              "fault_events": 2,
+              "progress": 0.8737914844251222,
+              "no_progress": 0,
+              "ttc": 0.8571428571428571,
+              "comfort": 0.6071428571428571,
+              "callback_ms": [
+                13.329332985449582,
+                146.38942194869733
+              ],
+              "checked": 1648,
+              "warnings": 406,
+              "adopted": 136,
+              "errors": 0,
+              "advisory_skips": 4
+            }
+          },
+          "contrasts": {
+            "return_guarded": {
+              "delta_points": 6.029591427459588,
+              "paired_95": [
+                -0.003058191658048558,
+                15.625593494801718
+              ],
+              "progress_delta": 7.610181634596607e-05,
+              "rescued_road": [
+                "71d0b4728b745fbc",
+                "def93571f14557be"
+              ],
+              "new_road": [],
+              "increased_fault_events": [],
+              "new_no_progress": [],
+              "wins_ties_losses": [
+                6,
+                21,
+                1
+              ],
+              "callback_limit_ms": 200.0,
+              "gates": {
+                "positive_cls": true,
+                "road_or_fault_benefit": true,
+                "no_new_road": true,
+                "no_increased_fault_events": true,
+                "no_new_no_progress": true,
+                "nondecreasing_mean_progress": true,
+                "clean": true,
+                "callback_budget": true
+              },
+              "qualifies": true
+            }
+          },
+          "common_state_shadow": {
+            "paired_command_digests": 28,
+            "active_checks": 1651,
+            "warnings": 569,
+            "availability_masks": {
+              "return_guarded": 199,
+              "none": 370
+            },
+            "families": {
+              "return_guarded": {
+                "windows": 569,
+                "attempted": 2276,
+                "missing_corridor": 0,
+                "solved": 2251,
+                "road_rejects": 1769,
+                "traffic_rejects": 81,
+                "step_rejects": 935,
+                "progress_rejects": 788,
+                "available_candidates": 274,
+                "available_windows": 199,
+                "recommended_windows": 150,
+                "short_span_windows": 13
+              }
+            },
+            "overlapping_rejection_counts": true
+          },
+          "cases": {
+            "0137e7d50001568a": {
+              "type": "changing_lane",
+              "drive": "2021.09.27.03.45.53_veh-49",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            },
+            "1a7bcce7d7015161": {
+              "type": "starting_left_turn",
+              "drive": "2021.10.08.05.41.56_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            },
+            "1b123600922354f5": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.28.08.27.17_veh-52",
+              "scores_100": {
+                "control": 77.56771806133362,
+                "pdm": 98.10850725937776,
+                "return_shadow": 77.56771806133362,
+                "return_guarded": 77.57181837095814
+              }
+            },
+            "32e5cbbb160a5a2c": {
+              "type": "changing_lane",
+              "drive": "2021.09.20.06.01.40_veh-51",
+              "scores_100": {
+                "control": 98.74306725949693,
+                "pdm": 100.0,
+                "return_shadow": 98.74306725949693,
+                "return_guarded": 98.65023118758555
+              }
+            },
+            "34e7641e5d5455a8": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.06.07.45.37_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            },
+            "3790f298baf9523c": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.30.02.45.10_veh-50",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "return_shadow": 87.5,
+                "return_guarded": 87.5
+              }
+            },
+            "3d4c6a9b77a156c0": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.08.27.03.25.14_veh-51",
+              "scores_100": {
+                "control": 96.20735481129333,
+                "pdm": 100.0,
+                "return_shadow": 96.20735481129333,
+                "return_guarded": 96.20735481129333
+              }
+            },
+            "51fe2990601155d1": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.14.06.39.45_veh-51",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_shadow": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "581dd9b417195263": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.10.11.07.47.13_veh-50",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "return_shadow": 87.5,
+                "return_guarded": 87.5
+              }
+            },
+            "5931cc88812c5b86": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.10.04.03.30.52_veh-49",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_shadow": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "59e80648903f5fe9": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.29.01.46.47_veh-49",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "return_shadow": 87.5,
+                "return_guarded": 87.5
+              }
+            },
+            "674419536a0c53ae": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.29.08.40.49_veh-50",
+              "scores_100": {
+                "control": 78.63564158274913,
+                "pdm": 89.96088934664168,
+                "return_shadow": 78.63564158274913,
+                "return_guarded": 78.63564158274913
+              }
+            },
+            "6ae962c6c37e5558": {
+              "type": "changing_lane",
+              "drive": "2021.09.25.03.29.48_veh-49",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_shadow": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "6cc1e77ea0445607": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.06.02.21.00_veh-51",
+              "scores_100": {
+                "control": 96.34666217229201,
+                "pdm": 100.0,
+                "return_shadow": 96.34666217229201,
+                "return_guarded": 96.34666217229201
+              }
+            },
+            "6fc00ab90a925543": {
+              "type": "changing_lane",
+              "drive": "2021.09.27.04.05.07_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 99.19235084917908,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            },
+            "71d0b4728b745fbc": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.02.07.06.50_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_shadow": 0.0,
+                "return_guarded": 68.75
+              }
+            },
+            "81c5c0c7cadf5704": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.27.08.03.54_veh-52",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 0.0,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            },
+            "85d5b3713e735df6": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.28.04.07.40_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            },
+            "8eabbbe4e9bf5e23": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.29.08.14.53_veh-53",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 99.40509092030032,
+                "return_shadow": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "b3a648226480551d": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.07.06.21.22_veh-51",
+              "scores_100": {
+                "control": 92.69232880124898,
+                "pdm": 95.5726088460403,
+                "return_shadow": 92.69232880124898,
+                "return_guarded": 92.69780168652471
+              }
+            },
+            "bec7f30462065ff5": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.06.01.44.26_veh-51",
+              "scores_100": {
+                "control": 84.77812204008121,
+                "pdm": 100.0,
+                "return_shadow": 84.77812204008121,
+                "return_guarded": 84.77812204008121
+              }
+            },
+            "c4773bc7db0e53b8": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.29.03.22.12_veh-53",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "return_shadow": 87.5,
+                "return_guarded": 87.5
+              }
+            },
+            "d0585ba391c7500b": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.29.03.38.25_veh-50",
+              "scores_100": {
+                "control": 75.30039333558811,
+                "pdm": 45.77166301165476,
+                "return_shadow": 75.30039333558811,
+                "return_guarded": 75.30039333558811
+              }
+            },
+            "def93571f14557be": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.27.01.02.20_veh-50",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_shadow": 0.0,
+                "return_guarded": 100.0
+              }
+            },
+            "e5d93217f81b53c9": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.29.06.46.09_veh-53",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_shadow": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "ea92d4e5a0d752cc": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.29.00.31.17_veh-49",
+              "scores_100": {
+                "control": 48.138082318138956,
+                "pdm": 68.56736433490941,
+                "return_shadow": 48.138082318138956,
+                "return_guarded": 48.298165031607226
+              }
+            },
+            "ed33f3fbb95d5d42": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.10.08.03.32.58_veh-51",
+              "scores_100": {
+                "control": 90.80950912745287,
+                "pdm": 100.0,
+                "return_shadow": 90.80950912745287,
+                "return_guarded": 90.81124925986418
+              }
+            },
+            "f57cf6d1f75f5c20": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.03.08.13.30_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 0.0,
+                "return_shadow": 0.0,
+                "return_guarded": 0.0
+              }
+            }
+          }
+        }
+      }
+    },
+    "return_reserve": {
+      "run": "hae-return-sg-20261202.8GjvoLDL",
+      "source_sha256": "2788b91ccd23befa0e0091c96c7106a2d0dd689fcd9f84901e57afa11c436744",
+      "drives": 14,
+      "scored_simulations": 84,
+      "decision": "keep_default",
+      "winner": null,
+      "outcomes": {
+        "nr": {
+          "arms": {
+            "control": {
+              "n": 14,
+              "score_100": 65.90020695372239,
+              "road": 4,
+              "fault_cases": 0,
+              "fault_events": 0,
+              "progress": 0.980235193947688,
+              "no_progress": 0,
+              "ttc": 0.8571428571428571,
+              "comfort": 0.6428571428571429,
+              "callback_ms": [
+                4.564562521409243,
+                42.26811243686824
+              ],
+              "checked": 0,
+              "warnings": 0,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "pdm": {
+              "n": 14,
+              "score_100": 90.625,
+              "road": 0,
+              "fault_cases": 1,
+              "fault_events": 2,
+              "progress": 1.0,
+              "no_progress": 0,
+              "ttc": 0.8571428571428571,
+              "comfort": 1.0,
+              "callback_ms": null,
+              "checked": 0,
+              "warnings": 0,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "return_guarded": {
+              "n": 14,
+              "score_100": 73.05270813604655,
+              "road": 3,
+              "fault_cases": 0,
+              "fault_events": 0,
+              "progress": 0.9805438032106325,
+              "no_progress": 0,
+              "ttc": 0.8571428571428571,
+              "comfort": 0.6428571428571429,
+              "callback_ms": [
+                15.147458529099822,
+                109.80237694457168
+              ],
+              "checked": 941,
+              "warnings": 294,
+              "adopted": 111,
+              "errors": 0,
+              "advisory_skips": 8
+            }
+          },
+          "contrasts": {
+            "return_guarded": {
+              "delta_points": 7.152501182324154,
+              "paired_95": [
+                -0.018341921928586937,
+                21.447468804168643
+              ],
+              "progress_delta": 0.0003086092629443958,
+              "rescued_road": [
+                "9d44c4c943dd582b"
+              ],
+              "new_road": [],
+              "increased_fault_events": [],
+              "new_no_progress": [],
+              "wins_ties_losses": [
+                2,
+                10,
+                2
+              ],
+              "callback_limit_ms": 200.0,
+              "gates": {
+                "positive_cls": true,
+                "road_or_fault_benefit": true,
+                "no_new_road": true,
+                "no_increased_fault_events": true,
+                "no_new_no_progress": true,
+                "nondecreasing_mean_progress": true,
+                "clean": true,
+                "callback_budget": true
+              },
+              "qualifies": true
+            }
+          },
+          "common_state_shadow": {},
+          "cases": {
+            "1a551b06e8d65170": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.20.07.00.11_veh-49",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "236f7e8f933e5722": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.28.03.23.36_veh-53",
+              "scores_100": {
+                "control": 86.7915833283335,
+                "pdm": 100.0,
+                "return_guarded": 86.7915833283335
+              }
+            },
+            "4c72023089f65ba3": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.30.03.55.10_veh-50",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "return_guarded": 87.5
+              }
+            },
+            "524cede49e715d19": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.25.01.35.31_veh-50",
+              "scores_100": {
+                "control": 53.74362576180777,
+                "pdm": 100.0,
+                "return_guarded": 54.00818902016877
+              }
+            },
+            "5a1516369b74551c": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.27.00.59.11_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_guarded": 0.0
+              }
+            },
+            "638a29e34a305c7d": {
+              "type": "changing_lane",
+              "drive": "2021.09.29.04.12.31_veh-51",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 68.75,
+                "return_guarded": 0.0
+              }
+            },
+            "929e871cc3695c55": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.06.03.35.43_veh-51",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_guarded": 0.0
+              }
+            },
+            "9d44c4c943dd582b": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.08.18.08.10.40_veh-51",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "a17387220db65a79": {
+              "type": "changing_lane",
+              "drive": "2021.09.29.07.38.10_veh-53",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "d74ae951c98c5cd5": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.25.04.03.42_veh-49",
+              "scores_100": {
+                "control": 97.20316482950962,
+                "pdm": 100.0,
+                "return_guarded": 97.07592462833223
+              }
+            },
+            "da567de5e2c159db": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.08.30.07.00.41_veh-49",
+              "scores_100": {
+                "control": 97.36452343246268,
+                "pdm": 100.0,
+                "return_guarded": 97.36221692781722
+              }
+            },
+            "e656477525bc54ff": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.21.06.44.00_veh-49",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 0.0,
+                "return_guarded": 100.0
+              }
+            },
+            "ec93e10c717e5f59": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.27.02.07.30_veh-51",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "ed5dff6fdc8b5f44": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.02.02.55.40_veh-53",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_guarded": 100.0
+              }
+            }
+          }
+        },
+        "r": {
+          "arms": {
+            "control": {
+              "n": 14,
+              "score_100": 62.05985474186618,
+              "road": 5,
+              "fault_cases": 0,
+              "fault_events": 0,
+              "progress": 0.9859153517397179,
+              "no_progress": 0,
+              "ttc": 1.0,
+              "comfort": 0.7142857142857143,
+              "callback_ms": [
+                3.5587080055847764,
+                41.262180563062415
+              ],
+              "checked": 0,
+              "warnings": 0,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "pdm": {
+              "n": 14,
+              "score_100": 99.10714285714286,
+              "road": 0,
+              "fault_cases": 0,
+              "fault_events": 0,
+              "progress": 1.0,
+              "no_progress": 0,
+              "ttc": 1.0,
+              "comfort": 0.9285714285714286,
+              "callback_ms": null,
+              "checked": 0,
+              "warnings": 0,
+              "adopted": 0,
+              "errors": 0,
+              "advisory_skips": 0
+            },
+            "return_guarded": {
+              "n": 14,
+              "score_100": 76.33632664060353,
+              "road": 3,
+              "fault_cases": 0,
+              "fault_events": 0,
+              "progress": 0.985619595356456,
+              "no_progress": 0,
+              "ttc": 1.0,
+              "comfort": 0.7142857142857143,
+              "callback_ms": [
+                13.001833518501371,
+                90.29390239389595
+              ],
+              "checked": 946,
+              "warnings": 289,
+              "adopted": 120,
+              "errors": 0,
+              "advisory_skips": 26
+            }
+          },
+          "contrasts": {
+            "return_guarded": {
+              "delta_points": 14.276471898737352,
+              "paired_95": [
+                -0.01833097277531876,
+                35.705043327308786
+              ],
+              "progress_delta": -0.00029575638326192637,
+              "rescued_road": [
+                "9d44c4c943dd582b",
+                "e656477525bc54ff"
+              ],
+              "new_road": [],
+              "increased_fault_events": [],
+              "new_no_progress": [],
+              "wins_ties_losses": [
+                2,
+                10,
+                2
+              ],
+              "callback_limit_ms": 200.0,
+              "gates": {
+                "positive_cls": true,
+                "road_or_fault_benefit": true,
+                "no_new_road": true,
+                "no_increased_fault_events": true,
+                "no_new_no_progress": true,
+                "nondecreasing_mean_progress": false,
+                "clean": true,
+                "callback_budget": true
+              },
+              "qualifies": false
+            }
+          },
+          "common_state_shadow": {},
+          "cases": {
+            "1a551b06e8d65170": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.09.20.07.00.11_veh-49",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "236f7e8f933e5722": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.28.03.23.36_veh-53",
+              "scores_100": {
+                "control": 86.7915833283335,
+                "pdm": 100.0,
+                "return_guarded": 86.7915833283335
+              }
+            },
+            "4c72023089f65ba3": {
+              "type": "waiting_for_pedestrian_to_cross",
+              "drive": "2021.09.30.03.55.10_veh-50",
+              "scores_100": {
+                "control": 87.5,
+                "pdm": 100.0,
+                "return_guarded": 87.5
+              }
+            },
+            "524cede49e715d19": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.25.01.35.31_veh-50",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "5a1516369b74551c": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.27.00.59.11_veh-53",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_guarded": 0.0
+              }
+            },
+            "638a29e34a305c7d": {
+              "type": "changing_lane",
+              "drive": "2021.09.29.04.12.31_veh-51",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_guarded": 0.0
+              }
+            },
+            "929e871cc3695c55": {
+              "type": "starting_right_turn",
+              "drive": "2021.09.06.03.35.43_veh-51",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_guarded": 0.0
+              }
+            },
+            "9d44c4c943dd582b": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.08.18.08.10.40_veh-51",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "a17387220db65a79": {
+              "type": "changing_lane",
+              "drive": "2021.09.29.07.38.10_veh-53",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 87.5,
+                "return_guarded": 100.0
+              }
+            },
+            "d74ae951c98c5cd5": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.25.04.03.42_veh-49",
+              "scores_100": {
+                "control": 97.20316482950962,
+                "pdm": 100.0,
+                "return_guarded": 97.07592462833223
+              }
+            },
+            "da567de5e2c159db": {
+              "type": "starting_straight_traffic_light_intersection_traversal",
+              "drive": "2021.08.30.07.00.41_veh-49",
+              "scores_100": {
+                "control": 97.34321822828346,
+                "pdm": 100.0,
+                "return_guarded": 97.34106501178377
+              }
+            },
+            "e656477525bc54ff": {
+              "type": "starting_left_turn",
+              "drive": "2021.09.21.06.44.00_veh-49",
+              "scores_100": {
+                "control": 0.0,
+                "pdm": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "ec93e10c717e5f59": {
+              "type": "high_lateral_acceleration",
+              "drive": "2021.09.27.02.07.30_veh-51",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_guarded": 100.0
+              }
+            },
+            "ed5dff6fdc8b5f44": {
+              "type": "near_multiple_vehicles",
+              "drive": "2021.09.02.02.55.40_veh-53",
+              "scores_100": {
+                "control": 100.0,
+                "pdm": 100.0,
+                "return_guarded": 100.0
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

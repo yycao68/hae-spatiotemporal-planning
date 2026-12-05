@@ -1,19 +1,18 @@
 """
-Hybrid Asynchronous Escape (async HAE) for the coupled spatiotemporal planner.
+HAE-Async: the deferred schedule of Hybrid Asynchronous Escape (HAE).
 
-The synchronous Adaptive HAE (coupled_planner.py) runs recovery---the exact
-CVXPY/SCS backstop and the L2/L3 levels---inside the control loop, so a hard cycle
-blocks for 0.1-1 s and the primary-loop latency has a heavy tail. This planner
+HAE-Sync (CoupledSingleStageHAE) runs recovery, including the solver backstop
+and the L2/L3 levels, inside the planning call. This planner
 decouples the two, following the asynchronous-escape architecture:
 
-  * PRIMARY loop (every cycle): one fast OSQP solve in the current mode, with
-    backstop=False so it NEVER calls the slow exact solver. Its per-cycle latency
-    is therefore bounded at the fast-solve time regardless of recovery.
+    * PRIMARY loop: fast solves in the current mode, with backstop=False. The
+        iteration cap is not a wall-clock deadline.
   * ESCAPE "thread" (off the control loop): when the primary cannot certify a
     solution, the expensive level-determination (which HAE level resolves the
     situation, including the exact solve) runs off-loop; its wall-clock cost is
     charged to the background, and the chosen mode becomes available
-    ceil(t_escape / dt_cycle) cycles later. Until then the primary tracks a fast
+    after the configured delay (100 ms by default, rounded up to cycles).
+    Until then the primary tracks a fast
     plan or a rechecked previous plan, and brakes if neither is available.
     A failed solve alone does not establish that L4 started. Recovery enters the primary QP only
     through mode parameters / the linear cost term, so the Hessian and feasible
@@ -21,8 +20,8 @@ decouples the two, following the asynchronous-escape architecture:
 
 This is a single-process *model* of the asynchronous timing (deterministic and
 reproducible): the escape computation is executed, but its latency is attributed
-to the background and its result deferred, exactly as a real escape thread would
-behave. The reported primary latency is the fast solve alone.
+to the background and its result deferred. The reported primary latency excludes
+the measured oracle time; the complete callback wall time does not.
 
 Modes: 0 nominal, 1 nominal+linear-cost (L1), 2 adjacent-lane corridor (L2),
 3 emergency intent (L3), 4 minimum-risk brake (L4).
@@ -37,9 +36,10 @@ from coupled_planner import (make_qp, CoupledSingleStageHAE, _split, A_EMERGENCY
                              merge_topology, road_clear, solve_footprint_consistent, first_step_steering_ok)
 from scenarios import (shifted_plan_if_safe, homotopy_builders, build_homotopy, nearest_lane, corridor_lane, reach_max,
                        EGO_LANE, ADJ_LANE)
+from planner_variants import PlannerVariant
 
 class CoupledAsyncHAE:
-    name = "Coupled QP + async HAE"
+    name = PlannerVariant.HAE_ASYNC.label
     use_hae = True
     # Escape delay model (ms): fixed by default so that results do not depend on
     # machine load (nuPlan, synthetic tables, adversarial); None: the measured wall-clock time of the oracle.
@@ -60,6 +60,7 @@ class CoupledAsyncHAE:
     CYCLE_ITERS = None
     NOMINAL_AMIN = -5.0     # braking bound of the L0 / L1 fast solves (the nuPlan comfort variant lowers it)
     COOLDOWN = 5            # cycles (1 s) without progress-triggered relaunch after a level-0 result
+    NOMINAL_AMIN = -5.0     # braking bound of the nominal and L1 fast solves (L3 uses A_EMERGENCY)
 
     def __init__(self, model, v_des=16.7, *, sharp_aeb=False):
         self.m = model

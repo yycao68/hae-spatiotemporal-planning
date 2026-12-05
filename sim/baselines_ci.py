@@ -1,8 +1,8 @@
-"""Recovery-architecture comparison with confidence intervals.
+"""Legacy per-axis recovery comparison with confidence intervals (not the coupled paper tables).
 
 Adds two recovery baselines -- a soft-constrained single QP and a single
 emergency-stop fallback -- alongside the decoupled baseline, the nominal
-time-aware QP, and full HAE. Reports per-scenario success with Wilson 95%
+time-aware QP, and its synchronous SingleStageHAE prototype. Reports per-scenario success with Wilson 95%
 confidence intervals, plus the mixed-event success rate per planner.
 
 Run:  python3 baselines_ci.py --n-mc 50 --n-per-level 10
@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PLANNERS = [DecoupledBaseline, SoftConstrained, SingleFallback,
             SingleStage, SingleStageHAE]
 SHORT = ["Decoupled DP+PJ", "Soft-constrained QP", "Single fallback",
-         "Time-aware, no HAE", "Full HAE"]
+         "Per-axis, no ladder", "Legacy per-axis HAE"]
 
 SCENARIOS = [
     (make_scenario_A, "A: parallel blocking"),

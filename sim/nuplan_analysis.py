@@ -26,6 +26,8 @@ import os
 
 import numpy as np
 
+from planner_variants import planner_label
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAP_MIN, TTC_MIN = 1.0, 1.5
 N_BOOT = 2000
@@ -273,7 +275,7 @@ def main():
             g = t["genuine_at_fault"]; mv = t["margin_violation"]; e = t["escape_windows"]
             progress = '/'.join('n/a' if t[key] is None else f'{t[key]:.2f}'
                                 for key in ('progress_median', 'progress_p10'))
-            print(f"  {k:10s} at-fault {100*g[0]:5.2f}% [{100*g[1]:.2f},{100*g[2]:.2f}]  "
+            print(f"  {planner_label(k):10s} at-fault {100*g[0]:5.2f}% [{100*g[1]:.2f},{100*g[2]:.2f}]  "
                   f"margin-viol {100*mv[0]:5.1f}%  escape {100*e[0]:5.1f}%  "
                   f"prog p50/p10 {progress}  "
                   f"lat p50/p99/max {t['latency'][50]:.1f}/{t['latency'][99]:.0f}/{t['latency']['max']:.0f} ms  "
@@ -281,8 +283,8 @@ def main():
                   f"stop-viol {100*t['stop_violation'][0]:.1f}%  kinds {t['fault_kinds']}")
         for hk in ("hae", "async_hae"):
             if f"triggers_{hk}" in r:
-                print(f"  safety triggers {hk}: {r[f'triggers_{hk}']}")
-                print(f"  progress escapes {hk}: {r[f'progress_escapes_{hk}']}")
+                print(f"  safety triggers {planner_label(hk)}: {r[f'triggers_{hk}']}")
+                print(f"  progress escapes {planner_label(hk)}: {r[f'progress_escapes_{hk}']}")
 
 
 if __name__ == "__main__":

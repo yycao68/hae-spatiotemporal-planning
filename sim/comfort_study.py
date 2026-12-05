@@ -1,6 +1,6 @@
 """Larger-sample, wider-perturbation benchmark with extended comfort metrics.
 
-For every planner of the main benchmark (plus asynchronous HAE and SSC), scenario A-E, and
+For every main-table planner (including HAE-Sync), plus HAE-Async and SSC, scenario A-E, and
 perturbation level (+-20 % as in the paper, +-30 %), runs n episodes (default
 100, seeds 0..n-1; seeds 0-49 at +-20 % are the main benchmark's episodes) and the
 mixed-event benchmark with n_per_level episodes per family (default 20, seed
@@ -30,6 +30,8 @@ import time
 from multiprocessing import Pool
 
 import numpy as np
+
+from planner_variants import planner_label
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "comfort_study.json")
@@ -215,13 +217,13 @@ def main():
         print(f"=== noise +-{float(key):.0%}, n = {args.n} ===")
         for tag, per in per_scn.items():
             for lab, c in per.items():
-                print(f"  {tag} {lab:30s} {c['rate']:5.1f}% [{c['ci'][0]:.0f}-{c['ci'][1]:.0f}]  "
+                print(f"  {tag} {planner_label(lab):30s} {c['rate']:5.1f}% [{c['ci'][0]:.0f}-{c['ci'][1]:.0f}]  "
                       f"jlon {c['median_peak_jerk_lon']:.1f}/{c['median_rms_jerk_lon']:.2f}  "
                       f"jlat {c['median_peak_jerk_lat']:.1f}/{c['median_rms_jerk_lat']:.2f}  "
                       f"alat {c['median_peak_acc_lat']:.2f}  steer {c['median_peak_steer_rate_deg']:.1f} deg/s")
     print(f"=== mixed, {total} episodes ===")
     for lab, c in mixed.items():
-        print(f"  {lab:30s} {c['rate']:5.1f}% [{c['ci'][0]:.0f}-{c['ci'][1]:.0f}]")
+        print(f"  {planner_label(lab):30s} {c['rate']:5.1f}% [{c['ci'][0]:.0f}-{c['ci'][1]:.0f}]")
     print(f"  oracle {report['oracle']}")
     print(f"wrote {args.out} in {report['wall_s']:.0f}s")
 

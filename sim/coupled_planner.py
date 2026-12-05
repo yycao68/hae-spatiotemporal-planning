@@ -29,6 +29,7 @@ import numpy as np
 import cvxpy as cp
 import scipy.sparse as sp
 
+from planner_variants import PlannerVariant
 from common import TripleIntegrator, LON_MARGIN, A_BUDGET, OCT_T, budget_norm, budget_room  # noqa: F401 (LON_MARGIN: set_margin() in nuplan_replay.py writes it)
 from scenarios import (build_homotopy, homotopy_builders,
                        nearest_lane, corridor_lane, lane_clear_dist, reach_max,
@@ -101,12 +102,13 @@ def steering_caps(x0_6, ref_v, jl_nominal, *, amin=None, j_max=None, dt=None, fi
     return float(alat_cap), float(jlat_cap)
 
 
+REST_SPEED = 0.01          # [m/s, m/s^2] below this a speed or lateral state is at rest: the noise and vibration floor of a real vehicle
 _STEERING_FRACTIONS = np.linspace(0., 1., 21)
 
 
 def first_step_steering_ok(lon_start, lat_start, lon_end, lat_end, dt):
     """Check road-wheel angle/rate on the first constant-jerk step in local planar coordinates."""
-    if max(abs(lat_start[1]), abs(lat_start[2]), abs(lat_end[1]), abs(lat_end[2])) < 1e-8:
+    if max(abs(lat_start[1]), abs(lat_start[2]), abs(lat_end[1]), abs(lat_end[2])) < REST_SPEED:
         return True
     elapsed = dt * _STEERING_FRACTIONS
     jerk_s = (lon_end[2] - lon_start[2]) / dt
@@ -116,7 +118,7 @@ def first_step_steering_ok(lon_start, lat_start, lon_end, lat_end, dt):
     accel_s = lon_start[2] + elapsed * jerk_s
     accel_l = lat_start[2] + elapsed * jerk_l
     speed_sq = speed_s**2 + speed_l**2
-    if np.any(speed_sq <= 1e-12):
+    if np.any(speed_sq <= REST_SPEED ** 2):
         return False
     cross = speed_s * accel_l - speed_l * accel_s
     curvature = cross / speed_sq**1.5
@@ -227,10 +229,13 @@ LAT_ROAD_LO, LAT_ROAD_HI = ADJ_LANE - 1.0, EGO_LANE + 1.0   # hard lateral road 
 ENTRY_LAT_SCALE = 0.5         # fraction of the lateral caps the entry envelope assumes
 
 
-def lateral_entry_rows(x0_6, lat_cap, jlat_cap, dt, N, floor=None, j_max=5.0):
+def lateral_entry_rows(x0_6, lat_cap, jlat_cap, dt, N, floor=None, j_max=5.0, road=None):
     """Bounds of the lateral road rows (lo, hi) and the heading-row allowance
     (excess) for the predicted states k = 1..N, relaxed to what the entry state
     can recover -- the lateral counterpart of accel_floor / budget_cap.
+
+    road: optional (lo, hi), each (N,), replacing the fixed [LAT_ROAD_LO, LAT_ROAD_HI]
+    rows (set_centripetal takes them from a scenario's road_rows).
 
     The road rows |l| inside [LAT_ROAD_LO, LAT_ROAD_HI] and the heading rows
     |v_l| <= HEADING_TAN v_s bind every predicted state; an entry state moving
@@ -268,8 +273,9 @@ def lateral_entry_rows(x0_6, lat_cap, jlat_cap, dt, N, floor=None, j_max=5.0):
 
     l_dn, v_dn = extremal(-1.0)
     l_up, v_up = extremal(+1.0)
-    hi = np.maximum(LAT_ROAD_HI, l_dn + 1e-3)
-    lo = np.minimum(LAT_ROAD_LO, l_up - 1e-3)
+    road_lo, road_hi = (LAT_ROAD_LO, LAT_ROAD_HI) if road is None else road
+    hi = np.maximum(road_hi, l_dn + 1e-3)
+    lo = np.minimum(road_lo, l_up - 1e-3)
     # lowest reachable longitudinal speed at the predicted states k = 1..N
     fl = np.full(N + 1, -5.0) if floor is None else np.asarray(floor, float) * np.ones(N + 1)
     a, v = float(x0[2]), vs0
@@ -313,11 +319,32 @@ def centripetal_offsets(scn, X0_lon, model):
 
 
 def set_centripetal(planner, scn, X0_lon):
-    """Set the centripetal offsets of every QP the planner solves this cycle."""
+    """Set the per-cycle scenario inputs of every QP the planner solves: the
+    centripetal offsets and, if the scenario provides road_rows(X0_lon, model), the
+    map-derived lateral road rows (None keeps the fixed rows)."""
     c = centripetal_offsets(scn, X0_lon, planner.m)
-    for qp in (getattr(planner, "qp", None), getattr(planner, "qp_comfort", None)):
+    rows_of = getattr(scn, "road_rows", None)
+    rows = None if rows_of is None else rows_of(X0_lon, planner.m)
+    shift_of = getattr(scn, "target_offsets", None)
+    shift = None if shift_of is None else shift_of(X0_lon, planner.m)
+    cap_of = getattr(scn, "accel_cap", None)
+    cap = None if cap_of is None else cap_of(X0_lon, planner.m)
+    safe_of = getattr(scn, "safe_rows", None)
+    safe = rows
+    if safe_of is not None:                      # lateral safe distance: the nominal QP only, like the accel cap
+        safe = safe_of(X0_lon, planner.m, (np.full(planner.m.N, LAT_ROAD_LO), np.full(planner.m.N, LAT_ROAD_HI))
+                       if rows is None else rows)
+    nominal = getattr(planner, "qp_comfort", None)
+    if nominal is not None:                      # the escape QP keeps its full authority
+        base = nominal.__dict__.setdefault("_a_max_base", nominal.a_max)
+        nominal.a_max = base if cap is None else min(base, cap)
+        if getattr(nominal, "_bk", None) is not None:
+            nominal._bk.a_max = nominal.a_max
+    for qp, qp_rows in ((getattr(planner, "qp", None), rows), (getattr(planner, "qp_comfort", None), safe)):
         if qp is not None and hasattr(qp, "alat_offset"):
             qp.alat_offset = c
+            qp.road_rows = qp_rows
+            qp.target_offsets = shift
 
 
 def road_clear(scn, t0, ego_s, ego_l, clear_lat, clear_range):
@@ -340,8 +367,16 @@ def reference_increments(model, ref_rise):
     return float(ref_rise) * model.dt * np.arange(1, model.N + 1)
 
 
-def tracking_speed(ref_v, entry_speed, increments):
+def tracking_speed(ref_v, entry_speed, increments, *, profile=None, profile_steps=None):
     requested = max(0., float(ref_v))
+    if profile is not None:
+        profile = np.asarray(profile, dtype=float)
+        if (profile_steps is None or profile.shape != (profile_steps,) or not np.isfinite(profile).all()
+                or np.any(profile < 0.) or not np.isclose(profile[0], requested, rtol=0., atol=1e-10)):
+            raise ValueError('Invalid per-step tracking profile or initial target')
+        requested = profile
+    elif profile_steps is not None:
+        requested = np.full(profile_steps, requested)
     return requested if increments is None else np.minimum(requested, max(0., float(entry_speed)) + increments)
 
 
@@ -351,9 +386,16 @@ def obj_constant(N, w_v, w_l, ref_v, l_target):
     by objective value, so it must be added back: without it the l_target = -3.5 m
     candidate was credited N w_l L^2 = 1960 and won even on an empty road, i.e. the
     coupled planners changed lane without any reason (found 2026-11-25)."""
+    lateral = w_l * float(np.sum(np.square(np.broadcast_to(l_target, (N,)))))     # l_target: scalar or (N,) per step
     if np.ndim(ref_v):
-        return w_v * float(ref_v @ ref_v) + N * w_l * l_target ** 2
-    return N * (w_v * ref_v ** 2 + w_l * l_target ** 2)
+        return w_v * float(ref_v @ ref_v) + lateral
+    return N * w_v * ref_v ** 2 + lateral
+
+
+def lateral_targets(l_target, offsets, N):
+    """(N,) lateral tracking targets: the lane target, plus the map-derived offsets for the ego's own lane only."""
+    base = np.full(N, float(l_target))
+    return base if offsets is None or abs(float(l_target)) > 1e-9 else base + np.asarray(offsets, float)
 
 
 def make_qp(model, prepare_backstop=True, **kw):
@@ -366,10 +408,13 @@ class CoupledQP:
 
     def __init__(self, model: TripleIntegrator, k_hard=10,
                  v_max=33.33, a_max=3.0, j_max=5.0, jl_max=8.0,
-                 w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3, warm_exact=False, *, ref_rise=None):
+                 w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3, warm_exact=False, *, ref_rise=None, profiled_tracking=False,
+                 w_ld=0.0):
         self.m = model
         self._ref_increments = reference_increments(model, ref_rise)
         N = model.N
+        self._profile_steps = N if profiled_tracking else None
+        vector_target = ref_rise is not None or profiled_tracking
         self.N, self.k_hard = N, k_hard
         self.jl_nominal = jl_max
         self.j_max = j_max
@@ -388,12 +433,14 @@ class CoupledQP:
         self.s_min = cp.Parameter(N)
         self.s_max = cp.Parameter(N)
         self.l_tgt = cp.Parameter(N)                    # lateral target per step
-        self.ref_v = cp.Parameter(nonneg=True) if ref_rise is None else cp.Parameter(N, nonneg=True)
+        self.ref_v = cp.Parameter(N, nonneg=True) if vector_target else cp.Parameter(nonneg=True)
         self.amin = cp.Parameter(N + 1, nonpos=True)
         self.amax = cp.Parameter(N + 1, nonneg=True)
         self.budget = cp.Parameter(N + 1, nonneg=True)
         self.alat_off = cp.Parameter(N + 1)             # centripetal offset of a_l (set_centripetal)
         self.alat_offset = np.zeros(N + 1)
+        self.road_rows = None                            # (lo, hi) lateral road rows, None = fixed
+        self.target_offsets = None                       # (N,) map-derived shift of the own-lane target, None = none
         self.c_hae = cp.Parameter(N)                    # HAE linear cost on station
         self.alat_abs_max = cp.Parameter(N + 1, nonneg=True)    # steering-angle feasibility cap per state
         self.s_min_tail = cp.Parameter(max(N - k_hard, 1))      # whole-horizon lower bound on the soft tail
@@ -424,10 +471,12 @@ class CoupledQP:
             # On the PREDICTED states X[:, 1..N], like the corridor rows: before
             # 2026-11-27 the fixed X[:, 0] was penalized and X[:, N] untracked
             # (the last jerk was free of any tracking term).
-            target_v = self.ref_v if ref_rise is None else self.ref_v[k]
+            target_v = self.ref_v[k] if vector_target else self.ref_v
             cost += self.w(w_v) * (cp.square(self.X[1, k + 1]) - 2 * target_v * self.X[1, k + 1])
             cost += w_l * (cp.square(self.X[3, k + 1]) - 2 * self.l_tgt[k] * self.X[3, k + 1])
             cost += w_j * cp.sum_squares(self.U[:, k])
+            if w_ld:
+                cost += w_ld * cp.square(self.X[4, k + 1])
             cons += [self.X[:, k + 1] == self.A @ self.X[:, k] + self.B @ self.U[:, k]]
             cons += [self.U[0, k] <= (self.first_js_max if k == 0 else j_max),
                      self.U[0, k] >= (self.first_js_min if k == 0 else -j_max)]
@@ -477,7 +526,7 @@ class CoupledQP:
         objectives of different candidates are comparable only with it added back
         (see DirectCoupledOSQP.obj_constant)."""
         return obj_constant(self.N, self._w_v, self._w_l,
-                            self.ref_v.value, float(self.l_tgt.value[0]))
+                            self.ref_v.value, self.l_tgt.value)
 
     def _rollout_solution(self, s_lb, s_ub):
         """Replace the solver's states by its clipped jerks rolled out from x0
@@ -534,7 +583,7 @@ class CoupledQP:
 
     @steering_checked
     def solve(self, x0_6, s_lb, s_ub, l_target, ref_v,
-              amin=-5.0, c_hae=None, s_lb_hard=None, backstop=True, exact_only=False, *, sharp_braking=False):
+              amin=-5.0, c_hae=None, s_lb_hard=None, backstop=True, exact_only=False, *, sharp_braking=False, speed_profile=None):
         """OSQP first (unless exact_only), then the exact solver (unless
         backstop=False: the async primary, which must never block)."""
         N = self.N
@@ -549,8 +598,8 @@ class CoupledQP:
         self.x0.value = x0_6
         self.s_min.value = s_lb
         self.s_max.value = s_ub
-        self.l_tgt.value = np.full(N, float(l_target))
-        self.ref_v.value = tracking_speed(ref_v, x0_6[1], self._ref_increments)
+        self.l_tgt.value = lateral_targets(l_target, self.target_offsets, N)
+        self.ref_v.value = tracking_speed(ref_v, x0_6[1], self._ref_increments, profile=speed_profile, profile_steps=self._profile_steps)
         self.c_hae.value = np.zeros(N) if c_hae is None else np.asarray(c_hae, float)
         amin = min(0.0, float(amin))
         lower, upper = first_jerk_bounds(x0_6[2], self.m.dt, self.j_max, sharp_braking)
@@ -571,7 +620,7 @@ class CoupledQP:
         self._set_bounds(self._bounds_tight)
         self.lat_lo.value, self.lat_hi.value, self.head_ex.value = lateral_entry_rows(
             x0_6, self._bounds_true[3], jlat_cap, self.m.dt, N,
-            floor=self._bounds_true[0], j_max=self.j_max)
+            floor=self._bounds_true[0], j_max=self.j_max, road=self.road_rows)
 
         t0 = time.perf_counter()
         if not exact_only:
@@ -629,11 +678,12 @@ class DirectCoupledOSQP:
 
     def __init__(self, model, k_hard=10, v_max=33.33, a_max=3.0,
                  j_max=5.0, jl_max=8.0, w_v=5.0, w_l=4.0, w_j=0.1, w_slack=2.0e3, *, solver=None,
-                 prepare_backstop=True, ref_rise=None):
+                 prepare_backstop=True, ref_rise=None, profiled_tracking=False, w_ld=0.0):
         import osqp
         self.m = model
         self._ref_increments = reference_increments(model, ref_rise)
         N = model.N
+        self._profile_steps = N if profiled_tracking else None
         self.N, self.k_hard = N, k_hard
         self.w_v, self.w_l, self.w_slack = w_v, w_l, w_slack
         self.jl_nominal = jl_max
@@ -641,7 +691,8 @@ class DirectCoupledOSQP:
         self.a_max = a_max
         self._bk = None                       # CVXPY backstop, attached on first use
         self._bk_kw = dict(k_hard=k_hard, v_max=v_max, a_max=a_max, j_max=j_max,
-                           jl_max=jl_max, w_v=w_v, w_l=w_l, w_j=w_j, w_slack=w_slack, ref_rise=ref_rise)
+                           jl_max=jl_max, w_v=w_v, w_l=w_l, w_j=w_j, w_slack=w_slack, ref_rise=ref_rise,
+                           profiled_tracking=profiled_tracking, w_ld=w_ld)
         if prepare_backstop:                  # build + compile now, outside any cycle
             self._backstop_problem()          # (not for a QP that never uses it)
         self.obj_val = np.inf
@@ -660,7 +711,7 @@ class DirectCoupledOSQP:
 
         Pd = np.zeros(nz)
         for k in range(N):
-            Pd[xi(k + 1) + 1] = 2 * w_v; Pd[xi(k + 1) + 3] = 2 * w_l
+            Pd[xi(k + 1) + 1] = 2 * w_v; Pd[xi(k + 1) + 3] = 2 * w_l; Pd[xi(k + 1) + 4] = 2 * w_ld
             Pd[ui(k) + 0] = 2 * w_j; Pd[ui(k) + 1] = 2 * w_j
         P = sp.diags(Pd).tocsc()
         self.Pd = Pd                          # diagonal Hessian (objective evaluation)
@@ -688,6 +739,8 @@ class DirectCoupledOSQP:
         self.r_budget = []                    # 8 octagon rows per step (budget_norm <= budget)
         self.budget_lcoef = []                # each budget row's coefficient on a_l (centripetal shift)
         self.alat_offset = np.zeros(N + 1)    # centripetal offset per state (set_centripetal)
+        self.road_rows = None                 # (lo, hi) lateral road rows, None = fixed
+        self.target_offsets = None            # (N,) map-derived shift of the own-lane target, None = none
         self.r_lat_accel = []
         self.r_lat_jerk = []
         self.r_speed0 = r                     # k = 0 speed row (relaxed to the entry, solve())
@@ -821,8 +874,8 @@ class DirectCoupledOSQP:
         return np.isfinite(viol) and viol <= 5e-3
 
     def _solve_once(self, x0_6, s_lb, s_ub, l_target, ref_v, amin=-5.0, c_hae=None,
-              backstop=True, s_lb_hard=None, *, sharp_braking=False):
-        """Fast OSQP solve. With backstop=True (default, Adaptive HAE) an
+              backstop=True, s_lb_hard=None, *, sharp_braking=False, speed_profile=None):
+        """Fast OSQP solve. With backstop=True (the HAE-Sync default) an
         uncertifiable cycle falls to the exact CVXPY/SCS solve; with
         backstop=False (the asynchronous primary loop) it returns None instead,
         so the slow exact solve never sits on the control loop."""
@@ -834,9 +887,10 @@ class DirectCoupledOSQP:
         ref_v = max(0.0, float(ref_v)); amin = min(0.0, float(amin))
         t0 = time.perf_counter()
         q = self.q; q.fill(0.0)
-        target_v = tracking_speed(ref_v, x0_6[1], self._ref_increments)
+        target_v = tracking_speed(ref_v, x0_6[1], self._ref_increments, profile=speed_profile, profile_steps=self._profile_steps)
         q[self.iq_v] = -2 * self.w_v * target_v
-        q[self.iq_l] = -2 * self.w_l * float(l_target)
+        targets = lateral_targets(l_target, self.target_offsets, N)
+        q[self.iq_l] = -2 * self.w_l * targets
         q[self.iq_s] = c_hae
         if self.M:
             q[self.iq_sig] = self.w_slack
@@ -856,7 +910,7 @@ class DirectCoupledOSQP:
         self._true_rows = dynamic_bounds(*args, offsets=self.alat_offset)
         self._apply_rows(l, u, dynamic_bounds(*args, margin=SOLVE_MARGIN, true=self._true_rows, offsets=self.alat_offset))
         lat_lo, lat_hi, head_ex = lateral_entry_rows(x0_6, self._true_rows[3], jlat_cap, self.m.dt, N,
-                                                     floor=self._true_rows[0], j_max=self.j_max)
+                                                     floor=self._true_rows[0], j_max=self.j_max, road=self.road_rows)
         l[self.r_lat_pos] = lat_lo; u[self.r_lat_pos] = lat_hi
         u[self.r_head_p] = head_ex; u[self.r_head_n] = head_ex
         if kh:
@@ -919,12 +973,14 @@ class DirectCoupledOSQP:
             # res.info.obj_val may be nan -- it was replaced by 0 before, i.e. the
             # best possible score) plus the dropped tracking constant (obj_constant)
             self.obj_val = (0.5 * float(xr @ (self.Pd * xr)) + float(q @ xr)
-                            + obj_constant(N, self.w_v, self.w_l, target_v, float(l_target)))
+                            + obj_constant(N, self.w_v, self.w_l, target_v, targets))
             return X, "optimal", time.perf_counter() - t0
         if not backstop:
             self.obj_val = np.inf
             return None, "infeasible_fast", time.perf_counter() - t0
         kw = {'sharp_braking': True} if sharp_braking else {}
+        if speed_profile is not None:
+            kw['speed_profile'] = speed_profile
         return self._backstop(x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0, s_lb_hard, **kw)
 
     solve = steering_checked(_solve_once)
@@ -946,7 +1002,7 @@ class DirectCoupledOSQP:
             _BACKSTOP_CACHE[key] = bk
         return bk
 
-    def _backstop(self, x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0, s_lb_hard=None, *, sharp_braking=False):
+    def _backstop(self, x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae, t0, s_lb_hard=None, *, sharp_braking=False, speed_profile=None):
         """Exact CVXPY/OSQP+SCS solve, identical to CoupledQP, for the rare states
         the first-order fast path cannot certify. The exact problem is constructed
         once and cached at module level (keyed by horizon and weights): in a
@@ -964,12 +1020,16 @@ class DirectCoupledOSQP:
         # straight to the exact solver: the CVXPY-OSQP stage re-ran the QP the
         # direct OSQP fast path had just failed
         self._bk.alat_offset = self.alat_offset       # the same centripetal offsets
+        self._bk.road_rows = self.road_rows
+        self._bk.target_offsets = self.target_offsets
+        options = {'speed_profile': speed_profile} if speed_profile is not None else {}
         # one exact solve at the caller's first lateral jerk fraction: the steering
         # retry loop is this solver's (steering_checked on solve); the backstop's own
         # loop would restart at the full bound on every outer retry
         self._bk._first_jlat_fraction = getattr(self, '_first_jlat_fraction', 1.)
         Xb, st, _ = type(self._bk).solve.__wrapped__(self._bk, x0_6, s_lb, s_ub, l_target, ref_v, amin, c_hae,
-                                                     s_lb_hard, exact_only=True, sharp_braking=sharp_braking)
+                                                     s_lb_hard, exact_only=True, sharp_braking=sharp_braking,
+                                                     **options)
         self._bk._first_jlat_fraction = 1.
         self.obj_val = self._bk.obj_val
         return Xb, st, time.perf_counter() - t0
@@ -1127,7 +1187,7 @@ def _split(X):
 
 class CoupledSingleStage:
     QP_KW = {}                                  # extra make_qp arguments (subclasses)
-    name = "Coupled single-stage QP (no HAE)"
+    name = PlannerVariant.NO_HAE.label
     use_hae = False
 
     # HAE trigger thresholds and L1 parameters (the values used for every table;
@@ -1263,7 +1323,7 @@ class CoupledSingleStage:
 
 
 class CoupledSingleStageHAE(CoupledSingleStage):
-    name = "Coupled single-stage QP + HAE"
+    name = PlannerVariant.HAE_SYNC.label
     use_hae = True
 
     def __init__(self, model, v_des=16.7, max_escape_level=4, *, sharp_aeb=False):
@@ -1343,7 +1403,7 @@ def _steering_trajectory_feasible(model, lon_state, lat_state, lon, lat):
                  + 0.5 * lon_jerk[k] * t ** 2)
         a_lon = lon_start[k, 2] + lon_jerk[k] * t
         a_lat = lat_start[k, 2] + lat_jerk[k] * t
-        if np.any(speed <= 1e-8):
+        if np.any(speed <= REST_SPEED):
             return False
 
         ratio = WHEELBASE * a_lat / speed ** 2
@@ -1394,7 +1454,7 @@ def _budget_brake(model, lon_state, a_lat, brake_scale=1.0):
     return out
 
 
-LAT_REST_TOL = 1e-6     # |v_l| [m/s], |a_l| [m/s^2] below which the lateral state is at rest
+LAT_REST_TOL = REST_SPEED     # |v_l| [m/s], |a_l| [m/s^2] below which the lateral state is at rest
 
 
 def coupled_brake(model, lon_state, lat_state):
@@ -1537,21 +1597,21 @@ class CoupledSingleFallback(CoupledSingleStage):
 #  Escape-level ablation variants on the coupled QP (for Tables II/III)
 # --------------------------------------------------------------------------- #
 class CoupledHAELevel1(CoupledSingleStageHAE):
-    name = "Coupled HAE through L1"
+    name = "HAE-Sync through L1"
 
     def __init__(self, model, v_des=16.7):
         super().__init__(model, v_des, max_escape_level=1)
 
 
 class CoupledHAELevel2(CoupledSingleStageHAE):
-    name = "Coupled HAE through L2"
+    name = "HAE-Sync through L2"
 
     def __init__(self, model, v_des=16.7):
         super().__init__(model, v_des, max_escape_level=2)
 
 
 class CoupledHAELevel3(CoupledSingleStageHAE):
-    name = "Coupled HAE through L3"
+    name = "HAE-Sync through L3"
 
     def __init__(self, model, v_des=16.7):
         super().__init__(model, v_des, max_escape_level=3)

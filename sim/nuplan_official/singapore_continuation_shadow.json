@@ -1,0 +1,2287 @@
+{
+  "token": "a7be7b458d0e5976",
+  "case": {
+    "log": "2021.09.29.08.07.57_veh-50_00393_00718",
+    "drive": "2021.09.29.08.07.57_veh-50",
+    "type": "changing_lane",
+    "split": "development",
+    "timestamp": 1632903602599426,
+    "crc32": 2112048607,
+    "bytes": 37924864
+  },
+  "source_sha256": "28426524d4b4bccefe47dddfefcf2a32717f7022544424b9a60956477eeda317",
+  "screen_manifest_sha256": "2c6532d7df06e1de83386747c148a313a20a24c53d70b8490d695bb860b934bd",
+  "cohort_sha256": "cab5eef1b372cf17122d7c929a2ef28ce02d6965a4f1ab9a4e1aac8a00b2a6fd",
+  "diagnosis_sha256": "4a344d3f9c8248adf67a2822c9b7732ca6d2737af1d50230274dba659154d0f2",
+  "parent_screen_source_sha256": "ba7a22ffecd27be26388a7306cfb6422d354b4f11f0c694019dc027b9fe665e8",
+  "scope": "One development lane change. Four mode/site comparisons, three distinct switch times, no actuation or new scores.",
+  "design": "Fix the six-state initial knot to the measured Frenet state, not the stitched entry. Regenerate the current observation/signal view and rebuild the current topology and footprint corridor. Fit the previous selected Frenet trajectory on the new clock: lateral position, speed clipped to the current fraction/speed schedule, and predecessor jerk. Last state extended with zero jerk only as a soft target. Retain the stock jerk, speed, lateral and slack weights and every stock constraint. Fresh stock-objective control at the identical measured entry. No tuning or substitution.",
+  "decision": "Record stock status, hard-corridor and first-step steering checks, exact measured world entry, all six original 2 s eligibility gates, and both rounded-map sensitivities. Separately screen measured-state LQR commanded steer rate, delivered tire angle and steer rate over 2 s against project limits. Candidate for further study only if stock acceptance, all original gates, actuator screen and both rounded map checks pass; no promotion or reserve authorization.",
+  "objective_weights": {
+    "speed": 5.0,
+    "lateral": 4.0,
+    "jerk": 0.1,
+    "soft_corridor": 2000.0
+  },
+  "archive": "hae-continuation-shadow-20261202.GlgDInWL",
+  "manifest_sha256": "0aa6c192c082322e08e915709094a35e389b35190b3ab22f43215530f864dc32",
+  "analysis_sha256": "e197100c7758a055c4080298e7a2bbabace7da9ab27c26c175f92c903b9b7046",
+  "new_scored_simulations": 0,
+  "alternative_commands_issued": 0,
+  "unique_drives": 1,
+  "distinct_site_times": 3,
+  "direct_control_definition": "Post-hoc implementation check, no extra candidate: use the frozen direct OSQP generator with the stock objective. Start private solvers from the same original candidate history; compare the stitched archive entry and the measured entry. Both use the current observation/corridor. This is separate from the frozen fit comparison.",
+  "modes": {
+    "nr": {
+      "receipt_sha256": "d46573aae7d704808fd8e11463d4daf857d5e58007f429276c821863a2c9ac64",
+      "history_sha256": "abf90220ea0b6054f268e0f2535e03f9ca51bfb268088dc334754e3b8d472797",
+      "original_parity": {
+        "frames": 149,
+        "replans": 75,
+        "history_samples": 23,
+        "checked": 71,
+        "warnings": 46,
+        "adopted": 20,
+        "errors": 0,
+        "advisory_skips": 0,
+        "max_command_error": 0.0,
+        "max_window_error": 0.0
+      },
+      "sites": [
+        {
+          "site": "early",
+          "elapsed_us": 2799841,
+          "previous_us": 2599843,
+          "age_us": 199998,
+          "history_samples": 23,
+          "source_command_error": 0.0,
+          "nominal_command_error": 0.0,
+          "measured_entry": [
+            17.837596297567824,
+            6.305012967216039,
+            0.13971009649987906,
+            0.47950326752869626,
+            -0.13243825788685282,
+            -1.215163540030777
+          ],
+          "stitched_entry": [
+            17.837596297567824,
+            6.615117254355347,
+            -0.9120076014646641,
+            0.47950326752869626,
+            -0.4977835946038427,
+            -0.6353755162231512
+          ],
+          "shifted_seed_entry": [
+            17.91295459368547,
+            6.615119078360549,
+            -0.911997601464664,
+            0.3698002504124051,
+            -0.49778232385122945,
+            -0.6353770969983548
+          ],
+          "reference_target_knots_after_old_end": 1,
+          "tail_duration_us": 199998,
+          "capped_speed_targets": 36,
+          "horizon_steps": 40,
+          "step_s": 0.2,
+          "slot": [
+            0.8,
+            -0.35
+          ],
+          "homotopy": "lane@0.0",
+          "lane_target_m": -0.35,
+          "measured_desired_speed_mps": 6.745881872750529,
+          "measured_map_lane_change_allowed": false,
+          "measured_view_obstacles": 5,
+          "base_measured_corridor_sha256": "1093a4bb585579945660cfaa3448b8cb62bd30c7afeca759d630207fdb1948b9",
+          "archived_nominal": {
+            "map_tile": [
+              5715,
+              2234
+            ],
+            "map_ok": false,
+            "corner_m": 0.18737783005802902,
+            "traffic_m": 1.0,
+            "step_ok": true,
+            "advance_m": 12.939801079385237,
+            "geometry": {
+              "plan": {
+                "covered": true,
+                "min_mm": 113.32466848609381,
+                "interval_us": [
+                  500000,
+                  600000
+                ],
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": true,
+                  "millimetre": true
+                },
+                "first_uncovered_interval_us": null
+              },
+              "actuator": {
+                "covered": false,
+                "min_mm": null,
+                "interval_us": null,
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": false,
+                  "millimetre": false
+                },
+                "first_uncovered_interval_us": [
+                  300000,
+                  400000
+                ]
+              }
+            },
+            "relative_gates": {
+              "map": false,
+              "corner": true,
+              "traffic": true,
+              "step": true,
+              "progress": true,
+              "gain": false
+            },
+            "reference_entry_error": {
+              "rear_position_m": 0.0,
+              "heading_rad": 0.0
+            }
+          },
+          "stale_predecessor": {
+            "map_tile": [
+              5715,
+              2234
+            ],
+            "map_ok": true,
+            "corner_m": 0.23506780555376777,
+            "traffic_m": 1.0,
+            "step_ok": true,
+            "advance_m": 11.702349544374425,
+            "geometry": {
+              "plan": {
+                "covered": true,
+                "min_mm": 282.98521555601013,
+                "interval_us": [
+                  300000,
+                  400000
+                ],
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": true,
+                  "millimetre": true
+                },
+                "first_uncovered_interval_us": null
+              },
+              "actuator": {
+                "covered": true,
+                "min_mm": 8.852435854563575,
+                "interval_us": [
+                  400000,
+                  500000
+                ],
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": true,
+                  "millimetre": true
+                },
+                "first_uncovered_interval_us": null
+              }
+            },
+            "relative_gates": {
+              "map": true,
+              "corner": true,
+              "traffic": true,
+              "step": true,
+              "progress": true,
+              "gain": true
+            },
+            "reference_entry_error": {
+              "rear_position_m": 0.0709527281775426,
+              "heading_rad": 0.09360087557874276
+            }
+          },
+          "arms": {
+            "measured_stock": {
+              "status": "optimal",
+              "solved": true,
+              "stock_status_accepted": true,
+              "native_eligible": false,
+              "screen_pass": false,
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2234
+                ],
+                "map_ok": false,
+                "corner_m": 0.21191356964573335,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 11.665610978901995,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 37.77792919101362,
+                    "interval_us": [
+                      300000,
+                      400000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      300000,
+                      400000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": true,
+                  "gain": false
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.2845510788404569,
+                "max_requested_rate_radps": 0.3307832940595575,
+                "max_delivered_rate_radps": 0.220522196039705,
+                "first_acceleration_request_mps2": -0.9110499035907407,
+                "first_rate_request_radps": -0.02439522275898409,
+                "passes": true
+              },
+              "rounded_maps_pass": false,
+              "measured_entry_max_error": 0.0,
+              "dynamics_max_residual": 8.881784197001252e-16,
+              "max_true_row_violation": 0.0,
+              "corridor_ok": true,
+              "first_step_steering_ok": true,
+              "final_corridor_sha256": "1093a4bb585579945660cfaa3448b8cb62bd30c7afeca759d630207fdb1948b9",
+              "predicted_first_state": [
+                19.094856946812882,
+                6.234912794593795,
+                -0.8407118227223253,
+                0.42981659760332985,
+                -0.3589071791037125,
+                -1.04952567213782
+              ],
+              "fit_first_2s": {
+                "station_rmse_m": 0.12428643917419842,
+                "speed_rmse_mps": 0.0621031701383508,
+                "lateral_rmse_m": 0.14725228340349286,
+                "jerk_rmse_mps3": [
+                  0.8748765268824946,
+                  0.5672166410626964
+                ]
+              },
+              "max_longitudinal_jerk_mps3": 4.902109596111021,
+              "max_lateral_jerk_mps3": 1.9661300955399257,
+              "sweeps": {
+                "plan": {
+                  "first": null,
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.0,
+                  "peak_physical_outside_m2": 0.0
+                },
+                "actuator": {
+                  "first": {
+                    "interval_us": [
+                      300000,
+                      400000
+                    ],
+                    "cause": "padding_only",
+                    "outside_padded_m2": 4.1783437297859094e-05,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": [
+                      365812.9213251312,
+                      143004.92001073738
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 44.477819272782654
+                  },
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.0063179090890679345,
+                  "peak_physical_outside_m2": 0.0
+                }
+              }
+            },
+            "continuation": {
+              "status": "optimal",
+              "solved": true,
+              "stock_status_accepted": true,
+              "native_eligible": false,
+              "screen_pass": false,
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2234
+                ],
+                "map_ok": false,
+                "corner_m": 0.2120678655742958,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 11.64291650971693,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 43.289791216588206,
+                    "interval_us": [
+                      300000,
+                      400000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      300000,
+                      400000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": false,
+                  "gain": false
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.2845510788404569,
+                "max_requested_rate_radps": 0.3306504644028453,
+                "max_delivered_rate_radps": 0.22043364293523016,
+                "first_acceleration_request_mps2": -0.9668449041402222,
+                "first_rate_request_radps": -0.023832739249687332,
+                "passes": true
+              },
+              "rounded_maps_pass": false,
+              "measured_entry_max_error": 0.0,
+              "dynamics_max_residual": 7.105427357601002e-15,
+              "max_true_row_violation": 0.0,
+              "corridor_ok": true,
+              "first_step_steering_ok": true,
+              "final_corridor_sha256": "1093a4bb585579945660cfaa3448b8cb62bd30c7afeca759d630207fdb1948b9",
+              "predicted_first_state": [
+                19.094726428122026,
+                6.2329550142309404,
+                -0.8602896263508671,
+                0.4297790800409174,
+                -0.35946994253989906,
+                -1.0551533064996854
+              ],
+              "fit_first_2s": {
+                "station_rmse_m": 0.1624090570323375,
+                "speed_rmse_mps": 0.06705175449157404,
+                "lateral_rmse_m": 0.14748543726541294,
+                "jerk_rmse_mps3": [
+                  1.0093518660524492,
+                  0.5642479375929066
+                ]
+              },
+              "max_longitudinal_jerk_mps3": 4.999998614253731,
+              "max_lateral_jerk_mps3": 2.0077108814400386,
+              "sweeps": {
+                "plan": {
+                  "first": null,
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.0,
+                  "peak_physical_outside_m2": 0.0
+                },
+                "actuator": {
+                  "first": {
+                    "interval_us": [
+                      300000,
+                      400000
+                    ],
+                    "cause": "padding_only",
+                    "outside_padded_m2": 3.6478073359376664e-05,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": [
+                      365812.9216635487,
+                      143004.92039793573
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 44.47724991518771
+                  },
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.006201887276092196,
+                  "peak_physical_outside_m2": 0.0
+                }
+              }
+            }
+          },
+          "direct_stock_controls": {
+            "stitched": {
+              "status": "optimal",
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2234
+                ],
+                "map_ok": false,
+                "corner_m": 0.22406093571898653,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 11.640491736136259,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 202.13443160213794,
+                    "interval_us": [
+                      300000,
+                      400000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      400000,
+                      500000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": false,
+                  "gain": false
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.284956354665919,
+                "max_requested_rate_radps": 0.3280164359175993,
+                "max_delivered_rate_radps": 0.21867762394506624,
+                "first_acceleration_request_mps2": -0.986172860396275,
+                "first_rate_request_radps": -0.011821170437105389,
+                "passes": true
+              },
+              "native_eligible": false,
+              "verified_original_solutions": 40,
+              "max_control_error": 0.0
+            },
+            "measured": {
+              "status": "optimal",
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2234
+                ],
+                "map_ok": false,
+                "corner_m": 0.21193003770290092,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 11.665691342323285,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 37.62341466468011,
+                    "interval_us": [
+                      300000,
+                      400000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      300000,
+                      400000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": true,
+                  "gain": false
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.2845510788404569,
+                "max_requested_rate_radps": 0.33081654320104725,
+                "max_delivered_rate_radps": 0.22054436213403147,
+                "first_acceleration_request_mps2": -0.9109274795934285,
+                "first_rate_request_radps": -0.024389073969571788,
+                "passes": true
+              },
+              "native_eligible": false,
+              "verified_original_solutions": 36,
+              "max_control_error": 0.0
+            }
+          }
+        },
+        {
+          "site": "late",
+          "elapsed_us": 10200059,
+          "previous_us": 10000034,
+          "age_us": 200025,
+          "history_samples": 23,
+          "source_command_error": 0.0,
+          "nominal_command_error": 0.0,
+          "measured_entry": [
+            69.13857019008884,
+            7.465302093544049,
+            -0.49237549609219505,
+            -0.18398729274052272,
+            -0.35842822554245374,
+            -0.17079848257903307
+          ],
+          "stitched_entry": [
+            69.13857019008884,
+            7.678934164414245,
+            -0.6638420772019412,
+            -0.18398729274052272,
+            -0.2591972142156828,
+            -0.07045890488069104
+          ],
+          "shifted_seed_entry": [
+            69.17745264383953,
+            7.678917566954393,
+            -0.6639547109416096,
+            -0.1508606360635618,
+            -0.2591989754700528,
+            -0.07044144471794006
+          ],
+          "reference_target_knots_after_old_end": 2,
+          "tail_duration_us": 200025,
+          "capped_speed_targets": 28,
+          "horizon_steps": 40,
+          "step_s": 0.2,
+          "slot": [
+            0.8,
+            -0.35
+          ],
+          "homotopy": "lane@0.0",
+          "lane_target_m": -0.35,
+          "measured_desired_speed_mps": 7.931835979108231,
+          "measured_map_lane_change_allowed": false,
+          "measured_view_obstacles": 6,
+          "base_measured_corridor_sha256": "1d15c3611ba2f47bae7e8ba4ecfc489a7ff071d4e9ecab85594322bc0275d784",
+          "archived_nominal": {
+            "map_tile": [
+              5715,
+              2233
+            ],
+            "map_ok": false,
+            "corner_m": -0.2411221526848188,
+            "traffic_m": 1.0,
+            "step_ok": true,
+            "advance_m": 15.327879426374622,
+            "geometry": {
+              "plan": {
+                "covered": false,
+                "min_mm": null,
+                "interval_us": null,
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": false,
+                  "millimetre": false
+                },
+                "first_uncovered_interval_us": [
+                  1500000,
+                  1600000
+                ]
+              },
+              "actuator": {
+                "covered": false,
+                "min_mm": null,
+                "interval_us": null,
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": false,
+                  "millimetre": false
+                },
+                "first_uncovered_interval_us": [
+                  1400000,
+                  1500000
+                ]
+              }
+            },
+            "relative_gates": {
+              "map": false,
+              "corner": false,
+              "traffic": true,
+              "step": true,
+              "progress": true,
+              "gain": false
+            },
+            "reference_entry_error": {
+              "rear_position_m": 0.0,
+              "heading_rad": 0.0
+            }
+          },
+          "stale_predecessor": {
+            "map_tile": [
+              5715,
+              2233
+            ],
+            "map_ok": false,
+            "corner_m": 0.1225280218501927,
+            "traffic_m": 1.0,
+            "step_ok": true,
+            "advance_m": 13.864519410099945,
+            "geometry": {
+              "plan": {
+                "covered": true,
+                "min_mm": 284.5604272208842,
+                "interval_us": [
+                  1900000,
+                  2000000
+                ],
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": true,
+                  "millimetre": true
+                },
+                "first_uncovered_interval_us": null
+              },
+              "actuator": {
+                "covered": false,
+                "min_mm": null,
+                "interval_us": null,
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": false,
+                  "millimetre": false
+                },
+                "first_uncovered_interval_us": [
+                  1800000,
+                  1900000
+                ]
+              }
+            },
+            "relative_gates": {
+              "map": false,
+              "corner": true,
+              "traffic": true,
+              "step": true,
+              "progress": true,
+              "gain": true
+            },
+            "reference_entry_error": {
+              "rear_position_m": 0.03881486191776117,
+              "heading_rad": 0.020715363843263557
+            }
+          },
+          "arms": {
+            "measured_stock": {
+              "status": "optimal",
+              "solved": true,
+              "stock_status_accepted": true,
+              "native_eligible": false,
+              "screen_pass": false,
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2233
+                ],
+                "map_ok": false,
+                "corner_m": 0.10345970941220889,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 13.809925465231515,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 273.44769742311377,
+                    "interval_us": [
+                      1900000,
+                      2000000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      1800000,
+                      1900000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": true,
+                  "gain": true
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.06259014352637206,
+                "max_requested_rate_radps": 0.12397519125431315,
+                "max_delivered_rate_radps": 0.08265012750287543,
+                "first_acceleration_request_mps2": -1.0692451585509974,
+                "first_rate_request_radps": 0.010539263311196354,
+                "passes": true
+              },
+              "rounded_maps_pass": false,
+              "measured_entry_max_error": 0.0,
+              "dynamics_max_residual": 8.881784197001252e-16,
+              "max_true_row_violation": 0.0,
+              "corridor_ok": true,
+              "first_step_steering_ok": true,
+              "final_corridor_sha256": "1d15c3611ba2f47bae7e8ba4ecfc489a7ff071d4e9ecab85594322bc0275d784",
+              "predicted_first_state": [
+                70.61650713250984,
+                7.28768749883603,
+                -1.283770450987991,
+                -0.25690739915312344,
+                -0.3598652968462004,
+                0.15642776954156679
+              ],
+              "fit_first_2s": {
+                "station_rmse_m": 0.1310294537132961,
+                "speed_rmse_mps": 0.07605983550352431,
+                "lateral_rmse_m": 0.06270926813740381,
+                "jerk_rmse_mps3": [
+                  0.3201954489220951,
+                  0.37898945899690994
+                ]
+              },
+              "max_longitudinal_jerk_mps3": 3.95697477447898,
+              "max_lateral_jerk_mps3": 1.6361312606029992,
+              "sweeps": {
+                "plan": {
+                  "first": null,
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.0,
+                  "peak_physical_outside_m2": 0.0
+                },
+                "actuator": {
+                  "first": {
+                    "interval_us": [
+                      1800000,
+                      1900000
+                    ],
+                    "cause": "padding_only",
+                    "outside_padded_m2": 0.01794573097533128,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": [
+                      365772.71456474473,
+                      142958.07957562362
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 52.47966591542354
+                  },
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.06313720252982863,
+                  "peak_physical_outside_m2": 0.0
+                }
+              }
+            },
+            "continuation": {
+              "status": "optimal",
+              "solved": true,
+              "stock_status_accepted": true,
+              "native_eligible": false,
+              "screen_pass": false,
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2233
+                ],
+                "map_ok": false,
+                "corner_m": 0.09199345900828265,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 13.765860938682948,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 270.0874224803391,
+                    "interval_us": [
+                      1900000,
+                      2000000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      1700000,
+                      1800000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": false,
+                  "gain": true
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.06248135141200232,
+                "max_requested_rate_radps": 0.1230745404160221,
+                "max_delivered_rate_radps": 0.0820496936106814,
+                "first_acceleration_request_mps2": -1.1728017937689224,
+                "first_rate_request_radps": 0.009362431461871648,
+                "passes": true
+              },
+              "rounded_maps_pass": false,
+              "measured_entry_max_error": 0.0,
+              "dynamics_max_residual": 0.0,
+              "max_true_row_violation": 0.0,
+              "corridor_ok": true,
+              "first_step_steering_ok": true,
+              "final_corridor_sha256": "1d15c3611ba2f47bae7e8ba4ecfc489a7ff071d4e9ecab85594322bc0275d784",
+              "predicted_first_state": [
+                70.6151164435466,
+                7.266827164387382,
+                -1.4923737954744773,
+                -0.25686020442846025,
+                -0.35915737597625275,
+                0.16350697824104327
+              ],
+              "fit_first_2s": {
+                "station_rmse_m": 0.21888993502192639,
+                "speed_rmse_mps": 0.13205497028624907,
+                "lateral_rmse_m": 0.06210670205904362,
+                "jerk_rmse_mps3": [
+                  0.37435801658238504,
+                  0.3828193189180444
+                ]
+              },
+              "max_longitudinal_jerk_mps3": 4.999991496911411,
+              "max_lateral_jerk_mps3": 1.6715273041003815,
+              "sweeps": {
+                "plan": {
+                  "first": null,
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.0,
+                  "peak_physical_outside_m2": 0.0
+                },
+                "actuator": {
+                  "first": {
+                    "interval_us": [
+                      1700000,
+                      1800000
+                    ],
+                    "cause": "padding_only",
+                    "outside_padded_m2": 0.00013310385139127592,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": [
+                      365772.99950288265,
+                      142958.39803822967
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 52.98045035649557
+                  },
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.07477347146053659,
+                  "peak_physical_outside_m2": 0.0
+                }
+              }
+            }
+          },
+          "direct_stock_controls": {
+            "stitched": {
+              "status": "optimal",
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2233
+                ],
+                "map_ok": false,
+                "corner_m": 0.10966681107067855,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 13.806819946842623,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 283.7543646035354,
+                    "interval_us": [
+                      1900000,
+                      2000000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      1800000,
+                      1900000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": true,
+                  "gain": true
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.06513050343706203,
+                "max_requested_rate_radps": 0.12879808468078238,
+                "max_delivered_rate_radps": 0.08586538978718823,
+                "first_acceleration_request_mps2": -1.0589435172448316,
+                "first_rate_request_radps": 0.004133930793167186,
+                "passes": true
+              },
+              "native_eligible": false,
+              "verified_original_solutions": 101,
+              "max_control_error": 0.0
+            },
+            "measured": {
+              "status": "optimal",
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2233
+                ],
+                "map_ok": false,
+                "corner_m": 0.1034675530473868,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 13.809581939182138,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 274.3233761072058,
+                    "interval_us": [
+                      1900000,
+                      2000000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      1800000,
+                      1900000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": true,
+                  "gain": true
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.06262883753689176,
+                "max_requested_rate_radps": 0.12407656192876175,
+                "max_delivered_rate_radps": 0.08271770795250784,
+                "first_acceleration_request_mps2": -1.0698269323494578,
+                "first_rate_request_radps": 0.01030081093705946,
+                "passes": true
+              },
+              "native_eligible": false,
+              "verified_original_solutions": 97,
+              "max_control_error": 0.0
+            }
+          }
+        }
+      ]
+    },
+    "r": {
+      "receipt_sha256": "710e8784d0d079da8c32cb5b00feb81e97125d5d1c3d2d7dfd1572094ce5604e",
+      "history_sha256": "48ffab23a8ecd0aef96cb0322306b8bfd4df7c49b574e2fc03519c7cb30d7d44",
+      "original_parity": {
+        "frames": 149,
+        "replans": 75,
+        "history_samples": 23,
+        "checked": 75,
+        "warnings": 47,
+        "adopted": 19,
+        "errors": 0,
+        "advisory_skips": 0,
+        "max_command_error": 0.0,
+        "max_window_error": 0.0
+      },
+      "sites": [
+        {
+          "site": "early",
+          "elapsed_us": 2799841,
+          "previous_us": 2599843,
+          "age_us": 199998,
+          "history_samples": 23,
+          "source_command_error": 0.0,
+          "nominal_command_error": 0.0,
+          "measured_entry": [
+            17.837596297567824,
+            6.305012967216039,
+            0.13971009649987906,
+            0.47950326752869626,
+            -0.13243825788685282,
+            -1.215163540030777
+          ],
+          "stitched_entry": [
+            17.837596297567824,
+            6.615117254355347,
+            -0.9120076014646641,
+            0.47950326752869626,
+            -0.4977835946038427,
+            -0.6353755162231512
+          ],
+          "shifted_seed_entry": [
+            17.91295459368547,
+            6.615119078360549,
+            -0.911997601464664,
+            0.3698002504124051,
+            -0.49778232385122945,
+            -0.6353770969983548
+          ],
+          "reference_target_knots_after_old_end": 1,
+          "tail_duration_us": 199998,
+          "capped_speed_targets": 36,
+          "horizon_steps": 40,
+          "step_s": 0.2,
+          "slot": [
+            0.8,
+            -0.35
+          ],
+          "homotopy": "lane@0.0",
+          "lane_target_m": -0.35,
+          "measured_desired_speed_mps": 6.745881872750529,
+          "measured_map_lane_change_allowed": false,
+          "measured_view_obstacles": 4,
+          "base_measured_corridor_sha256": "1093a4bb585579945660cfaa3448b8cb62bd30c7afeca759d630207fdb1948b9",
+          "archived_nominal": {
+            "map_tile": [
+              5715,
+              2234
+            ],
+            "map_ok": false,
+            "corner_m": 0.18737783005802902,
+            "traffic_m": 1.0,
+            "step_ok": true,
+            "advance_m": 12.939801079385237,
+            "geometry": {
+              "plan": {
+                "covered": true,
+                "min_mm": 113.32466848609381,
+                "interval_us": [
+                  500000,
+                  600000
+                ],
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": true,
+                  "millimetre": true
+                },
+                "first_uncovered_interval_us": null
+              },
+              "actuator": {
+                "covered": false,
+                "min_mm": null,
+                "interval_us": null,
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": false,
+                  "millimetre": false
+                },
+                "first_uncovered_interval_us": [
+                  300000,
+                  400000
+                ]
+              }
+            },
+            "relative_gates": {
+              "map": false,
+              "corner": true,
+              "traffic": true,
+              "step": true,
+              "progress": true,
+              "gain": false
+            },
+            "reference_entry_error": {
+              "rear_position_m": 0.0,
+              "heading_rad": 0.0
+            }
+          },
+          "stale_predecessor": {
+            "map_tile": [
+              5715,
+              2234
+            ],
+            "map_ok": true,
+            "corner_m": 0.23506780555376777,
+            "traffic_m": 1.0,
+            "step_ok": true,
+            "advance_m": 11.702349544374425,
+            "geometry": {
+              "plan": {
+                "covered": true,
+                "min_mm": 282.98521555601013,
+                "interval_us": [
+                  300000,
+                  400000
+                ],
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": true,
+                  "millimetre": true
+                },
+                "first_uncovered_interval_us": null
+              },
+              "actuator": {
+                "covered": true,
+                "min_mm": 8.852435854563575,
+                "interval_us": [
+                  400000,
+                  500000
+                ],
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": true,
+                  "millimetre": true
+                },
+                "first_uncovered_interval_us": null
+              }
+            },
+            "relative_gates": {
+              "map": true,
+              "corner": true,
+              "traffic": true,
+              "step": true,
+              "progress": true,
+              "gain": true
+            },
+            "reference_entry_error": {
+              "rear_position_m": 0.0709527281775426,
+              "heading_rad": 0.09360087557874276
+            }
+          },
+          "arms": {
+            "measured_stock": {
+              "status": "optimal",
+              "solved": true,
+              "stock_status_accepted": true,
+              "native_eligible": false,
+              "screen_pass": false,
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2234
+                ],
+                "map_ok": false,
+                "corner_m": 0.21191356964573335,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 11.665610978901995,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 37.77792919101362,
+                    "interval_us": [
+                      300000,
+                      400000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      300000,
+                      400000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": true,
+                  "gain": false
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.2845510788404569,
+                "max_requested_rate_radps": 0.3307832940595575,
+                "max_delivered_rate_radps": 0.220522196039705,
+                "first_acceleration_request_mps2": -0.9110499035907407,
+                "first_rate_request_radps": -0.02439522275898409,
+                "passes": true
+              },
+              "rounded_maps_pass": false,
+              "measured_entry_max_error": 0.0,
+              "dynamics_max_residual": 8.881784197001252e-16,
+              "max_true_row_violation": 0.0,
+              "corridor_ok": true,
+              "first_step_steering_ok": true,
+              "final_corridor_sha256": "1093a4bb585579945660cfaa3448b8cb62bd30c7afeca759d630207fdb1948b9",
+              "predicted_first_state": [
+                19.094856946812882,
+                6.234912794593795,
+                -0.8407118227223253,
+                0.42981659760332985,
+                -0.3589071791037125,
+                -1.04952567213782
+              ],
+              "fit_first_2s": {
+                "station_rmse_m": 0.12428643917419842,
+                "speed_rmse_mps": 0.0621031701383508,
+                "lateral_rmse_m": 0.14725228340349286,
+                "jerk_rmse_mps3": [
+                  0.8748765268824946,
+                  0.5672166410626964
+                ]
+              },
+              "max_longitudinal_jerk_mps3": 4.902109596111021,
+              "max_lateral_jerk_mps3": 1.9661300955399257,
+              "sweeps": {
+                "plan": {
+                  "first": null,
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.0,
+                  "peak_physical_outside_m2": 0.0
+                },
+                "actuator": {
+                  "first": {
+                    "interval_us": [
+                      300000,
+                      400000
+                    ],
+                    "cause": "padding_only",
+                    "outside_padded_m2": 4.1783437297859094e-05,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": [
+                      365812.9213251312,
+                      143004.92001073738
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 44.477819272782654
+                  },
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.0063179090890679345,
+                  "peak_physical_outside_m2": 0.0
+                }
+              }
+            },
+            "continuation": {
+              "status": "optimal",
+              "solved": true,
+              "stock_status_accepted": true,
+              "native_eligible": false,
+              "screen_pass": false,
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2234
+                ],
+                "map_ok": false,
+                "corner_m": 0.2120678655742958,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 11.64291650971693,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 43.289791216588206,
+                    "interval_us": [
+                      300000,
+                      400000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      300000,
+                      400000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": false,
+                  "gain": false
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.2845510788404569,
+                "max_requested_rate_radps": 0.3306504644028453,
+                "max_delivered_rate_radps": 0.22043364293523016,
+                "first_acceleration_request_mps2": -0.9668449041402222,
+                "first_rate_request_radps": -0.023832739249687332,
+                "passes": true
+              },
+              "rounded_maps_pass": false,
+              "measured_entry_max_error": 0.0,
+              "dynamics_max_residual": 7.105427357601002e-15,
+              "max_true_row_violation": 0.0,
+              "corridor_ok": true,
+              "first_step_steering_ok": true,
+              "final_corridor_sha256": "1093a4bb585579945660cfaa3448b8cb62bd30c7afeca759d630207fdb1948b9",
+              "predicted_first_state": [
+                19.094726428122026,
+                6.2329550142309404,
+                -0.8602896263508671,
+                0.4297790800409174,
+                -0.35946994253989906,
+                -1.0551533064996854
+              ],
+              "fit_first_2s": {
+                "station_rmse_m": 0.1624090570323375,
+                "speed_rmse_mps": 0.06705175449157404,
+                "lateral_rmse_m": 0.14748543726541294,
+                "jerk_rmse_mps3": [
+                  1.0093518660524492,
+                  0.5642479375929066
+                ]
+              },
+              "max_longitudinal_jerk_mps3": 4.999998614253731,
+              "max_lateral_jerk_mps3": 2.0077108814400386,
+              "sweeps": {
+                "plan": {
+                  "first": null,
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.0,
+                  "peak_physical_outside_m2": 0.0
+                },
+                "actuator": {
+                  "first": {
+                    "interval_us": [
+                      300000,
+                      400000
+                    ],
+                    "cause": "padding_only",
+                    "outside_padded_m2": 3.6478073359376664e-05,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": [
+                      365812.9216635487,
+                      143004.92039793573
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 44.47724991518771
+                  },
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.006201887276092196,
+                  "peak_physical_outside_m2": 0.0
+                }
+              }
+            }
+          },
+          "direct_stock_controls": {
+            "stitched": {
+              "status": "optimal",
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2234
+                ],
+                "map_ok": false,
+                "corner_m": 0.22406093571898653,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 11.640491736136259,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 202.13443160213794,
+                    "interval_us": [
+                      300000,
+                      400000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      400000,
+                      500000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": false,
+                  "gain": false
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.284956354665919,
+                "max_requested_rate_radps": 0.3280164359175993,
+                "max_delivered_rate_radps": 0.21867762394506624,
+                "first_acceleration_request_mps2": -0.986172860396275,
+                "first_rate_request_radps": -0.011821170437105389,
+                "passes": true
+              },
+              "native_eligible": false,
+              "verified_original_solutions": 40,
+              "max_control_error": 0.0
+            },
+            "measured": {
+              "status": "optimal",
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2234
+                ],
+                "map_ok": false,
+                "corner_m": 0.21193003770290092,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 11.665691342323285,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 37.62341466468011,
+                    "interval_us": [
+                      300000,
+                      400000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      300000,
+                      400000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": true,
+                  "gain": false
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.2845510788404569,
+                "max_requested_rate_radps": 0.33081654320104725,
+                "max_delivered_rate_radps": 0.22054436213403147,
+                "first_acceleration_request_mps2": -0.9109274795934285,
+                "first_rate_request_radps": -0.024389073969571788,
+                "passes": true
+              },
+              "native_eligible": false,
+              "verified_original_solutions": 36,
+              "max_control_error": 0.0
+            }
+          }
+        },
+        {
+          "site": "late",
+          "elapsed_us": 9600026,
+          "previous_us": 9400038,
+          "age_us": 199988,
+          "history_samples": 23,
+          "source_command_error": 0.0,
+          "nominal_command_error": 0.0,
+          "measured_entry": [
+            67.4220807076377,
+            8.462573741579964,
+            0.11849381313502523,
+            -0.02523876481403412,
+            -0.48102130170095786,
+            -0.5087089916993426
+          ],
+          "stitched_entry": [
+            67.4220807076377,
+            8.664044581187001,
+            0.3727824073901664,
+            -0.02523876481403412,
+            -0.3168152177241928,
+            -0.25950808091299987
+          ],
+          "shifted_seed_entry": [
+            67.4633386382796,
+            8.664040107799746,
+            0.3727821352254936,
+            0.012222482060722621,
+            -0.3168121035747616,
+            -0.259516824293028
+          ],
+          "reference_target_knots_after_old_end": 1,
+          "tail_duration_us": 199988,
+          "capped_speed_targets": 0,
+          "horizon_steps": 40,
+          "step_s": 0.2,
+          "slot": [
+            1.0,
+            -0.35
+          ],
+          "homotopy": "lane@0.0",
+          "lane_target_m": -0.35,
+          "measured_desired_speed_mps": 8.90288467753466,
+          "measured_map_lane_change_allowed": false,
+          "measured_view_obstacles": 3,
+          "base_measured_corridor_sha256": "ae2f84adcd5fa17e85847d9b981e65c8886275cbc624dba7fe3909dcde5c8841",
+          "archived_nominal": {
+            "map_tile": [
+              5715,
+              2233
+            ],
+            "map_ok": false,
+            "corner_m": -0.18316997296774148,
+            "traffic_m": 1.0,
+            "step_ok": true,
+            "advance_m": 17.444918568215243,
+            "geometry": {
+              "plan": {
+                "covered": false,
+                "min_mm": null,
+                "interval_us": null,
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": false,
+                  "millimetre": false
+                },
+                "first_uncovered_interval_us": [
+                  1500000,
+                  1600000
+                ]
+              },
+              "actuator": {
+                "covered": false,
+                "min_mm": null,
+                "interval_us": null,
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": false,
+                  "millimetre": false
+                },
+                "first_uncovered_interval_us": [
+                  1500000,
+                  1600000
+                ]
+              }
+            },
+            "relative_gates": {
+              "map": false,
+              "corner": false,
+              "traffic": true,
+              "step": true,
+              "progress": true,
+              "gain": false
+            },
+            "reference_entry_error": {
+              "rear_position_m": 0.0,
+              "heading_rad": 0.0
+            }
+          },
+          "stale_predecessor": {
+            "map_tile": [
+              5715,
+              2233
+            ],
+            "map_ok": false,
+            "corner_m": 0.1855448454410111,
+            "traffic_m": 1.0,
+            "step_ok": true,
+            "advance_m": 17.383051405801524,
+            "geometry": {
+              "plan": {
+                "covered": true,
+                "min_mm": 330.7807017323753,
+                "interval_us": [
+                  1600000,
+                  1700000
+                ],
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": true,
+                  "millimetre": true
+                },
+                "first_uncovered_interval_us": null
+              },
+              "actuator": {
+                "covered": false,
+                "min_mm": null,
+                "interval_us": null,
+                "crop_resolved": true,
+                "grids": {
+                  "micrometre": false,
+                  "millimetre": false
+                },
+                "first_uncovered_interval_us": [
+                  1900000,
+                  2000000
+                ]
+              }
+            },
+            "relative_gates": {
+              "map": false,
+              "corner": true,
+              "traffic": true,
+              "step": true,
+              "progress": true,
+              "gain": true
+            },
+            "reference_entry_error": {
+              "rear_position_m": 0.039997635558946136,
+              "heading_rad": 0.0205385897991599
+            }
+          },
+          "arms": {
+            "measured_stock": {
+              "status": "optimal",
+              "solved": true,
+              "stock_status_accepted": true,
+              "native_eligible": true,
+              "screen_pass": true,
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2233
+                ],
+                "map_ok": true,
+                "corner_m": 0.20140639994913057,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 17.446765375959615,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 346.97541902234497,
+                    "interval_us": [
+                      1700000,
+                      1800000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": true,
+                    "min_mm": 4.480477541146562,
+                    "interval_us": [
+                      1900000,
+                      2000000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  }
+                },
+                "relative_gates": {
+                  "map": true,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": true,
+                  "gain": true
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.05221048802265211,
+                "max_requested_rate_radps": 0.11967652209416026,
+                "max_delivered_rate_radps": 0.0797843480627735,
+                "first_acceleration_request_mps2": 0.28999029315428326,
+                "first_rate_request_radps": -0.013788872834499805,
+                "passes": true
+              },
+              "rounded_maps_pass": true,
+              "measured_entry_max_error": 0.0,
+              "dynamics_max_residual": 2.842170943040401e-14,
+              "max_true_row_violation": 0.0,
+              "corridor_ok": true,
+              "first_step_steering_ok": true,
+              "final_corridor_sha256": "ae2f84adcd5fa17e85847d9b981e65c8886275cbc624dba7fe3909dcde5c8841",
+              "predicted_first_state": [
+                69.11932883178754,
+                8.52172499777411,
+                0.47301874880643285,
+                -0.12806387269272987,
+                -0.5294631156085862,
+                0.02429085262306052
+              ],
+              "fit_first_2s": {
+                "station_rmse_m": 0.1286588538397223,
+                "speed_rmse_mps": 0.10420842445520712,
+                "lateral_rmse_m": 0.09944412231639028,
+                "jerk_rmse_mps3": [
+                  0.7630438475710403,
+                  0.7004810767774625
+                ]
+              },
+              "max_longitudinal_jerk_mps3": 1.772624678357038,
+              "max_lateral_jerk_mps3": 2.6649992216120153,
+              "sweeps": {
+                "plan": {
+                  "first": null,
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.0,
+                  "peak_physical_outside_m2": 0.0
+                },
+                "actuator": {
+                  "first": null,
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.0,
+                  "peak_physical_outside_m2": 0.0
+                }
+              }
+            },
+            "continuation": {
+              "status": "optimal",
+              "solved": true,
+              "stock_status_accepted": true,
+              "native_eligible": true,
+              "screen_pass": true,
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2233
+                ],
+                "map_ok": true,
+                "corner_m": 0.2014064804436427,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 17.374865518210072,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 346.0209693598596,
+                    "interval_us": [
+                      1700000,
+                      1800000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": true,
+                    "min_mm": 4.296628375336042,
+                    "interval_us": [
+                      1900000,
+                      2000000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  }
+                },
+                "relative_gates": {
+                  "map": true,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": true,
+                  "gain": true
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.05222341051994125,
+                "max_requested_rate_radps": 0.12022853585029869,
+                "max_delivered_rate_radps": 0.08015235723353245,
+                "first_acceleration_request_mps2": 0.22955743859868993,
+                "first_rate_request_radps": -0.01413291890608819,
+                "passes": true
+              },
+              "rounded_maps_pass": true,
+              "measured_entry_max_error": 0.0,
+              "dynamics_max_residual": 1.4210854715202004e-14,
+              "max_true_row_violation": 0.0,
+              "corridor_ok": true,
+              "first_step_steering_ok": true,
+              "final_corridor_sha256": "ae2f84adcd5fa17e85847d9b981e65c8886275cbc624dba7fe3909dcde5c8841",
+              "predicted_first_state": [
+                69.11886059373634,
+                8.51470142700629,
+                0.40278304112824276,
+                -0.12806395062396803,
+                -0.5294642845771584,
+                0.024279162937336896
+              ],
+              "fit_first_2s": {
+                "station_rmse_m": 0.17333353277896993,
+                "speed_rmse_mps": 0.10274503476965817,
+                "lateral_rmse_m": 0.09944507452527417,
+                "jerk_rmse_mps3": [
+                  0.636683891580896,
+                  0.7004749936181389
+                ]
+              },
+              "max_longitudinal_jerk_mps3": 1.4214461399660876,
+              "max_lateral_jerk_mps3": 2.6649407731833974,
+              "sweeps": {
+                "plan": {
+                  "first": null,
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.0,
+                  "peak_physical_outside_m2": 0.0
+                },
+                "actuator": {
+                  "first": null,
+                  "physical_hull_failed_ends_us": [],
+                  "measurable_physical_ends_us": [],
+                  "peak_padded_outside_m2": 0.0,
+                  "peak_physical_outside_m2": 0.0
+                }
+              }
+            }
+          },
+          "direct_stock_controls": {
+            "stitched": {
+              "status": "optimal",
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2233
+                ],
+                "map_ok": false,
+                "corner_m": 0.17617677438907683,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 17.45300046470122,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 330.63141695793104,
+                    "interval_us": [
+                      1500000,
+                      1600000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": false,
+                    "min_mm": null,
+                    "interval_us": null,
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": false,
+                      "millimetre": false
+                    },
+                    "first_uncovered_interval_us": [
+                      1900000,
+                      2000000
+                    ]
+                  }
+                },
+                "relative_gates": {
+                  "map": false,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": true,
+                  "gain": true
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.05557726470129699,
+                "max_requested_rate_radps": 0.12869377500065687,
+                "max_delivered_rate_radps": 0.0857958500004379,
+                "first_acceleration_request_mps2": 0.3278409456919446,
+                "first_rate_request_radps": -0.02427011159515861,
+                "passes": true
+              },
+              "native_eligible": false,
+              "verified_original_solutions": 108,
+              "max_control_error": 0.0
+            },
+            "measured": {
+              "status": "optimal",
+              "forecast": {
+                "map_tile": [
+                  5715,
+                  2233
+                ],
+                "map_ok": true,
+                "corner_m": 0.20140711291717478,
+                "traffic_m": 1.0,
+                "step_ok": true,
+                "advance_m": 17.446765490275453,
+                "geometry": {
+                  "plan": {
+                    "covered": true,
+                    "min_mm": 346.9776356956049,
+                    "interval_us": [
+                      1700000,
+                      1800000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  },
+                  "actuator": {
+                    "covered": true,
+                    "min_mm": 4.481222798498943,
+                    "interval_us": [
+                      1900000,
+                      2000000
+                    ],
+                    "crop_resolved": true,
+                    "grids": {
+                      "micrometre": true,
+                      "millimetre": true
+                    },
+                    "first_uncovered_interval_us": null
+                  }
+                },
+                "relative_gates": {
+                  "map": true,
+                  "corner": true,
+                  "traffic": true,
+                  "step": true,
+                  "progress": true,
+                  "gain": true
+                },
+                "reference_entry_error": {
+                  "rear_position_m": 0.0,
+                  "heading_rad": 0.0
+                }
+              },
+              "actuator": {
+                "angle_limit_rad": 0.52,
+                "rate_limit_radps": 0.6,
+                "max_angle_rad": 0.05221057632339607,
+                "max_requested_rate_radps": 0.11967681337772222,
+                "max_delivered_rate_radps": 0.0797845422518148,
+                "first_acceleration_request_mps2": 0.289990659659721,
+                "first_rate_request_radps": -0.01378923821872262,
+                "passes": true
+              },
+              "native_eligible": true,
+              "verified_original_solutions": 104,
+              "max_control_error": 0.0
+            }
+          }
+        }
+      ]
+    }
+  },
+  "summary": {
+    "mode_sites": 4,
+    "distinct_times": 3,
+    "passes": {
+      "measured_stock": 1,
+      "continuation": 1
+    },
+    "fit_only_sites": []
+  }
+}

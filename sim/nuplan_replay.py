@@ -1081,13 +1081,10 @@ def replay(planner, scn, meta):
 
 
 def make_planners(names):
-    from coupled_planner import CoupledSingleStage, CoupledSingleStageHAE
-    from async_coupled_planner import CoupledAsyncHAE
-    from ssc_planner import SSCPlanner
+    from planner_variants import PlannerVariant
     from planners import DecoupledBaseline
     from nuplan_official_baselines import IDMPlannerAdapter, SimplePlannerAdapter
-    allp = {"decoupled": DecoupledBaseline, "no_hae": CoupledSingleStage,
-            "hae": CoupledSingleStageHAE, "async_hae": CoupledAsyncHAE, "ssc": SSCPlanner,
+    allp = {"decoupled": DecoupledBaseline, **{variant.value: variant.planner_class() for variant in PlannerVariant},
             "simple_planner": SimplePlannerAdapter, "idm_planner": IDMPlannerAdapter}
     if any(n.startswith("cpp_") for n in names):
         # HAE-async with its primary loop (and, full, its ladder) in C++ (sim/latency;
@@ -1165,9 +1162,10 @@ def main():
     ap.add_argument("--agents", choices=["log", "idm"], default="log")
     ap.add_argument("--d0", type=float, default=DEFAULT_D0)
     ap.add_argument("--lat-buffer", type=float, default=LAT_BUFFER)
-    ap.add_argument("--planners", default="decoupled,no_hae,hae,async_hae,ssc")
+    ap.add_argument("--planners", default="decoupled,no_hae,hae,async_hae,ssc",
+                    help="comma-separated result IDs: hae = HAE-Sync, async_hae = HAE-Async, no_hae = No HAE")
     ap.add_argument("--escape-ms", type=float, default=ESCAPE_MS_DEFAULT,
-                    help="async HAE escape delay model in ms (0 = measured wall-clock time)")
+                    help="HAE-Async escape delay model in ms (0 = measured wall-clock time)")
     ap.add_argument("--cycle-iters", type=int, default=0,
                     help="opt-in OSQP iteration budget per cycle of the async primary loop (0 = off)")
     ap.add_argument("--out", default=None)

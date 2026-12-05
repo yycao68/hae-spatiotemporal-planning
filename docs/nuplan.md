@@ -136,21 +136,61 @@ parquet or in nuBoard.
 
 ## Val14
 
-Val14 is tuPlan Garage's `val14_split`: fixed scenario tokens from the nuPlan **val** logs (14 types, up to 100
-per type, 15 s spacing). Only 12 of its 1,118 scenarios are in the mini logs, so it has not been run here. With
-the val databases under `$NUPLAN_DATA_ROOT/nuplan-v1.1/trainval`:
+Val14 is tuPlan Garage's `val14_split`: 1,118 fixed scenario tokens from the nuPlan **val** logs (14 types, up to 100
+per type, 15 s spacing). Only 12 of them are in the mini logs. With the val databases under
+`$NUPLAN_DATA_ROOT/nuplan-v1.1/trainval`:
 
 ```bash
 SPLIT=val14 sim/nuplan_official/run_official.sh pdm_closed_planner closed_loop_nonreactive_agents val14_pdm \
     worker=ray_distributed worker.threads_per_node=16
 ```
 
-The same command runs `hae_planner`, `async_hae_planner`, `no_hae_planner` and `ssc_planner`; add
-`scenario_filter.limit_total_scenarios=10` for a quick check.
+The same command runs `hae_planner`, `async_hae_planner`, `no_hae_planner` and `ssc_planner` (and the `*_baseline`
+configs below); add `scenario_filter.limit_total_scenarios=10` for a quick check. The wrapper needs the lane cache
+`~/data/nuplan/derived/<map>.npz` of each map in the data; for a map without a cache it turns lane changes off.
+
+### Results (all 1,118 scenarios, official CLS out of 100, non-reactive / reactive)
+
+With the baseline settings, PDM-Closed leads HAE-Sync by 18.90 / 18.15 points (paired log-bootstrap 95 % intervals
+[16.59, 21.34] and [16.00, 20.35]); HAE-Async minus HAE-Sync is -0.15 [-0.89, 0.61] / -0.10 [-0.95, 0.72]. Road
+compliance is the largest contributor to the gap in both modes. The opt-in settings of the next table were developed
+afterwards, each run against the preceding one:
+
+| HAE-Sync setting (cumulative) | NR CLS | R CLS | Gap to PDM-Closed (NR / R) |
+|---|---:|---:|---:|
+| Baseline | 73.94 | 73.97 | 18.90 / 18.15 |
+| + comfort limits | 76.63 | 77.01 | 16.21 / 15.12 |
+| + lateral shift | 78.00 | 78.64 | 14.85 / 13.49 |
+| + `turn_limit` | 80.79 | 81.96 | 12.06 / 10.17 |
+| + `heading_extent` (best profile) | 81.19 | 83.23 | 11.65 / 8.90 |
+
+| Planner | NR CLS | R CLS | Road failures NR / R | At-fault scenarios NR / R | No-progress NR / R |
+|---|---:|---:|---:|---:|---:|
+| PDM-Closed | 92.84 | 92.13 | 4 / 6 | 23 / 26 | 10 / 10 |
+| HAE-Sync, best profile | 81.19 | 83.23 | 55 / 51 | 74 / 41 | 30 / 36 |
+| HAE-Async, best profile | 80.82 | 82.73 | 51 / 49 | 83 / 48 | 32 / 37 |
+| No HAE, best profile | 81.32 | 81.85 | 50 / 59 | 88 / 78 | 20 / 17 |
+| HAE-Async, baseline | 73.80 | 73.88 | 114 / 125 | 98 / 83 | 27 / 27 |
+
+HAE-Async gains +7.02 [+5.32, +8.72] / +8.86 [+7.03, +10.72] from the profile and differs from HAE-Sync by
+-0.37 [-1.20, +0.46] / -0.50 [-1.26, +0.30]. HAE-Sync minus No HAE is -0.13 [-1.48, +1.26] (NR) and +1.38
+[+0.13, +2.69] (R): with the profile the recovery levels make no measurable difference in non-reactive traffic and
+help in reactive traffic (41 against 78 at-fault scenarios) at the cost of more no-progress scenarios (36 against 17)
+and a lower comfort pass rate (0.854 against 0.938). Per-scenario outcomes are archived in
+`sim/nuplan_official/{comfort_val14,lateral_shift_val14,turn_limit_val14,val14_best_profile}.json`.
+
+Caveat: Val14 was examined nine times while these settings were developed, so none of these rows is an independent
+holdout. The settings were chosen on the mini logs, on Singapore training drives and on a development split of
+Val14-disjoint mini logs first. The best profile (`comfort_a_max=2.2`, `comfort_j_max=3.8`, `comfort_a_min=-3.8`,
+`yaw_rate_max=0.85`, `comfort_w_j=0.6`, `lateral_shift=true`, `shift_tracking=0.5`, `heading_extent=true`,
+`turn_limit=true`) is now the default of `hae_planner`, `async_hae_planner` and `no_hae_planner`; the previous settings
+are kept as `hae_planner_baseline`, `async_hae_planner_baseline` and `no_hae_planner_baseline`, and every result in
+[RESULTS.md](../RESULTS.md) was produced with those. The Python constructors keep their old defaults.
 
 ## Opt-in experiments
 
-All of these are off by default; the defaults reproduce every result in RESULTS.md. Outcomes are
+The experiments below are off in the `*_baseline` configs, which reproduce every result in RESULTS.md; the first group of
+options of the table is on in the best profile of the [Val14 section](#val14). Outcomes are
 summarized in [RESULTS.md, section 8](../RESULTS.md#8-opt-in-experiments-off-by-default). Each trial script
 freezes its configuration, source digest, scenario IDs and log split in a manifest before running; use a new
 output directory for every run.
@@ -163,6 +203,13 @@ output directory for every run.
 | Release positive drive at braking onset | `AEB_TRACKER=1` for `run_official.sh` (our planners only); `DecoupledBaseline(model, release_on_detection=True)` | `python -m nuplan_official.onset_trial --source-root <matrix> --root <dir>` |
 | Hard first-step braking in a confirmed AEB QP | `planner.hae_planner.sharp_aeb=true`; `CoupledSingleStageHAE(model, sharp_aeb=True)` | `python -m nuplan_official.onset_trial --compare-sharp ...`, `python -m nuplan_official.aeb_distance_audit ...` |
 | Static-obstacle bypass | `planner.hae_planner.static_bypass=true` (also `ssc_planner`) | `run_interplan.sh` with the override |
+| Own-lane lateral target moved away from a close drivable-area edge | `lateral_shift`, `shift_tracking` | `run_official.sh` with the override (in the best profile) |
+| Lane-clearance checks widened by the body's lateral extent from the heading error | `heading_extent` (`shift_heading` for the shift target) | same (`heading_extent` is in the best profile) |
+| Speed and acceleration cap in and before turns (curvature >= 0.03 1/m) | `turn_limit`, `curve_a_lat` | same (`turn_limit` is in the best profile) |
+| nuPlan-aligned comfort limits and jerk weight | `comfort_a_max`, `comfort_j_max`, `comfort_a_min`, `comfort_w_j`, `yaw_rate_max` | same (in the best profile; HAE-Async takes them too) |
+| Safe front / rear / left / right distances | `front_tau`, `rear_tau`, `lat_gap`, `lat_tau` | same |
+| Lateral-speed cost, yaw-aware drivable rows, adjacent-lane tolerance | `comfort_w_ld`, `drivable_rows` + `rows_yaw`, `adjacent_tol` | same |
+| Predicted yaw error in the heading margins; L4 / fallback braking shaped for the LQR tracker | `yaw_ff`, `curv_ff`; `brake_inversion` | same |
 | Per-cycle OSQP iteration budget of HAE-async's primary loop (hard cycle-time bound) | `nuplan_replay.py --cycle-iters <n>`; `CoupledAsyncHAE.CYCLE_ITERS = n` | [sim/latency](../sim/latency/README.md#per-cycle-iteration-budget-opt-in) |
 
 Run the modules with the devkit Python and `sim/` on `PYTHONPATH`

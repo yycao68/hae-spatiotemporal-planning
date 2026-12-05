@@ -1,0 +1,925 @@
+{
+  "source_sha256": "ffa42abc08e980c001415a19520715888312c0a867d58ac21bc93cab68f2014e",
+  "base_revision": "9ae5d1f05c6613bdce10936a6096aa621206761d",
+  "scope": "retrospective development pilot, 20 matched interPlan variants from 10 base scenarios",
+  "arms": {
+    "control": {
+      "n": 20,
+      "score_100": 37.17612850000785,
+      "road_failures": 9,
+      "progress": 0.6396301414395786,
+      "no_progress": 1,
+      "fault_cases": 2,
+      "fault_events": 2,
+      "ttc": 0.85,
+      "comfort": 0.65,
+      "callback_replan_ms_p50": 2.671165973879397,
+      "callback_replan_ms_p99": 135.2390789112542,
+      "checked": 0,
+      "warnings": 0,
+      "adopted": 0,
+      "exposed_cases": 0,
+      "errors": 0
+    },
+    "candidate": {
+      "n": 20,
+      "score_100": 46.49862785139983,
+      "road_failures": 7,
+      "progress": 0.6354066143086853,
+      "no_progress": 1,
+      "fault_cases": 2,
+      "fault_events": 2,
+      "ttc": 0.85,
+      "comfort": 0.65,
+      "callback_replan_ms_p50": 22.810125024989247,
+      "callback_replan_ms_p99": 156.27401054254756,
+      "checked": 2567,
+      "warnings": 526,
+      "adopted": 46,
+      "exposed_cases": 9,
+      "errors": 0
+    }
+  },
+  "road_rescues": [
+    "2d62c3139aa95007-dhgloa",
+    "948201ecfe2c560a-dmgsoa"
+  ],
+  "new_road": [],
+  "increased_fault_counts": [],
+  "new_no_progress": [],
+  "mean_progress_delta": -0.004223527130893481,
+  "score_delta_100": 9.322499351391984,
+  "baseline_max_score_delta_from_overnight": 7.240145830644806e-07,
+  "gate_checks": {
+    "road_rescues": true,
+    "new_road": true,
+    "faults": true,
+    "no_progress": true,
+    "mean_progress": false,
+    "mean_score": true,
+    "errors": true
+  },
+  "qualifies": false,
+  "cases": {
+    "168c4e592f1b5984-s1": {
+      "roles": [
+        "prior_at_fault"
+      ],
+      "control": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "overtake_parked_vehicle",
+        "score": 0.0,
+        "road": 1.0,
+        "progress": 0.071061206393701,
+        "making_progress": 0.0,
+        "ttc": 0.0,
+        "comfort": 0.0,
+        "fault_events": 1
+      },
+      "candidate": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "overtake_parked_vehicle",
+        "score": 0.0,
+        "road": 1.0,
+        "progress": 0.071061206393701,
+        "making_progress": 0.0,
+        "ttc": 0.0,
+        "comfort": 0.0,
+        "fault_events": 1
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 3,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "18089089fbd655a5-dmgloc": {
+      "roles": [
+        "prior_compliant_traffic"
+      ],
+      "control": {
+        "log_name": "2021.06.28.18.03.27_veh-14_01603_02530",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.678083753020469,
+        "road": 1.0,
+        "progress": 0.912337600426777,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 0.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.06.28.18.03.27_veh-14_01603_02530",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.678083753020469,
+        "road": 1.0,
+        "progress": 0.912337600426777,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 0.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 121,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "18089089fbd655a5-dmgsoa": {
+      "roles": [
+        "prior_road_failure"
+      ],
+      "control": {
+        "log_name": "2021.06.28.18.03.27_veh-14_01603_02530",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.872396533427108,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 0.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.06.28.18.03.27_veh-14_01603_02530",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.868716204097944,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 0.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 150,
+          "warnings": 88,
+          "adopted": 6,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "2d62c3139aa95007-dhgloa": {
+      "roles": [
+        "prior_road_failure"
+      ],
+      "control": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "high_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.801244014035252,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "high_traffic_density",
+        "score": 0.943208306331366,
+        "road": 1.0,
+        "progress": 0.772833225325463,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 150,
+          "warnings": 22,
+          "adopted": 9,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "2d62c3139aa95007-dhgsoc": {
+      "roles": [
+        "prior_compliant_traffic"
+      ],
+      "control": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "high_traffic_density",
+        "score": 0.887019236757334,
+        "road": 1.0,
+        "progress": 0.548076947029337,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "high_traffic_density",
+        "score": 0.887019236757334,
+        "road": 1.0,
+        "progress": 0.548076947029337,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 150,
+          "warnings": 2,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "6dd2064204c654b7-dmgloa": {
+      "roles": [
+        "prior_road_failure"
+      ],
+      "control": {
+        "log_name": "2021.05.25.14.16.10_veh-35_00083_00485",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.618507503388367,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.05.25.14.16.10_veh-35_00083_00485",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.618507503388367,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 147,
+          "warnings": 55,
+          "adopted": 9,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "6dd2064204c654b7-dmgsoc": {
+      "roles": [
+        "prior_compliant_traffic"
+      ],
+      "control": {
+        "log_name": "2021.05.25.14.16.10_veh-35_00083_00485",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.480266836147149,
+        "road": 1.0,
+        "progress": 0.321067344588597,
+        "making_progress": 1.0,
+        "ttc": 0.0,
+        "comfort": 0.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.05.25.14.16.10_veh-35_00083_00485",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.480266836147149,
+        "road": 1.0,
+        "progress": 0.321067344588597,
+        "making_progress": 1.0,
+        "ttc": 0.0,
+        "comfort": 0.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 66,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "71f182558ee95100-dlgroa": {
+      "roles": [
+        "prior_road_failure"
+      ],
+      "control": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "low_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 1.0,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "low_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 1.0,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 146,
+          "warnings": 19,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "71f182558ee95100-dlgsoc": {
+      "roles": [
+        "prior_compliant_traffic"
+      ],
+      "control": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "low_traffic_density",
+        "score": 0.946238965220316,
+        "road": 1.0,
+        "progress": 0.784955860881264,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "low_traffic_density",
+        "score": 0.946238965220316,
+        "road": 1.0,
+        "progress": 0.784955860881264,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 150,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "71f182558ee95100-s1": {
+      "roles": [
+        "prior_at_fault"
+      ],
+      "control": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "nudge_around_parked_vehicle",
+        "score": 0.0,
+        "road": 1.0,
+        "progress": 0.663661152368277,
+        "making_progress": 1.0,
+        "ttc": 0.0,
+        "comfort": 0.0,
+        "fault_events": 1
+      },
+      "candidate": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "nudge_around_parked_vehicle",
+        "score": 0.0,
+        "road": 1.0,
+        "progress": 0.663661152368277,
+        "making_progress": 1.0,
+        "ttc": 0.0,
+        "comfort": 0.0,
+        "fault_events": 1
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 116,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "71f182558ee95100-s7": {
+      "roles": [
+        "pedestrian_control"
+      ],
+      "control": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "jaywalking_pedestrian",
+        "score": 0.887080607294392,
+        "road": 1.0,
+        "progress": 0.548322429177567,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "jaywalking_pedestrian",
+        "score": 0.887080607294392,
+        "road": 1.0,
+        "progress": 0.548322429177567,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 141,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "81f400b414215325-dmgroa": {
+      "roles": [
+        "prior_road_failure"
+      ],
+      "control": {
+        "log_name": "2021.09.22.03.46.15_veh-51_01522_02013",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.890850279907183,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 0.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.09.22.03.46.15_veh-51_01522_02013",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.893928681398819,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 0.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 147,
+          "warnings": 34,
+          "adopted": 1,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "81f400b414215325-dmgsoc": {
+      "roles": [
+        "prior_compliant_traffic"
+      ],
+      "control": {
+        "log_name": "2021.09.22.03.46.15_veh-51_01522_02013",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.824191662549584,
+        "road": 1.0,
+        "progress": 0.296766650198336,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.09.22.03.46.15_veh-51_01522_02013",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.824191662549584,
+        "road": 1.0,
+        "progress": 0.296766650198336,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 103,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "948201ecfe2c560a-dmgsoa": {
+      "roles": [
+        "prior_road_failure"
+      ],
+      "control": {
+        "log_name": "2021.10.06.04.07.24_veh-49_00776_01719",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.722064218040428,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.10.06.04.07.24_veh-49_00776_01719",
+        "scenario_type": "medium_traffic_density",
+        "score": 0.923627589184246,
+        "road": 1.0,
+        "progress": 0.694510356736985,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 150,
+          "warnings": 22,
+          "adopted": 2,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "9e7581ef72155c9f-dhgloa": {
+      "roles": [
+        "prior_road_failure"
+      ],
+      "control": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "high_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.248366945216615,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "high_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.248366945216615,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 150,
+          "warnings": 128,
+          "adopted": 5,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "9e7581ef72155c9f-dhgsoc": {
+      "roles": [
+        "prior_compliant_traffic"
+      ],
+      "control": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "high_traffic_density",
+        "score": 0.873717041692927,
+        "road": 1.0,
+        "progress": 0.494868166771708,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "high_traffic_density",
+        "score": 0.871381016455712,
+        "road": 1.0,
+        "progress": 0.485524065822848,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 150,
+          "warnings": 2,
+          "adopted": 2,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "a457677a18045dbc-dhgroa": {
+      "roles": [
+        "prior_road_failure"
+      ],
+      "control": {
+        "log_name": "2021.06.28.21.29.28_veh-16_01912_03183",
+        "scenario_type": "high_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.325531277125596,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.06.28.21.29.28_veh-16_01912_03183",
+        "scenario_type": "high_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.325531277125596,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 150,
+          "warnings": 102,
+          "adopted": 3,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "a457677a18045dbc-dhgsoa": {
+      "roles": [
+        "prior_compliant_traffic"
+      ],
+      "control": {
+        "log_name": "2021.06.28.21.29.28_veh-16_01912_03183",
+        "scenario_type": "high_traffic_density",
+        "score": 0.858627597319398,
+        "road": 1.0,
+        "progress": 0.834510389277593,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.06.28.21.29.28_veh-16_01912_03183",
+        "scenario_type": "high_traffic_density",
+        "score": 0.858627597319398,
+        "road": 1.0,
+        "progress": 0.834510389277593,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 150,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "c710330e5114501c-dlgloa": {
+      "roles": [
+        "prior_road_failure"
+      ],
+      "control": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "low_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.83801431053787,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 0.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "low_traffic_density",
+        "score": 0.0,
+        "road": 0.0,
+        "progress": 0.81945444671962,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 0.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 107,
+          "warnings": 47,
+          "adopted": 9,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    },
+    "c710330e5114501c-dlgsoc": {
+      "roles": [
+        "prior_compliant_traffic"
+      ],
+      "control": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "low_traffic_density",
+        "score": 1.0,
+        "road": 1.0,
+        "progress": 1.0,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "candidate": {
+        "log_name": "2021.10.06.02.32.50_veh-53_00633_00800",
+        "scenario_type": "low_traffic_density",
+        "score": 1.0,
+        "road": 1.0,
+        "progress": 1.0,
+        "making_progress": 1.0,
+        "ttc": 1.0,
+        "comfort": 1.0,
+        "fault_events": 0
+      },
+      "telemetry": {
+        "control": {
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        },
+        "candidate": {
+          "checked": 120,
+          "warnings": 5,
+          "adopted": 0,
+          "planner_errors": 0,
+          "forecast_errors": 0
+        }
+      }
+    }
+  }
+}

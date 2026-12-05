@@ -183,7 +183,7 @@ def audit_case(simulation, archived, threshold, *, idm_simulation, idm_archived)
     idm_states = idm_history.extract_ego_state
     if (simulation.scenario.token != idm_simulation.scenario.token or idm_history.map_api.map_name != map_api.map_name
             or [state.time_us for state in idm_states] != stamps):
-        raise ValueError('IDM scenario, world map or clock differs from HAE')
+        raise ValueError('Comparator scenario, world map or clock differs from HAE-Sync')
     _, idm_breach, idm_centers, idm_corners = official_event_indices(map_api, idm_states, metric,
                 idm_archived.time_series_values, idm_archived.time_series_timestamps)
     if idm_breach is not None:
@@ -305,8 +305,8 @@ def aggregate(cases):
 
 def markdown(report):
     stats, cohort = report['summary'], report['cohort']
-    lines = ['# Official mini: HAE-only road departures (non-reactive)', '',
-             f"Matched {cohort['scenarios']} scenarios across {cohort['logs']} logs. Failures: HAE only "
+    lines = ['# Official mini: road departures unique to HAE-Sync versus IDM (non-reactive)', '',
+             f"Matched {cohort['scenarios']} scenarios across {cohort['logs']} logs. Failures: HAE-Sync only "
              f"{cohort['hae_only']}, IDM only {cohort['idm_only']}, both {cohort['both']}. "
              f"Audited {stats['cases']} selected scenarios; {stats['paired_frames_per_planner']} frames per planner.", '',
              f"Official tolerance: {report['tolerance_m']} m. The uncompensated first corner exit and the first "
@@ -338,7 +338,7 @@ def markdown(report):
               'were issued when the tracked footprint was already outside. A plan can inherit tracking drift. '
               'Conversely an in-bounds plan need not have enough tracking margin.', '',
               f"Stitched commands at breach: {stats['applied_stitched']}/{stats['applied_plans']}; across all replans "
-              f"in these selected HAE scenarios: {stats['all_stitched_replans']}/{stats['all_replans']}. "
+             f"in these selected HAE-Sync scenarios: {stats['all_stitched_replans']}/{stats['all_replans']}. "
               'This is not a test of turning stitching off.', '',
               'See `cases.json` for each corner at every available frame in the second before either event, '
               'earlier forecasts (at least 0.5 and 1 s lead), tracking errors, and the same-time IDM footprint. '
@@ -357,14 +357,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--exp-root', type=Path, required=True, help='Official experiment root containing exp/')
     parser.add_argument('--out', type=Path, required=True, help='New directory for cases.json and summary.md')
-    parser.add_argument('--case', action='append', dest='tokens', help='Limit to these HAE-only case tokens')
+    parser.add_argument('--case', action='append', dest='tokens', help='Limit to these HAE-Sync-only case tokens')
     args = parser.parse_args()
     if args.out.exists():
         parser.error('Choose a new output directory; existing results will not be overwritten')
     roots, selected, counts = paired_cohort(args.exp_root / 'exp')
     if args.tokens:
         if not set(args.tokens) <= set(selected.index) or len(set(args.tokens)) != len(args.tokens):
-            parser.error('Case tokens must be distinct members of the HAE-only cohort')
+            parser.error('Case tokens must be distinct members of the HAE-Sync-only cohort')
         selected = selected.loc[sorted(args.tokens)]
     tolerance = configured_threshold(roots['hae'])
     if configured_threshold(roots['idm']) != tolerance:

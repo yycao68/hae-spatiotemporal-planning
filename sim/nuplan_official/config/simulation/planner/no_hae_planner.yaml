@@ -1,9 +1,31 @@
+# Best profile of the Val14 study (ledger sec 24): comfort limits, lateral shift, heading extent, turn limit.
+# no_hae_planner_baseline.yaml keeps the plain defaults.
 no_hae_planner:
   _target_: nuplan_official.hae_nuplan_planner.HAENuPlanPlanner
   _convert_: 'all'
   variant: no_hae
   map_radius: 50.0
-  comfort_a_max: null   # nominal QP acceleration bound [m/s^2]; null = 3.0 (nuPlan comfort limit 2.4)
-  comfort_j_max: null   # nominal QP longitudinal jerk bound [m/s^3]; null = 5.0 (nuPlan comfort limit 4.13)
-  comfort_a_min: null   # nominal QP braking bound [m/s^2]; null = -5.0 (nuPlan comfort limit -4.05)
+  comfort_a_max: 2.2   # nominal QP acceleration bound [m/s^2]; null = 3.0 (nuPlan comfort limit 2.4)
+  comfort_j_max: 3.8   # nominal QP longitudinal jerk bound [m/s^3]; null = 5.0 (nuPlan comfort limit 4.13)
+  comfort_a_min: -3.8   # nominal QP braking bound [m/s^2]; null = -5.0 (nuPlan comfort limit -4.05)
   comfort_ref_rise: null
+  comfort_w_j: 0.6     # jerk cost weight of the nominal QP (default 0.1): larger = smoother replans
+  yaw_rate_max: 0.85    # [rad/s] curve speed cap v|kappa| <= yaw_rate_max (nuPlan comfort limit 0.95)
+  drivable_rows: false  # lateral QP rows from the map's drivable area instead of the fixed lane rows
+  ttc_tau: null         # [s] TTC-aware closing-speed margin to leaders (nuPlan TTC bound 0.95 s)
+  lateral_shift: true  # own-lane target moves up to 1 m away from a nearby drivable-area boundary (PDM-like offset)
+  shift_tracking: 0.5  # [m] tracking allowance beyond the body margin that lateral_shift keeps clear
+  heading_extent: true  # lateral clearance to obstacles adds the body's lateral extent from the heading error to the reference
+  shift_heading: false  # lateral_shift also keeps clear the body's lateral extent from the current heading error near the ego
+  curve_a_lat: null     # [m/s^2] lateral acceleration allowed in curves by the curvature speed limit (default 3.0); lower = slower turns
+  turn_limit: true     # in or within 15 m of a turn (curvature >= 0.03 1/m): speed <= sqrt(2.0 / curvature) and nominal acceleration <= 1.0 m/s^2
+  front_tau: null       # [s] time gap to a leader: kept front_tau * ego speed further back, never closer than a comfortable stop allows
+  rear_tau: null        # [s] time gap to a follower: kept rear_tau * closing speed further ahead
+  lat_gap: null         # [m] free space kept between the ego's side and an obstacle it passes (left and right), nominal QP only
+  lat_tau: null         # [s] adds lat_tau * ego speed to lat_gap
+  comfort_w_ld: null    # weight of the lateral speed in the nominal QP cost (default 0): damps the swing back to the lane centre
+  rows_yaw: null        # [rad] drivable_rows keep the footprint clear for this heading error (default: ROT_ALLOW 0.04 rad)
+  adjacent_tol: null    # [m] a lane change needs the neighbour lane's centreline within 3.5 m +- this of the reference
+  yaw_ff: null          # [-] heading margins also use the predicted yaw error: max(err, 0.8 err + yaw_ff * lateral rate / v); needs heading_extent or shift_heading
+  curv_ff: null         # [-] heading margins also use the signed yaw error predicted from the smoothed road-curvature change ahead (fit: 0.4); needs heading_extent or shift_heading
+  brake_inversion: null # [m/s^2] L4 and fallback brakes are shaped so that nuPlan LQR brakes at this deceleration below decel/0.91 m/s (plain stops brake at 0.91 v); at most 10

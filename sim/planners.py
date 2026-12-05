@@ -20,7 +20,7 @@ the only thing being compared is the optimization architecture:
         one fixed-matrix QP over the time-aware S-L-T corridor.  If the corridor
         is infeasible the cycle simply fails (no recovery).
 
-  3. SingleStageHAE      -- proposed four-level Hybrid Adaptive Escape:
+    3. SingleStageHAE      -- legacy per-axis, synchronous four-level HAE prototype:
         L1 changes preference inside a feasible set; L2 reconstructs maneuver
         topology; L3 solves a safety-priority emergency QP; L4 returns a
         deterministic minimum-risk stop if optimization cannot provide a

@@ -14,6 +14,7 @@ import os
 import numpy as np
 
 from nuplan_analysis import ADAPTED_PLANNERS, cluster_ci, fault_event_counts, margin_violation, read_paper_replay
+from planner_variants import planner_label
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = ["cv_log_d01.66", "cv_log_d01.00", "cv_log_d00.50", "ca_log_d01.66", "cv_idm_d01.66",
@@ -67,7 +68,8 @@ def main():
         r = report[s]
         for pair, v in r["paired"].items():
             fmt = lambda c: f"{100 * c[0]:+.2f} pp [{100 * c[1]:+.2f}, {100 * c[2]:+.2f}]"
-            print(f"  {pair:18s} at-fault {fmt(v['at_fault'])}  margin {fmt(v['margin'])}")
+            contrast = ' minus '.join(planner_label(key) for key in pair.split('-'))
+            print(f"  {contrast:24s} at-fault {fmt(v['at_fault'])}  margin {fmt(v['margin'])}")
     with open(os.path.join(HERE, "nuplan_results", "section6.json"), "w") as f:
         json.dump(report, f, indent=1)
     print("wrote nuplan_results/section6.json")

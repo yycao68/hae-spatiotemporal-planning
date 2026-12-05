@@ -36,6 +36,23 @@ import osqp
 from async_coupled_planner import CoupledAsyncHAE
 
 
+class PlannerIdentityContracts(unittest.TestCase):
+    def test_synthetic_archive_keys_and_coupled_display_labels(self):
+        from comfort_study import _planners
+        from planner_variants import PlannerVariant, planner_label
+        registry = _planners()
+        for key, variant in [('Coupled + HAE', PlannerVariant.HAE_SYNC), ('Coupled + async HAE', PlannerVariant.HAE_ASYNC),
+                             ('Coupled, no HAE', PlannerVariant.NO_HAE)]:
+            with self.subTest(key=key):
+                self.assertIs(registry[key], variant.planner_class())
+                self.assertEqual(planner_label(key), registry[key].name)
+                self.assertEqual(planner_label(str(variant)), variant.label)
+                self.assertEqual(json.loads(json.dumps(variant)), variant.value)
+        self.assertIs(dict(coupled_tables.T1)['Coupled + HAE'], coupled.CoupledSingleStageHAE)
+        self.assertNotIn(planners.SingleStageHAE, [variant.planner_class() for variant in PlannerVariant])
+        self.assertEqual(planner_label('idm_planner'), 'idm_planner')
+
+
 class DynamicsContracts(unittest.TestCase):
     def test_braking_turn_checks_steering_rate_on_executed_step(self):
         model = common.TripleIntegrator()

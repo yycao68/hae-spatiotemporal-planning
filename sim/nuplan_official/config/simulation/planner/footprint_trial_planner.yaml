@@ -1,0 +1,6 @@
+footprint_trial_planner:
+  _target_: nuplan_official.footprint_trial_planner.FootprintTrialPlanner
+  _convert_: 'all'
+  mode: shadow
+  tracker: ${ego_controller.tracker}
+  motion_model: ${ego_controller.motion_model}

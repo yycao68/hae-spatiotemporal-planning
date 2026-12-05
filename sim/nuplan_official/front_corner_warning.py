@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter, defaultdict
+from copy import copy
 from functools import lru_cache
 import inspect
 import json
@@ -18,6 +19,8 @@ from nuplan.common.actor_state.state_representation import Point2D, StateVector2
 from nuplan.planning.metrics.evaluation_metrics.common.drivable_area_compliance import DrivableAreaComplianceStatistics
 from nuplan.planning.simulation.controller.motion_model.kinematic_bicycle import KinematicBicycleModel
 from nuplan.planning.simulation.controller.tracker.lqr import LQRTracker
+from nuplan.planning.simulation.controller.tracker.tracker_utils import (
+    get_interpolated_reference_trajectory_poses, get_velocity_curvature_profiles_with_derivatives_from_poses)
 from nuplan.planning.simulation.simulation_time_controller.simulation_iteration import SimulationIteration
 
 from .brake_intent import AEBReleaseTracker
@@ -60,7 +63,31 @@ def controller_settings(controller):
     return result
 
 
-def forecasts_at_callback(sample, model, *, tracker=None):
+def fixed_plan_tracker(tracker, plan):
+    """Use the devkit fit once for this rollout; leave the configured tracker and its brake law untouched."""
+    if type(tracker) not in (AEBReleaseTracker, LQRTracker):
+        raise ValueError('Fixed-plan preview requires a known LQR tracker')
+    step = tracker._discretization_time
+    horizon = tracker._tracking_horizon
+    times, poses = get_interpolated_reference_trajectory_poses(plan, step)
+    velocity, _, curvature, _ = get_velocity_curvature_profiles_with_derivatives_from_poses(
+        discretization_time=step, poses=poses, jerk_penalty=tracker._jerk_penalty,
+        curvature_rate_penalty=tracker._curvature_rate_penalty)
+    offsets = np.arange(horizon) * step
+
+    def profile_at(current_iteration, trajectory):
+        if trajectory is not plan:
+            raise ValueError('Fixed reference used with a different trajectory')
+        now = current_iteration.time_point.time_s
+        return (float(np.interp(now + horizon * step, times[:-1], velocity)),
+                np.interp(now + offsets, times[:-1], curvature))
+
+    preview = copy(tracker)
+    preview._compute_reference_velocity_and_curvature_profile = profile_at
+    return preview
+
+
+def forecasts_at_callback(sample, model, *, tracker=None, horizons=None, fit_once=False):
     """Forecast from this callback alone; later controls, timestamps and measurements are not inputs."""
     measured = sample.ego_state
     plan = sample.trajectory
@@ -73,11 +100,19 @@ def forecasts_at_callback(sample, model, *, tracker=None):
                 rear_axle_acceleration_2d=StateVector2D(0., 0.), tire_steering_angle=measured.tire_steering_angle,
                 time_point=measured.time_point, vehicle_parameters=measured.car_footprint.vehicle_parameters)
     command = state.dynamic_car_state
-    horizons = HORIZONS_US if tracker is None else LONG_HORIZONS_US
+    if horizons is None:
+        horizons = HORIZONS_US if tracker is None else LONG_HORIZONS_US
+    else:
+        horizons = tuple(horizons)
+        if not horizons or horizons != tuple(sorted(set(horizons))) or any(
+                not isinstance(horizon, int) or horizon <= 0 or horizon % TICK_US for horizon in horizons):
+            raise ValueError('Forecast horizons must be increasing positive multiples of the tracker tick')
     tracked = measured
     tick = TimePoint(TICK_US)
     if measured.time_us + horizons[-1] > plan.end_time.time_us:
         raise ValueError('Command horizon does not cover the forecast')
+    if fit_once:
+        tracker = fixed_plan_tracker(tracker, plan)
     result = {}
     for step in range(horizons[-1] // TICK_US):
         state = model.propagate_state(state, command, tick)
@@ -106,6 +141,22 @@ class MapTiles:
         window, surface = road_union(self.map_api, center, 72.)
         shapely.prepare(surface)
         return window.bounds, surface
+
+    def footprint_margins(self, key, coordinates):
+        """Signed four-corner clearances in metres, saturated at +/-1 m inside a known map crop."""
+        bounds, surface = self.tile(key)
+        corners = np.asarray(coordinates, dtype=float)
+        if corners.shape[-2:] != (4, 2) or not corners.size or not np.isfinite(corners).all():
+            raise ValueError('Expected finite four-corner footprints')
+        flat = corners.reshape(-1, 2)
+        if np.any(flat.min(axis=0) <= np.array(bounds[:2]) + 1.) or np.any(flat.max(axis=0) >= np.array(bounds[2:]) - 1.):
+            raise ValueError('Unknown footprint clearance outside fixed local map crop')
+        points = shapely.points(flat)
+        inside = shapely.covers(surface, points)
+        distance = shapely.distance(surface.boundary, points)
+        if not np.isfinite(distance).all():
+            raise ValueError('Unknown footprint clearance on empty or invalid map surface')
+        return (np.where(inside, 1., -1.) * np.minimum(distance, 1.)).reshape(corners.shape[:-1])
 
     def masks(self, key, coordinates, threshold):
         bounds, surface = self.tile(key)
@@ -294,10 +345,10 @@ def markdown(out):
     methods = out['methods']
     title = 'Actuator-aware front-corner warning' if out['actuator_aware'] else 'Front-corner warning'
     lines = [f'# {title}: offline shadow test', '',
-             f"Synchronous HAE, official mini, non-reactive traffic. {stats['scenarios']} scenarios, "
+             f"HAE-Sync, official mini, non-reactive traffic. {stats['scenarios']} scenarios, "
              f"{stats['logs']} logs, {stats['frames']} execution frames. Source: `{Path(out['run']).name}`.", '',
              'A hit predicts the same front corner as the first official breach at the specified horizon. '
-             'False alerts are counted in all ultimately road-compliant HAE scenarios. No forecast changes the command.', '',
+             'False alerts are counted in all ultimately road-compliant HAE-Sync scenarios. No forecast changes the command.', '',
              '| Horizon | Predictor | Hits / eligible first breaches | Hits before first raw exit / eligible | '
              'Hits at least two ticks before first exit / eligible | Compliant scenarios warned / total | False warning callbacks / eligible |',
              '|---|---|---:|---:|---:|---:|---:|']

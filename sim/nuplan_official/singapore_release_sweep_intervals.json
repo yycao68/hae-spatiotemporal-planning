@@ -1,0 +1,3951 @@
+{
+  "archive": "hae-release-sg-20261202.5xx8931N",
+  "source_sha256": "89a771ca61f61d78bf49b6a3c18f1b7f14e44edeab84d4df11ea3bd7709626f6",
+  "cohort_sha256": "cab5eef1b372cf17122d7c929a2ef28ce02d6965a4f1ab9a4e1aac8a00b2a6fd",
+  "replay_report_sha256": "6e94cfa3a2ca196573ad9952faadaaeb492d442491a4fd03bc1a931143f25c5b",
+  "scope": "Post-hoc rejected proposals on development histories; not an official road metric, new score or validation set.",
+  "definition": "First uncovered consecutive-pose hull, from issue in microseconds. The guard adds its body and rotation margins. Physical hull omits both. An unresolved overlay means that a false covers predicate has no outside area above the diagnostic resolution; it is not counted as a pass. The grid check repeats only the area calculation. Outside points are witnesses, not penetration depths.",
+  "body_margin_m": 0.18,
+  "area_resolution_m2": 1e-08,
+  "sensitivity_grid_m": 1e-06,
+  "modes": {
+    "nr": {
+      "7e9e1321a084570a": {
+        "drive": "2021.09.07.07.33.30_veh-49",
+        "type": "high_lateral_acceleration",
+        "history_sha256": "8b4e7e28998e8c6a160162c9185c5f805de5cecc7ab59ccffb9792ed079ca0ca",
+        "callbacks_verified": 15,
+        "warnings_verified": 8,
+        "max_command_error": 0.0,
+        "max_forecast_metric_error": 0.0,
+        "issues": [
+          {
+            "elapsed_us": 599807,
+            "issue_time_us": 1631002091199650,
+            "nominal": {
+              "corner_margin_m": -0.1066733977712118,
+              "progress_m": 19.53642986707549,
+              "map_ok": false,
+              "first_end_us": 1700000,
+              "first_paths": [
+                "actuator"
+              ],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.1810505048744657,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "outside_padded_areas_m2": [
+                    0.2396545519371154,
+                    0.4790180808349898,
+                    0.5595540566770159,
+                    0.5215753285280329
+                  ],
+                  "positive_area_ends_us": [
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "snapped_outside_areas_m2": [
+                    0.23965400923509664,
+                    0.47901756492969,
+                    0.5595538699874887,
+                    0.5215755270362881
+                  ],
+                  "snapped_positive_area_ends_us": [
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "physical_hull_failure_ends_us": [
+                    1700000,
+                    1800000,
+                    1900000
+                  ],
+                  "outside_physical_hull_areas_m2": [
+                    0.040890944840540726,
+                    0.10960913122321345,
+                    0.0457003958215879
+                  ],
+                  "physical_positive_area_ends_us": [
+                    1700000,
+                    1800000,
+                    1900000
+                  ],
+                  "physical_box_failure_us": [
+                    1700000,
+                    1800000
+                  ],
+                  "total_padding_m": 0.18061654548718162,
+                  "first": {
+                    "interval_us": [
+                      1600000,
+                      1700000
+                    ],
+                    "cause": "physical_endpoint",
+                    "outside_padded_m2": 0.2396545519371154,
+                    "outside_physical_hull_m2": 0.040890944840540726,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.027794584636714068
+                    ],
+                    "outside_point_xy_m": [
+                      366029.9521514189,
+                      143112.9588439148
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": false,
+                    "crop_boundary_distance_m": 48.089662704471266
+                  }
+                }
+              }
+            },
+            "full_speed": [
+              {
+                "fraction": 1.0,
+                "offset_m": 0.35,
+                "corner_margin_m": -0.39058241148912615,
+                "progress_m": 19.528038549619886,
+                "map_ok": false,
+                "first_end_us": 1600000,
+                "first_paths": [
+                  "plan"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.02751655625398606,
+                      0.21515929291354097,
+                      0.2590068547499409,
+                      0.19514982611699697,
+                      0.07819442062847252
+                    ],
+                    "positive_area_ends_us": [
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.027516430016545614,
+                      0.21515916836168478,
+                      0.2590073397175785,
+                      0.19515057448899348,
+                      0.07819514296643709
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18104358433499226,
+                    "first": {
+                      "interval_us": [
+                        1500000,
+                        1600000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.02751655625398606,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.90685740265,
+                        143113.27798037603
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 48.468377784389304
+                    }
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.5008000005176921,
+                      1.0522004435558308,
+                      1.4760106624238132,
+                      1.8095287559529498
+                    ],
+                    "positive_area_ends_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.5007997316862027,
+                      1.0522002814285893,
+                      1.4760112657518527,
+                      1.8095286937458144
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "physical_hull_failure_ends_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      0.2331597430519252,
+                      0.6003838377251727,
+                      0.8436167726555106,
+                      0.9979900585067135
+                    ],
+                    "physical_positive_area_ends_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "physical_box_failure_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "total_padding_m": 0.18056013680424243,
+                    "first": {
+                      "interval_us": [
+                        1600000,
+                        1700000
+                      ],
+                      "cause": "physical_endpoint",
+                      "outside_padded_m2": 0.5008000005176921,
+                      "outside_physical_hull_m2": 0.2331597430519252,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.2038398643483705
+                      ],
+                      "outside_point_xy_m": [
+                        366030.1015039975,
+                        143113.23288584623
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": false,
+                      "crop_boundary_distance_m": 48.099285079719266
+                    }
+                  }
+                }
+              },
+              {
+                "fraction": 1.0,
+                "offset_m": -0.35,
+                "corner_margin_m": 0.17869662922401994,
+                "progress_m": 19.54228975321179,
+                "map_ok": false,
+                "first_end_us": 1700000,
+                "first_paths": [
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [],
+                    "outside_padded_areas_m2": [],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18105732973927807,
+                    "first": null
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1700000,
+                      1800000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.010928777683673587,
+                      0.002396862426541269
+                    ],
+                    "positive_area_ends_us": [
+                      1700000,
+                      1800000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.010928790425666864,
+                      0.002396865634627634
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1700000,
+                      1800000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18067842370914194,
+                    "first": {
+                      "interval_us": [
+                        1600000,
+                        1700000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.010928777683673587,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.8213991035,
+                        143112.68934948187
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 48.08307306331699
+                    }
+                  }
+                }
+              }
+            ],
+            "accepted": {
+              "fraction": 0.8,
+              "offset_m": -0.35,
+              "corner_margin_m": 0.27754933351578154,
+              "progress_m": 17.624683692897243,
+              "map_ok": true,
+              "first_end_us": null,
+              "first_paths": [],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.181041636085273,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18050844644786146,
+                  "first": null
+                }
+              }
+            }
+          },
+          {
+            "elapsed_us": 999768,
+            "issue_time_us": 1631002091599611,
+            "nominal": {
+              "corner_margin_m": -0.03016984823636895,
+              "progress_m": 18.705703989185437,
+              "map_ok": false,
+              "first_end_us": 1300000,
+              "first_paths": [
+                "actuator"
+              ],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18146578027634677,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [
+                    1300000,
+                    1400000,
+                    1500000,
+                    1600000,
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "outside_padded_areas_m2": [
+                    0.00426932784748419,
+                    0.2101847732889895,
+                    0.35043522806815014,
+                    0.3668355533691597,
+                    0.2888809649141962,
+                    0.13283744433784173,
+                    0.04492918788935052,
+                    0.044740629668872336
+                  ],
+                  "positive_area_ends_us": [
+                    1300000,
+                    1400000,
+                    1500000,
+                    1600000,
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "snapped_outside_areas_m2": [
+                    0.004269336087284046,
+                    0.2101847610721598,
+                    0.35043553485232,
+                    0.3668362821669175,
+                    0.2888831196768853,
+                    0.13283777998515423,
+                    0.04492923303774667,
+                    0.04474109629021871
+                  ],
+                  "snapped_positive_area_ends_us": [
+                    1300000,
+                    1400000,
+                    1500000,
+                    1600000,
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "physical_hull_failure_ends_us": [
+                    1400000,
+                    1500000
+                  ],
+                  "outside_physical_hull_areas_m2": [
+                    0.014036370196863806,
+                    0.014650209830801038
+                  ],
+                  "physical_positive_area_ends_us": [
+                    1400000,
+                    1500000
+                  ],
+                  "physical_box_failure_us": [
+                    1400000
+                  ],
+                  "total_padding_m": 0.1805221402344325,
+                  "first": {
+                    "interval_us": [
+                      1200000,
+                      1300000
+                    ],
+                    "cause": "padding_only",
+                    "outside_padded_m2": 0.00426932784748419,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": [
+                      366029.96409543965,
+                      143113.4478124984
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 48.84662649445818
+                  }
+                }
+              }
+            },
+            "full_speed": [
+              {
+                "fraction": 1.0,
+                "offset_m": 0.35,
+                "corner_margin_m": -0.23526403922312986,
+                "progress_m": 18.706737125585388,
+                "map_ok": false,
+                "first_end_us": 1300000,
+                "first_paths": [
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.08077206019992104,
+                      0.14459077473793475,
+                      0.0584675118467995,
+                      0.005060619887888159
+                    ],
+                    "positive_area_ends_us": [
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.08077220992994913,
+                      0.1445909120242446,
+                      0.058467470376774085,
+                      0.005060527120912208
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.181467428933359,
+                    "first": {
+                      "interval_us": [
+                        1300000,
+                        1400000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.08077206019992104,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.87508680345,
+                        143112.65239707805
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 47.86233587915194
+                    }
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.01576902180192332,
+                      0.4145223578257696,
+                      0.779005195158947,
+                      1.0498280695319717,
+                      1.2574175693688336,
+                      1.4142920623345951,
+                      1.524230812989176,
+                      1.4739779388272523
+                    ],
+                    "positive_area_ends_us": [
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.015768923366936725,
+                      0.4145220937396236,
+                      0.7790054104779395,
+                      1.0498274970451775,
+                      1.2574179131899457,
+                      1.4142932909990087,
+                      1.5242307392624537,
+                      1.4739808229159712
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "physical_hull_failure_ends_us": [
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      0.15635638741851055,
+                      0.3479814824108545,
+                      0.447378010297798,
+                      0.4867510088833291,
+                      0.47165803954722174,
+                      0.40759142255686603,
+                      0.27291717584719655
+                    ],
+                    "physical_positive_area_ends_us": [
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "physical_box_failure_us": [
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "total_padding_m": 0.18045965718679322,
+                    "first": {
+                      "interval_us": [
+                        1200000,
+                        1300000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.01576902180192332,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366030.1146473107,
+                        143113.5264971112
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 48.848337522445945
+                    }
+                  }
+                }
+              },
+              {
+                "fraction": 1.0,
+                "offset_m": -0.35,
+                "corner_margin_m": 0.1763884118648649,
+                "progress_m": 18.70168612210697,
+                "map_ok": false,
+                "first_end_us": 1400000,
+                "first_paths": [
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [],
+                    "outside_padded_areas_m2": [],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.1814639684551556,
+                    "first": null
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1400000,
+                      1500000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.020804345197759908,
+                      0.003224553364862809
+                    ],
+                    "positive_area_ends_us": [
+                      1400000,
+                      1500000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.02080407958234653,
+                      0.003224532944206799
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1400000,
+                      1500000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18059010682419213,
+                    "first": {
+                      "interval_us": [
+                        1300000,
+                        1400000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.020804345197759908,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.8333975797,
+                        143112.6077880481
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 47.927015647117514
+                    }
+                  }
+                }
+              }
+            ],
+            "accepted": {
+              "fraction": 0.8,
+              "offset_m": -0.35,
+              "corner_margin_m": 0.2704186955181747,
+              "progress_m": 16.90143042838229,
+              "map_ok": true,
+              "first_end_us": null,
+              "first_paths": [],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18143477110621584,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18050404906599318,
+                  "first": null
+                }
+              }
+            }
+          },
+          {
+            "elapsed_us": 1199804,
+            "issue_time_us": 1631002091799647,
+            "nominal": {
+              "corner_margin_m": 0.022885028280511935,
+              "progress_m": 18.48149529211099,
+              "map_ok": false,
+              "first_end_us": 1200000,
+              "first_paths": [
+                "actuator"
+              ],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18145366201213248,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [
+                    1200000,
+                    1300000,
+                    1400000,
+                    1500000,
+                    1600000
+                  ],
+                  "outside_padded_areas_m2": [
+                    0.09335188740669897,
+                    0.21184715430567524,
+                    0.20775126708605127,
+                    0.10702941111577585,
+                    0.0011328879650156448
+                  ],
+                  "positive_area_ends_us": [
+                    1200000,
+                    1300000,
+                    1400000,
+                    1500000,
+                    1600000
+                  ],
+                  "snapped_outside_areas_m2": [
+                    0.09335177754630875,
+                    0.2118476996818469,
+                    0.20775202521646752,
+                    0.10702930425871304,
+                    0.0011327837455686882
+                  ],
+                  "snapped_positive_area_ends_us": [
+                    1200000,
+                    1300000,
+                    1400000,
+                    1500000,
+                    1600000
+                  ],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.1805013046891756,
+                  "first": {
+                    "interval_us": [
+                      1100000,
+                      1200000
+                    ],
+                    "cause": "padding_only",
+                    "outside_padded_m2": 0.09335188740669897,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": [
+                      366029.8982130488,
+                      143113.23288584623
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 48.20064121304313
+                  }
+                }
+              }
+            },
+            "full_speed": [
+              {
+                "fraction": 1.0,
+                "offset_m": 0.35,
+                "corner_margin_m": -0.12219187976530699,
+                "progress_m": 18.486021946174937,
+                "map_ok": false,
+                "first_end_us": 1200000,
+                "first_paths": [
+                  "plan",
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.005873716742221379,
+                      0.071201275822287,
+                      0.031173222639480073,
+                      0.0005314961176293662
+                    ],
+                    "positive_area_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.005873694483366631,
+                      0.07120114155697821,
+                      0.031173340586384934,
+                      0.0005314285293863828
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18145989468690749,
+                    "first": {
+                      "interval_us": [
+                        1100000,
+                        1200000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.005873716742221379,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.8442991151,
+                        143113.11519921175
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 48.384558748774
+                    }
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.19811510502735968,
+                      0.48145867741621956,
+                      0.6648495031183248,
+                      0.7839476826222002,
+                      0.8535403905128693,
+                      0.8836951754657228,
+                      0.8594911921349594,
+                      0.6387550524532642,
+                      0.3957013209361277
+                    ],
+                    "positive_area_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.19811496435723933,
+                      0.48145898161483686,
+                      0.6648495945915243,
+                      0.7839472602378866,
+                      0.8535403255502014,
+                      0.8836967750181635,
+                      0.8594910909980993,
+                      0.6387561136068358,
+                      0.39570269526958496
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "physical_hull_failure_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      0.028877513383377643,
+                      0.13924903306017697,
+                      0.17095452859012572,
+                      0.13749412043551001,
+                      0.07591417936548367,
+                      0.008070465917389653
+                    ],
+                    "physical_positive_area_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000
+                    ],
+                    "physical_box_failure_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000
+                    ],
+                    "total_padding_m": 0.1804481877882214,
+                    "first": {
+                      "interval_us": [
+                        1100000,
+                        1200000
+                      ],
+                      "cause": "physical_endpoint",
+                      "outside_padded_m2": 0.19811510502735968,
+                      "outside_physical_hull_m2": 0.028877513383377643,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.02165331074487484
+                      ],
+                      "outside_point_xy_m": [
+                        366029.96832352126,
+                        143113.23288584623
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": false,
+                      "crop_boundary_distance_m": 48.19839122760459
+                    }
+                  }
+                }
+              },
+              {
+                "fraction": 1.0,
+                "offset_m": -0.35,
+                "corner_margin_m": 0.17514224193891584,
+                "progress_m": 18.473717236345472,
+                "map_ok": false,
+                "first_end_us": 1200000,
+                "first_paths": [
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [],
+                    "outside_padded_areas_m2": [],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18144730094630376,
+                    "first": null
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1200000,
+                      1300000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.006996441788224908,
+                      0.004113518200230704
+                    ],
+                    "positive_area_ends_us": [
+                      1200000,
+                      1300000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.006996297804151224,
+                      0.004113313794839644
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1200000,
+                      1300000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18056318288150083,
+                    "first": {
+                      "interval_us": [
+                        1100000,
+                        1200000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.006996441788224908,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.81423421006,
+                        143112.7582879534
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 48.2034441359574
+                    }
+                  }
+                }
+              }
+            ],
+            "accepted": {
+              "fraction": 0.8,
+              "offset_m": -0.35,
+              "corner_margin_m": 0.27228092980629276,
+              "progress_m": 16.741341122158566,
+              "map_ok": true,
+              "first_end_us": null,
+              "first_paths": [],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.1814412100154708,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18051108888691803,
+                  "first": null
+                }
+              }
+            }
+          },
+          {
+            "elapsed_us": 1399872,
+            "issue_time_us": 1631002091999715,
+            "nominal": {
+              "corner_margin_m": 0.13119223624871507,
+              "progress_m": 18.14243900423449,
+              "map_ok": false,
+              "first_end_us": 1000000,
+              "first_paths": [
+                "actuator"
+              ],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18133019410918413,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [
+                    1000000,
+                    1100000,
+                    1200000
+                  ],
+                  "outside_padded_areas_m2": [
+                    0.018125842807522188,
+                    0.09405104770653229,
+                    0.05878961835104678
+                  ],
+                  "positive_area_ends_us": [
+                    1000000,
+                    1100000,
+                    1200000
+                  ],
+                  "snapped_outside_areas_m2": [
+                    0.01812578711990824,
+                    0.09405094162087003,
+                    0.05878990610301377
+                  ],
+                  "snapped_positive_area_ends_us": [
+                    1000000,
+                    1100000,
+                    1200000
+                  ],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18049843594768017,
+                  "first": {
+                    "interval_us": [
+                      900000,
+                      1000000
+                    ],
+                    "cause": "padding_only",
+                    "outside_padded_m2": 0.018125842807522188,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": [
+                      366029.8618044973,
+                      143113.1800979898
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 48.43730603225413
+                  }
+                }
+              }
+            },
+            "full_speed": [
+              {
+                "fraction": 1.0,
+                "offset_m": 0.35,
+                "corner_margin_m": 0.007115193336689266,
+                "progress_m": 18.149461815106797,
+                "map_ok": false,
+                "first_end_us": 1000000,
+                "first_paths": [
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [
+                      1100000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.003885479139094124
+                    ],
+                    "positive_area_ends_us": [
+                      1100000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.0038853742642609088
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1100000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18133787267746065,
+                    "first": {
+                      "interval_us": [
+                        1000000,
+                        1100000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.003885479139094124,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.8164585518,
+                        143112.66492799146
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 47.72465629805811
+                    }
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1000000,
+                      1100000,
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.06023423237455906,
+                      0.2395424799722224,
+                      0.3219589042413511,
+                      0.3344086629032146,
+                      0.28857596142626757,
+                      0.19278242947858093,
+                      0.0727230366129572,
+                      0.032987808388488846,
+                      0.006978561064371716,
+                      0.00010981554331122783
+                    ],
+                    "positive_area_ends_us": [
+                      1000000,
+                      1100000,
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.0602341729130373,
+                      0.23954236579004723,
+                      0.3219592421919404,
+                      0.3344095231765841,
+                      0.28857701125730884,
+                      0.19278380840016052,
+                      0.07272446776983957,
+                      0.03298827994983229,
+                      0.006978497792019407,
+                      0.00010981865338087527
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1000000,
+                      1100000,
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000
+                    ],
+                    "physical_hull_failure_ends_us": [
+                      1100000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      0.0021490372396613276
+                    ],
+                    "physical_positive_area_ends_us": [
+                      1100000
+                    ],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18046088481724037,
+                    "first": {
+                      "interval_us": [
+                        900000,
+                        1000000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.06023423237455906,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.91223159246,
+                        143113.23288584623
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 48.434686880296795
+                    }
+                  }
+                }
+              },
+              {
+                "fraction": 1.0,
+                "offset_m": -0.35,
+                "corner_margin_m": 0.23180896387598923,
+                "progress_m": 18.13225806141687,
+                "map_ok": false,
+                "first_end_us": 1100000,
+                "first_paths": [
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [],
+                    "outside_padded_areas_m2": [],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18132245043203274,
+                    "first": null
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1100000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.0002783403495474521
+                    ],
+                    "positive_area_ends_us": [
+                      1100000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.0002783384504775713
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1100000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18054460770194686,
+                    "first": {
+                      "interval_us": [
+                        1000000,
+                        1100000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.0002783403495474521,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.79639227735,
+                        143112.8335403999
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 47.560864571714774
+                    }
+                  }
+                }
+              }
+            ],
+            "accepted": {
+              "fraction": 0.8,
+              "offset_m": -0.35,
+              "corner_margin_m": 0.2780900769712118,
+              "progress_m": 16.382560524220885,
+              "map_ok": true,
+              "first_end_us": null,
+              "first_paths": [],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18130643269152483,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18051589925413702,
+                  "first": null
+                }
+              }
+            }
+          }
+        ]
+      },
+      "bc4fcf11a2e25098": {
+        "drive": "2021.10.13.03.58.55_veh-49",
+        "type": "starting_left_turn",
+        "history_sha256": "aa974550f41918cb54f6d12e0699ea0bd0189467a101531e88502468b96803da",
+        "callbacks_verified": 23,
+        "warnings_verified": 4,
+        "max_command_error": 0.0,
+        "max_forecast_metric_error": 0.0,
+        "issues": [
+          {
+            "elapsed_us": 2200120,
+            "issue_time_us": 1634100067900093,
+            "nominal": {
+              "corner_margin_m": 0.10748689447947918,
+              "progress_m": 9.72669978658783,
+              "map_ok": false,
+              "first_end_us": 1500000,
+              "first_paths": [
+                "plan"
+              ],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [
+                    1500000,
+                    1600000,
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "outside_padded_areas_m2": [
+                    0.0,
+                    0.0,
+                    1.0861545177838722e-11,
+                    3.93646920615609e-12,
+                    6.91516708973335e-12,
+                    9.254247609652606e-12
+                  ],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [
+                    1600000,
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "outside_physical_hull_areas_m2": [
+                    0.0,
+                    0.0,
+                    4.2162002538822445e-12,
+                    5.2227010829139844e-12,
+                    5.0059996532997916e-12
+                  ],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [
+                    1600000,
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "total_padding_m": 0.18100004249030874,
+                  "first": {
+                    "interval_us": [
+                      1400000,
+                      1500000
+                    ],
+                    "cause": "unresolved_overlay",
+                    "outside_padded_m2": 0.0,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": null,
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 43.53611660620663
+                  }
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "outside_padded_areas_m2": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [
+                    2000000
+                  ],
+                  "outside_physical_hull_areas_m2": [
+                    0.0
+                  ],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18070743460464442,
+                  "first": {
+                    "interval_us": [
+                      1700000,
+                      1800000
+                    ],
+                    "cause": "unresolved_overlay",
+                    "outside_padded_m2": 0.0,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": null,
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 44.81152170174755
+                  }
+                }
+              }
+            },
+            "full_speed": [
+              {
+                "fraction": 1.0,
+                "offset_m": 0.35,
+                "corner_margin_m": 0.18775476367012345,
+                "progress_m": 9.700455023099604,
+                "map_ok": false,
+                "first_end_us": 1500000,
+                "first_paths": [
+                  "plan"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      1.2147713390753268e-12,
+                      1.0244858683352523e-11,
+                      6.818212661130474e-12,
+                      1.8169812876500657e-11,
+                      7.447792382819785e-12,
+                      1.3738218895831267e-11
+                    ],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      9.424513253142308e-12,
+                      1.1133380668933417e-11,
+                      1.0515303905389572e-11,
+                      1.8071042797199958e-11,
+                      6.11302675146419e-12,
+                      5.236450162371398e-12
+                    ],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "total_padding_m": 0.18097850661331535,
+                    "first": {
+                      "interval_us": [
+                        1400000,
+                        1500000
+                      ],
+                      "cause": "unresolved_overlay",
+                      "outside_padded_m2": 1.2147713390753268e-12,
+                      "outside_physical_hull_m2": 9.424513253142308e-12,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        5.1048335751677915e-12
+                      ],
+                      "outside_point_xy_m": null,
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": false,
+                      "crop_boundary_distance_m": 43.426548886927776
+                    }
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      4.527296285359087e-12,
+                      3.868288996685277e-12,
+                      0.0,
+                      8.702569655506007e-12
+                    ],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      0.0,
+                      3.3217102698196075e-12,
+                      4.615376169355562e-12
+                    ],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "total_padding_m": 0.18080801051803333,
+                    "first": {
+                      "interval_us": [
+                        1600000,
+                        1700000
+                      ],
+                      "cause": "unresolved_overlay",
+                      "outside_padded_m2": 4.527296285359087e-12,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        365175.2170438457,
+                        143503.95417295911
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 44.2807090592687
+                    }
+                  }
+                }
+              },
+              {
+                "fraction": 1.0,
+                "offset_m": -0.35,
+                "corner_margin_m": 0.4928542452077844,
+                "progress_m": 9.751683047527521,
+                "map_ok": false,
+                "first_end_us": 1800000,
+                "first_paths": [
+                  "plan"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [
+                      2000000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      0.0
+                    ],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [
+                      2000000
+                    ],
+                    "total_padding_m": 0.18111623801457963,
+                    "first": {
+                      "interval_us": [
+                        1700000,
+                        1800000
+                      ],
+                      "cause": "unresolved_overlay",
+                      "outside_padded_m2": 0.0,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": null,
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 45.03209010785213
+                    }
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [],
+                    "outside_padded_areas_m2": [],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18062278328892042,
+                    "first": null
+                  }
+                }
+              }
+            ],
+            "accepted": {
+              "fraction": 0.8,
+              "offset_m": -0.35,
+              "corner_margin_m": 0.4842746102232663,
+              "progress_m": 8.784673579514742,
+              "map_ok": true,
+              "first_end_us": null,
+              "first_paths": [],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18105854765414847,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18043957049939863,
+                  "first": null
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "r": {
+      "7e9e1321a084570a": {
+        "drive": "2021.09.07.07.33.30_veh-49",
+        "type": "high_lateral_acceleration",
+        "history_sha256": "a2c0214a434d5f1bbed5c2a637f6c4716c42fad25671f36e3ffda38a25361a4b",
+        "callbacks_verified": 15,
+        "warnings_verified": 8,
+        "max_command_error": 0.0,
+        "max_forecast_metric_error": 0.0,
+        "issues": [
+          {
+            "elapsed_us": 599807,
+            "issue_time_us": 1631002091199650,
+            "nominal": {
+              "corner_margin_m": -0.1066733977712118,
+              "progress_m": 19.53642986707549,
+              "map_ok": false,
+              "first_end_us": 1700000,
+              "first_paths": [
+                "actuator"
+              ],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.1810505048744657,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "outside_padded_areas_m2": [
+                    0.2396545519371154,
+                    0.4790180808349898,
+                    0.5595540566770159,
+                    0.5215753285280329
+                  ],
+                  "positive_area_ends_us": [
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "snapped_outside_areas_m2": [
+                    0.23965400923509664,
+                    0.47901756492969,
+                    0.5595538699874887,
+                    0.5215755270362881
+                  ],
+                  "snapped_positive_area_ends_us": [
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "physical_hull_failure_ends_us": [
+                    1700000,
+                    1800000,
+                    1900000
+                  ],
+                  "outside_physical_hull_areas_m2": [
+                    0.040890944840540726,
+                    0.10960913122321345,
+                    0.0457003958215879
+                  ],
+                  "physical_positive_area_ends_us": [
+                    1700000,
+                    1800000,
+                    1900000
+                  ],
+                  "physical_box_failure_us": [
+                    1700000,
+                    1800000
+                  ],
+                  "total_padding_m": 0.18061654548718162,
+                  "first": {
+                    "interval_us": [
+                      1600000,
+                      1700000
+                    ],
+                    "cause": "physical_endpoint",
+                    "outside_padded_m2": 0.2396545519371154,
+                    "outside_physical_hull_m2": 0.040890944840540726,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.027794584636714068
+                    ],
+                    "outside_point_xy_m": [
+                      366029.9521514189,
+                      143112.9588439148
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": false,
+                    "crop_boundary_distance_m": 48.089662704471266
+                  }
+                }
+              }
+            },
+            "full_speed": [
+              {
+                "fraction": 1.0,
+                "offset_m": 0.35,
+                "corner_margin_m": -0.39058241148912615,
+                "progress_m": 19.528038549619886,
+                "map_ok": false,
+                "first_end_us": 1600000,
+                "first_paths": [
+                  "plan"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.02751655625398606,
+                      0.21515929291354097,
+                      0.2590068547499409,
+                      0.19514982611699697,
+                      0.07819442062847252
+                    ],
+                    "positive_area_ends_us": [
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.027516430016545614,
+                      0.21515916836168478,
+                      0.2590073397175785,
+                      0.19515057448899348,
+                      0.07819514296643709
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18104358433499226,
+                    "first": {
+                      "interval_us": [
+                        1500000,
+                        1600000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.02751655625398606,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.90685740265,
+                        143113.27798037603
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 48.468377784389304
+                    }
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.5008000005176921,
+                      1.0522004435558308,
+                      1.4760106624238132,
+                      1.8095287559529498
+                    ],
+                    "positive_area_ends_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.5007997316862027,
+                      1.0522002814285893,
+                      1.4760112657518527,
+                      1.8095286937458144
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "physical_hull_failure_ends_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      0.2331597430519252,
+                      0.6003838377251727,
+                      0.8436167726555106,
+                      0.9979900585067135
+                    ],
+                    "physical_positive_area_ends_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "physical_box_failure_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "total_padding_m": 0.18056013680424243,
+                    "first": {
+                      "interval_us": [
+                        1600000,
+                        1700000
+                      ],
+                      "cause": "physical_endpoint",
+                      "outside_padded_m2": 0.5008000005176921,
+                      "outside_physical_hull_m2": 0.2331597430519252,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.2038398643483705
+                      ],
+                      "outside_point_xy_m": [
+                        366030.1015039975,
+                        143113.23288584623
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": false,
+                      "crop_boundary_distance_m": 48.099285079719266
+                    }
+                  }
+                }
+              },
+              {
+                "fraction": 1.0,
+                "offset_m": -0.35,
+                "corner_margin_m": 0.17869662922401994,
+                "progress_m": 19.54228975321179,
+                "map_ok": false,
+                "first_end_us": 1700000,
+                "first_paths": [
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [],
+                    "outside_padded_areas_m2": [],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18105732973927807,
+                    "first": null
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1700000,
+                      1800000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.010928777683673587,
+                      0.002396862426541269
+                    ],
+                    "positive_area_ends_us": [
+                      1700000,
+                      1800000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.010928790425666864,
+                      0.002396865634627634
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1700000,
+                      1800000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18067842370914194,
+                    "first": {
+                      "interval_us": [
+                        1600000,
+                        1700000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.010928777683673587,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.8213991035,
+                        143112.68934948187
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 48.08307306331699
+                    }
+                  }
+                }
+              }
+            ],
+            "accepted": {
+              "fraction": 0.8,
+              "offset_m": -0.35,
+              "corner_margin_m": 0.27754933351578154,
+              "progress_m": 17.624683692897243,
+              "map_ok": true,
+              "first_end_us": null,
+              "first_paths": [],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.181041636085273,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18050844644786146,
+                  "first": null
+                }
+              }
+            }
+          },
+          {
+            "elapsed_us": 999768,
+            "issue_time_us": 1631002091599611,
+            "nominal": {
+              "corner_margin_m": -0.03016984823636895,
+              "progress_m": 18.705703989185437,
+              "map_ok": false,
+              "first_end_us": 1300000,
+              "first_paths": [
+                "actuator"
+              ],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18146578027634677,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [
+                    1300000,
+                    1400000,
+                    1500000,
+                    1600000,
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "outside_padded_areas_m2": [
+                    0.00426932784748419,
+                    0.2101847732889895,
+                    0.35043522806815014,
+                    0.3668355533691597,
+                    0.2888809649141962,
+                    0.13283744433784173,
+                    0.04492918788935052,
+                    0.044740629668872336
+                  ],
+                  "positive_area_ends_us": [
+                    1300000,
+                    1400000,
+                    1500000,
+                    1600000,
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "snapped_outside_areas_m2": [
+                    0.004269336087284046,
+                    0.2101847610721598,
+                    0.35043553485232,
+                    0.3668362821669175,
+                    0.2888831196768853,
+                    0.13283777998515423,
+                    0.04492923303774667,
+                    0.04474109629021871
+                  ],
+                  "snapped_positive_area_ends_us": [
+                    1300000,
+                    1400000,
+                    1500000,
+                    1600000,
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "physical_hull_failure_ends_us": [
+                    1400000,
+                    1500000
+                  ],
+                  "outside_physical_hull_areas_m2": [
+                    0.014036370196863806,
+                    0.014650209830801038
+                  ],
+                  "physical_positive_area_ends_us": [
+                    1400000,
+                    1500000
+                  ],
+                  "physical_box_failure_us": [
+                    1400000
+                  ],
+                  "total_padding_m": 0.1805221402344325,
+                  "first": {
+                    "interval_us": [
+                      1200000,
+                      1300000
+                    ],
+                    "cause": "padding_only",
+                    "outside_padded_m2": 0.00426932784748419,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": [
+                      366029.96409543965,
+                      143113.4478124984
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 48.84662649445818
+                  }
+                }
+              }
+            },
+            "full_speed": [
+              {
+                "fraction": 1.0,
+                "offset_m": 0.35,
+                "corner_margin_m": -0.23526403922312986,
+                "progress_m": 18.706737125585388,
+                "map_ok": false,
+                "first_end_us": 1300000,
+                "first_paths": [
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.08077206019992104,
+                      0.14459077473793475,
+                      0.0584675118467995,
+                      0.005060619887888159
+                    ],
+                    "positive_area_ends_us": [
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.08077220992994913,
+                      0.1445909120242446,
+                      0.058467470376774085,
+                      0.005060527120912208
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.181467428933359,
+                    "first": {
+                      "interval_us": [
+                        1300000,
+                        1400000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.08077206019992104,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.87508680345,
+                        143112.65239707805
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 47.86233587915194
+                    }
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.01576902180192332,
+                      0.4145223578257696,
+                      0.779005195158947,
+                      1.0498280695319717,
+                      1.2574175693688336,
+                      1.4142920623345951,
+                      1.524230812989176,
+                      1.4739779388272523
+                    ],
+                    "positive_area_ends_us": [
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.015768923366936725,
+                      0.4145220937396236,
+                      0.7790054104779395,
+                      1.0498274970451775,
+                      1.2574179131899457,
+                      1.4142932909990087,
+                      1.5242307392624537,
+                      1.4739808229159712
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "physical_hull_failure_ends_us": [
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      0.15635638741851055,
+                      0.3479814824108545,
+                      0.447378010297798,
+                      0.4867510088833291,
+                      0.47165803954722174,
+                      0.40759142255686603,
+                      0.27291717584719655
+                    ],
+                    "physical_positive_area_ends_us": [
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "physical_box_failure_us": [
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "total_padding_m": 0.18045965718679322,
+                    "first": {
+                      "interval_us": [
+                        1200000,
+                        1300000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.01576902180192332,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366030.1146473107,
+                        143113.5264971112
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 48.848337522445945
+                    }
+                  }
+                }
+              },
+              {
+                "fraction": 1.0,
+                "offset_m": -0.35,
+                "corner_margin_m": 0.1763884118648649,
+                "progress_m": 18.70168612210697,
+                "map_ok": false,
+                "first_end_us": 1400000,
+                "first_paths": [
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [],
+                    "outside_padded_areas_m2": [],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.1814639684551556,
+                    "first": null
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1400000,
+                      1500000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.020804345197759908,
+                      0.003224553364862809
+                    ],
+                    "positive_area_ends_us": [
+                      1400000,
+                      1500000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.02080407958234653,
+                      0.003224532944206799
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1400000,
+                      1500000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18059010682419213,
+                    "first": {
+                      "interval_us": [
+                        1300000,
+                        1400000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.020804345197759908,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.8333975797,
+                        143112.6077880481
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 47.927015647117514
+                    }
+                  }
+                }
+              }
+            ],
+            "accepted": {
+              "fraction": 0.8,
+              "offset_m": -0.35,
+              "corner_margin_m": 0.2704186955181747,
+              "progress_m": 16.90143042838229,
+              "map_ok": true,
+              "first_end_us": null,
+              "first_paths": [],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18143477110621584,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18050404906599318,
+                  "first": null
+                }
+              }
+            }
+          },
+          {
+            "elapsed_us": 1199804,
+            "issue_time_us": 1631002091799647,
+            "nominal": {
+              "corner_margin_m": 0.022885028280511935,
+              "progress_m": 18.48149529211099,
+              "map_ok": false,
+              "first_end_us": 1200000,
+              "first_paths": [
+                "actuator"
+              ],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18145366201213248,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [
+                    1200000,
+                    1300000,
+                    1400000,
+                    1500000,
+                    1600000
+                  ],
+                  "outside_padded_areas_m2": [
+                    0.09335188740669897,
+                    0.21184715430567524,
+                    0.20775126708605127,
+                    0.10702941111577585,
+                    0.0011328879650156448
+                  ],
+                  "positive_area_ends_us": [
+                    1200000,
+                    1300000,
+                    1400000,
+                    1500000,
+                    1600000
+                  ],
+                  "snapped_outside_areas_m2": [
+                    0.09335177754630875,
+                    0.2118476996818469,
+                    0.20775202521646752,
+                    0.10702930425871304,
+                    0.0011327837455686882
+                  ],
+                  "snapped_positive_area_ends_us": [
+                    1200000,
+                    1300000,
+                    1400000,
+                    1500000,
+                    1600000
+                  ],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.1805013046891756,
+                  "first": {
+                    "interval_us": [
+                      1100000,
+                      1200000
+                    ],
+                    "cause": "padding_only",
+                    "outside_padded_m2": 0.09335188740669897,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": [
+                      366029.8982130488,
+                      143113.23288584623
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 48.20064121304313
+                  }
+                }
+              }
+            },
+            "full_speed": [
+              {
+                "fraction": 1.0,
+                "offset_m": 0.35,
+                "corner_margin_m": -0.12219187976530699,
+                "progress_m": 18.486021946174937,
+                "map_ok": false,
+                "first_end_us": 1200000,
+                "first_paths": [
+                  "plan",
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.005873716742221379,
+                      0.071201275822287,
+                      0.031173222639480073,
+                      0.0005314961176293662
+                    ],
+                    "positive_area_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.005873694483366631,
+                      0.07120114155697821,
+                      0.031173340586384934,
+                      0.0005314285293863828
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18145989468690749,
+                    "first": {
+                      "interval_us": [
+                        1100000,
+                        1200000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.005873716742221379,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.8442991151,
+                        143113.11519921175
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 48.384558748774
+                    }
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.19811510502735968,
+                      0.48145867741621956,
+                      0.6648495031183248,
+                      0.7839476826222002,
+                      0.8535403905128693,
+                      0.8836951754657228,
+                      0.8594911921349594,
+                      0.6387550524532642,
+                      0.3957013209361277
+                    ],
+                    "positive_area_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.19811496435723933,
+                      0.48145898161483686,
+                      0.6648495945915243,
+                      0.7839472602378866,
+                      0.8535403255502014,
+                      0.8836967750181635,
+                      0.8594910909980993,
+                      0.6387561136068358,
+                      0.39570269526958496
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "physical_hull_failure_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      0.028877513383377643,
+                      0.13924903306017697,
+                      0.17095452859012572,
+                      0.13749412043551001,
+                      0.07591417936548367,
+                      0.008070465917389653
+                    ],
+                    "physical_positive_area_ends_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000
+                    ],
+                    "physical_box_failure_us": [
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000
+                    ],
+                    "total_padding_m": 0.1804481877882214,
+                    "first": {
+                      "interval_us": [
+                        1100000,
+                        1200000
+                      ],
+                      "cause": "physical_endpoint",
+                      "outside_padded_m2": 0.19811510502735968,
+                      "outside_physical_hull_m2": 0.028877513383377643,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.02165331074487484
+                      ],
+                      "outside_point_xy_m": [
+                        366029.96832352126,
+                        143113.23288584623
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": false,
+                      "crop_boundary_distance_m": 48.19839122760459
+                    }
+                  }
+                }
+              },
+              {
+                "fraction": 1.0,
+                "offset_m": -0.35,
+                "corner_margin_m": 0.17514224193891584,
+                "progress_m": 18.473717236345472,
+                "map_ok": false,
+                "first_end_us": 1200000,
+                "first_paths": [
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [],
+                    "outside_padded_areas_m2": [],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18144730094630376,
+                    "first": null
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1200000,
+                      1300000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.006996441788224908,
+                      0.004113518200230704
+                    ],
+                    "positive_area_ends_us": [
+                      1200000,
+                      1300000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.006996297804151224,
+                      0.004113313794839644
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1200000,
+                      1300000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18056318288150083,
+                    "first": {
+                      "interval_us": [
+                        1100000,
+                        1200000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.006996441788224908,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.81423421006,
+                        143112.7582879534
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 48.2034441359574
+                    }
+                  }
+                }
+              }
+            ],
+            "accepted": {
+              "fraction": 0.8,
+              "offset_m": -0.35,
+              "corner_margin_m": 0.27228092980629276,
+              "progress_m": 16.741341122158566,
+              "map_ok": true,
+              "first_end_us": null,
+              "first_paths": [],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.1814412100154708,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18051108888691803,
+                  "first": null
+                }
+              }
+            }
+          },
+          {
+            "elapsed_us": 1399872,
+            "issue_time_us": 1631002091999715,
+            "nominal": {
+              "corner_margin_m": 0.13119223624871507,
+              "progress_m": 18.14243900423449,
+              "map_ok": false,
+              "first_end_us": 1000000,
+              "first_paths": [
+                "actuator"
+              ],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18133019410918413,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [
+                    1000000,
+                    1100000,
+                    1200000
+                  ],
+                  "outside_padded_areas_m2": [
+                    0.018125842807522188,
+                    0.09405104770653229,
+                    0.05878961835104678
+                  ],
+                  "positive_area_ends_us": [
+                    1000000,
+                    1100000,
+                    1200000
+                  ],
+                  "snapped_outside_areas_m2": [
+                    0.01812578711990824,
+                    0.09405094162087003,
+                    0.05878990610301377
+                  ],
+                  "snapped_positive_area_ends_us": [
+                    1000000,
+                    1100000,
+                    1200000
+                  ],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18049843594768017,
+                  "first": {
+                    "interval_us": [
+                      900000,
+                      1000000
+                    ],
+                    "cause": "padding_only",
+                    "outside_padded_m2": 0.018125842807522188,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": [
+                      366029.8618044973,
+                      143113.1800979898
+                    ],
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 48.43730603225413
+                  }
+                }
+              }
+            },
+            "full_speed": [
+              {
+                "fraction": 1.0,
+                "offset_m": 0.35,
+                "corner_margin_m": 0.007115193336689266,
+                "progress_m": 18.149461815106797,
+                "map_ok": false,
+                "first_end_us": 1000000,
+                "first_paths": [
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [
+                      1100000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.003885479139094124
+                    ],
+                    "positive_area_ends_us": [
+                      1100000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.0038853742642609088
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1100000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18133787267746065,
+                    "first": {
+                      "interval_us": [
+                        1000000,
+                        1100000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.003885479139094124,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.8164585518,
+                        143112.66492799146
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 47.72465629805811
+                    }
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1000000,
+                      1100000,
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.06023423237455906,
+                      0.2395424799722224,
+                      0.3219589042413511,
+                      0.3344086629032146,
+                      0.28857596142626757,
+                      0.19278242947858093,
+                      0.0727230366129572,
+                      0.032987808388488846,
+                      0.006978561064371716,
+                      0.00010981554331122783
+                    ],
+                    "positive_area_ends_us": [
+                      1000000,
+                      1100000,
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.0602341729130373,
+                      0.23954236579004723,
+                      0.3219592421919404,
+                      0.3344095231765841,
+                      0.28857701125730884,
+                      0.19278380840016052,
+                      0.07272446776983957,
+                      0.03298827994983229,
+                      0.006978497792019407,
+                      0.00010981865338087527
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1000000,
+                      1100000,
+                      1200000,
+                      1300000,
+                      1400000,
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000
+                    ],
+                    "physical_hull_failure_ends_us": [
+                      1100000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      0.0021490372396613276
+                    ],
+                    "physical_positive_area_ends_us": [
+                      1100000
+                    ],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18046088481724037,
+                    "first": {
+                      "interval_us": [
+                        900000,
+                        1000000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.06023423237455906,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.91223159246,
+                        143113.23288584623
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 48.434686880296795
+                    }
+                  }
+                }
+              },
+              {
+                "fraction": 1.0,
+                "offset_m": -0.35,
+                "corner_margin_m": 0.23180896387598923,
+                "progress_m": 18.13225806141687,
+                "map_ok": false,
+                "first_end_us": 1100000,
+                "first_paths": [
+                  "actuator"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [],
+                    "outside_padded_areas_m2": [],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18132245043203274,
+                    "first": null
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1100000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.0002783403495474521
+                    ],
+                    "positive_area_ends_us": [
+                      1100000
+                    ],
+                    "snapped_outside_areas_m2": [
+                      0.0002783384504775713
+                    ],
+                    "snapped_positive_area_ends_us": [
+                      1100000
+                    ],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18054460770194686,
+                    "first": {
+                      "interval_us": [
+                        1000000,
+                        1100000
+                      ],
+                      "cause": "padding_only",
+                      "outside_padded_m2": 0.0002783403495474521,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        366029.79639227735,
+                        143112.8335403999
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 47.560864571714774
+                    }
+                  }
+                }
+              }
+            ],
+            "accepted": {
+              "fraction": 0.8,
+              "offset_m": -0.35,
+              "corner_margin_m": 0.2780900769712118,
+              "progress_m": 16.382560524220885,
+              "map_ok": true,
+              "first_end_us": null,
+              "first_paths": [],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18130643269152483,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18051589925413702,
+                  "first": null
+                }
+              }
+            }
+          }
+        ]
+      },
+      "bc4fcf11a2e25098": {
+        "drive": "2021.10.13.03.58.55_veh-49",
+        "type": "starting_left_turn",
+        "history_sha256": "7b6c3c48999b612a1007f0387788c3a6bce2158d4776bd4a79de174da2cdbef1",
+        "callbacks_verified": 23,
+        "warnings_verified": 4,
+        "max_command_error": 0.0,
+        "max_forecast_metric_error": 0.0,
+        "issues": [
+          {
+            "elapsed_us": 2200120,
+            "issue_time_us": 1634100067900093,
+            "nominal": {
+              "corner_margin_m": 0.10748689447947918,
+              "progress_m": 9.72669978658783,
+              "map_ok": false,
+              "first_end_us": 1500000,
+              "first_paths": [
+                "plan"
+              ],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [
+                    1500000,
+                    1600000,
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "outside_padded_areas_m2": [
+                    0.0,
+                    0.0,
+                    1.0861545177838722e-11,
+                    3.93646920615609e-12,
+                    6.91516708973335e-12,
+                    9.254247609652606e-12
+                  ],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [
+                    1600000,
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "outside_physical_hull_areas_m2": [
+                    0.0,
+                    0.0,
+                    4.2162002538822445e-12,
+                    5.2227010829139844e-12,
+                    5.0059996532997916e-12
+                  ],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [
+                    1600000,
+                    1700000,
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "total_padding_m": 0.18100004249030874,
+                  "first": {
+                    "interval_us": [
+                      1400000,
+                      1500000
+                    ],
+                    "cause": "unresolved_overlay",
+                    "outside_padded_m2": 0.0,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": null,
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 43.53611660620663
+                  }
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [
+                    1800000,
+                    1900000,
+                    2000000
+                  ],
+                  "outside_padded_areas_m2": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [
+                    2000000
+                  ],
+                  "outside_physical_hull_areas_m2": [
+                    0.0
+                  ],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18070743460464442,
+                  "first": {
+                    "interval_us": [
+                      1700000,
+                      1800000
+                    ],
+                    "cause": "unresolved_overlay",
+                    "outside_padded_m2": 0.0,
+                    "outside_physical_hull_m2": 0.0,
+                    "outside_endpoint_areas_m2": [
+                      0.0,
+                      0.0
+                    ],
+                    "outside_point_xy_m": null,
+                    "unprepared_covers": false,
+                    "hull_to_surface_relation": "212101212",
+                    "start_box_covered": true,
+                    "end_box_covered": true,
+                    "crop_boundary_distance_m": 44.81152170174755
+                  }
+                }
+              }
+            },
+            "full_speed": [
+              {
+                "fraction": 1.0,
+                "offset_m": 0.35,
+                "corner_margin_m": 0.18775476367012345,
+                "progress_m": 9.700455023099604,
+                "map_ok": false,
+                "first_end_us": 1500000,
+                "first_paths": [
+                  "plan"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      1.2147713390753268e-12,
+                      1.0244858683352523e-11,
+                      6.818212661130474e-12,
+                      1.8169812876500657e-11,
+                      7.447792382819785e-12,
+                      1.3738218895831267e-11
+                    ],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      9.424513253142308e-12,
+                      1.1133380668933417e-11,
+                      1.0515303905389572e-11,
+                      1.8071042797199958e-11,
+                      6.11302675146419e-12,
+                      5.236450162371398e-12
+                    ],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [
+                      1500000,
+                      1600000,
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "total_padding_m": 0.18097850661331535,
+                    "first": {
+                      "interval_us": [
+                        1400000,
+                        1500000
+                      ],
+                      "cause": "unresolved_overlay",
+                      "outside_padded_m2": 1.2147713390753268e-12,
+                      "outside_physical_hull_m2": 9.424513253142308e-12,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        5.1048335751677915e-12
+                      ],
+                      "outside_point_xy_m": null,
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": false,
+                      "crop_boundary_distance_m": 43.426548886927776
+                    }
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [
+                      1700000,
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      4.527296285359087e-12,
+                      3.868288996685277e-12,
+                      0.0,
+                      8.702569655506007e-12
+                    ],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      0.0,
+                      3.3217102698196075e-12,
+                      4.615376169355562e-12
+                    ],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "total_padding_m": 0.18080801051803333,
+                    "first": {
+                      "interval_us": [
+                        1600000,
+                        1700000
+                      ],
+                      "cause": "unresolved_overlay",
+                      "outside_padded_m2": 4.527296285359087e-12,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": [
+                        365175.2170438457,
+                        143503.95417295911
+                      ],
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 44.2807090592687
+                    }
+                  }
+                }
+              },
+              {
+                "fraction": 1.0,
+                "offset_m": -0.35,
+                "corner_margin_m": 0.4928542452077844,
+                "progress_m": 9.751683047527521,
+                "map_ok": false,
+                "first_end_us": 1800000,
+                "first_paths": [
+                  "plan"
+                ],
+                "paths": {
+                  "plan": {
+                    "guard_failure_ends_us": [
+                      1800000,
+                      1900000,
+                      2000000
+                    ],
+                    "outside_padded_areas_m2": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [
+                      2000000
+                    ],
+                    "outside_physical_hull_areas_m2": [
+                      0.0
+                    ],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [
+                      2000000
+                    ],
+                    "total_padding_m": 0.18111623801457963,
+                    "first": {
+                      "interval_us": [
+                        1700000,
+                        1800000
+                      ],
+                      "cause": "unresolved_overlay",
+                      "outside_padded_m2": 0.0,
+                      "outside_physical_hull_m2": 0.0,
+                      "outside_endpoint_areas_m2": [
+                        0.0,
+                        0.0
+                      ],
+                      "outside_point_xy_m": null,
+                      "unprepared_covers": false,
+                      "hull_to_surface_relation": "212101212",
+                      "start_box_covered": true,
+                      "end_box_covered": true,
+                      "crop_boundary_distance_m": 45.03209010785213
+                    }
+                  },
+                  "actuator": {
+                    "guard_failure_ends_us": [],
+                    "outside_padded_areas_m2": [],
+                    "positive_area_ends_us": [],
+                    "snapped_outside_areas_m2": [],
+                    "snapped_positive_area_ends_us": [],
+                    "physical_hull_failure_ends_us": [],
+                    "outside_physical_hull_areas_m2": [],
+                    "physical_positive_area_ends_us": [],
+                    "physical_box_failure_us": [],
+                    "total_padding_m": 0.18062278328892042,
+                    "first": null
+                  }
+                }
+              }
+            ],
+            "accepted": {
+              "fraction": 0.8,
+              "offset_m": -0.35,
+              "corner_margin_m": 0.4842746102232663,
+              "progress_m": 8.784673579514742,
+              "map_ok": true,
+              "first_end_us": null,
+              "first_paths": [],
+              "paths": {
+                "plan": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18105854765414847,
+                  "first": null
+                },
+                "actuator": {
+                  "guard_failure_ends_us": [],
+                  "outside_padded_areas_m2": [],
+                  "positive_area_ends_us": [],
+                  "snapped_outside_areas_m2": [],
+                  "snapped_positive_area_ends_us": [],
+                  "physical_hull_failure_ends_us": [],
+                  "outside_physical_hull_areas_m2": [],
+                  "physical_positive_area_ends_us": [],
+                  "physical_box_failure_us": [],
+                  "total_padding_m": 0.18043957049939863,
+                  "first": null
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "summaries": {
+    "nr": {
+      "decisions": 5,
+      "full_speed": 10,
+      "accepted_controls": 5,
+      "first_path": {
+        "plan": 3,
+        "actuator": 6,
+        "plan+actuator": 1
+      },
+      "ever_failed": {
+        "plan+actuator": 5,
+        "actuator": 4,
+        "plan": 1
+      },
+      "horizon_geometry": {
+        "physical_hull": 4,
+        "padding_only": 4,
+        "unresolved_overlay": 2
+      },
+      "first_end_range_us": [
+        1000000,
+        1800000
+      ],
+      "min_crop_boundary_distance_m": 43.426548886927776,
+      "max_unresolved_overlay_m2": 1.8169812876500657e-11,
+      "reported_intervals_changed_by_grid": 0,
+      "verified_callbacks": 38,
+      "verified_warnings": 12,
+      "max_command_error": 0.0,
+      "max_forecast_metric_error": 0.0
+    },
+    "r": {
+      "decisions": 5,
+      "full_speed": 10,
+      "accepted_controls": 5,
+      "first_path": {
+        "plan": 3,
+        "actuator": 6,
+        "plan+actuator": 1
+      },
+      "ever_failed": {
+        "plan+actuator": 5,
+        "actuator": 4,
+        "plan": 1
+      },
+      "horizon_geometry": {
+        "physical_hull": 4,
+        "padding_only": 4,
+        "unresolved_overlay": 2
+      },
+      "first_end_range_us": [
+        1000000,
+        1800000
+      ],
+      "min_crop_boundary_distance_m": 43.426548886927776,
+      "max_unresolved_overlay_m2": 1.8169812876500657e-11,
+      "reported_intervals_changed_by_grid": 0,
+      "verified_callbacks": 38,
+      "verified_warnings": 12,
+      "max_command_error": 0.0,
+      "max_forecast_metric_error": 0.0
+    }
+  }
+}

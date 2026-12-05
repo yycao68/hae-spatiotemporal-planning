@@ -3,10 +3,15 @@
 # Usage: sim/nuplan_official/run_official.sh <planner> <challenge> <experiment_name> [extra hydra overrides...]
 #   planner:   pdm_closed_planner | idm_planner | log_future_planner (log replay) | hae_planner |
 #              async_hae_planner | no_hae_planner | ssc_planner
+#              hae_planner, async_hae_planner and no_hae_planner run the best profile of the Val14 study (comfort limits,
+#              lateral shift, heading extent, turn limit); <name>_baseline gives the plain defaults of the paper's tables
 #   challenge: closed_loop_nonreactive_agents | closed_loop_reactive_agents
 # Comfort-limit ablation: append planner.hae_planner.comfort_a_max=2.2 planner.hae_planner.comfort_j_max=4.0
 # (hae_planner and no_hae_planner only), experiment name off_hae_planner_c2.2_4.0_nr; with
 # planner.hae_planner.comfort_a_min=-4.05 as well: off_hae_planner_c2.4_4.13_m4.05_nr (nuPlan's comfort thresholds).
+# nuPlan-aligned profile of the full-Val14 comparison (README, ledger sec. 19), hae_planner only: append
+# planner.hae_planner.comfort_a_max=2.2 planner.hae_planner.comfort_j_max=3.8 planner.hae_planner.comfort_a_min=-3.8
+# planner.hae_planner.yaw_rate_max=0.85 planner.hae_planner.comfort_w_j=0.6
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PLANNER="$1"; CHALLENGE="$2"; NAME="$3"; shift 3
@@ -16,10 +21,14 @@ export NUPLAN_EXP_ROOT="${NUPLAN_EXP_ROOT:-$HOME/data/nuplan/exp}"
 export PYTHONPATH="$HERE/..:${PYTHONPATH:-}"
 PY="${NUPLAN_PY:-$HOME/nuplan-env/bin/python}"
 DEVKIT="${NUPLAN_DEVKIT_ROOT:-$HOME/nuplan-devkit}"
-# SPLIT=mini (default): Val14's scenario types from the mini logs. SPLIT=val14: tuplan_garage's val14_split on the
-# val logs, read from $NUPLAN_DATA_ROOT/nuplan-v1.1/trainval (data not on this machine; see the README).
 if [ "${SPLIT:-mini}" = val14 ]; then
   SCENARIOS=(scenario_filter=val14_split scenario_builder=nuplan)
+elif [ "${SPLIT:-mini}" = proposal_train ]; then
+  if [[ ! -d "${PROPOSAL_TRAIN_DBS:-}" ]]; then
+    printf '%s\n' 'proposal_train requires an explicit staged PROPOSAL_TRAIN_DBS directory' >&2
+    exit 2
+  fi
+  SCENARIOS=(scenario_filter=all_scenarios scenario_builder=nuplan "scenario_builder.db_files=$PROPOSAL_TRAIN_DBS")
 else
   SCENARIOS=(scenario_filter=mini_val14_types scenario_builder=nuplan_mini
              scenario_builder.db_files="$NUPLAN_DATA_ROOT/cache/mini")
@@ -28,7 +37,7 @@ fi
 # brake_intent.AEBReleaseTracker. Off (default), every planner uses the devkit LQR tracker, as PDM-Closed and
 # IDM do and as in every reported official result.
 case "${AEB_TRACKER:-0}:$PLANNER" in
-  1:hae_planner|1:async_hae_planner|1:no_hae_planner|1:ssc_planner|1:corner_trial_planner)
+  1:hae_planner|1:async_hae_planner|1:no_hae_planner|1:hae_planner_baseline|1:async_hae_planner_baseline|1:no_hae_planner_baseline|1:ssc_planner|1:corner_trial_planner|1:footprint_trial_planner)
     use_project_tracker=true
     for argument in "$@"; do
       case "$argument" in

@@ -255,14 +255,24 @@ def splice_reference(base, path):
     return detour, float(ends[1])
 
 
-def executable_step(ego, next_ego, permitted, objects, *, center_area=None):
+def executable_step(ego, next_ego, permitted, objects, *, center_area=None, intermediate_ego=None):
     poses = np.array([list(ego.center), list(next_ego.center)])
     seconds = (next_ego.time_us - ego.time_us) * 1e-6
     if not np.isfinite(poses).all() or not 0. < seconds <= .21:
         return False
+    endpoints = poses
+    if intermediate_ego is not None:
+        middle = np.asarray(list(intermediate_ego.center))
+        if not ego.time_us < intermediate_ego.time_us < next_ego.time_us or not np.isfinite(middle).all():
+            return False
+        poses = np.vstack((poses[0], middle, poses[1]))
     if center_area is not None and not center_area.covers(shapely.MultiPoint(poses[:, :2]).convex_hull):
         return False
-    swept = swept_footprints(poses[:, :2], length=ego.car_footprint.length, width=ego.car_footprint.width, headings=poses[:, 2])[0]
+    dimensions = dict(length=ego.car_footprint.length, width=ego.car_footprint.width)
+    swept = swept_footprints(endpoints[:, :2], headings=endpoints[:, 2], **dimensions)[0]
+    if intermediate_ego is not None:
+        segments = swept_footprints(poses[:, :2], headings=poses[:, 2], **dimensions)
+        swept = shapely.union_all([swept, *segments])
     if not permitted.covers(swept):
         return False
     for obj in objects:

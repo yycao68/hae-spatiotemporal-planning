@@ -27,7 +27,7 @@ def manifest(cohort):
     return dict(**trial_inputs(cohort), arms=list(ARMS), modes=MODES, threshold_m=THRESHOLD_M,
                 forecast_ms=[value // 1000 for value in LONG_HORIZONS_US],
                 max_warning_age_us=round(DT_PLAN * 1e6) + ALIGN_TOL_US, decision_rule=RULE,
-                planner='Factory synchronous HAE in each arm; no comfort override. Both forecast on every callback.',
+                planner='Factory HAE-Sync in each arm; no comfort override. Both forecast on every callback.',
                 intervention='Use measured entry derivatives once at the next otherwise-stitched replan after a fresh warning.',
                 bootstrap_log_draws=5000, seed=0)
 

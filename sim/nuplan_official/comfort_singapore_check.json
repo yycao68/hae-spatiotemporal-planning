@@ -1,0 +1,4408 @@
+{
+ "source_run": "hae-comfort-sg-20261202.YNk7eUWs",
+ "source_sha256": "e550bfe9a52394e613a6547e2ce96db5dc944f4591f5c912742bba35ff5c1507",
+ "comfort_setting": [
+  "comfort_a_max=2.2",
+  "comfort_j_max=3.8",
+  "comfort_a_min=-3.8",
+  "yaw_rate_max=0.85",
+  "comfort_w_j=0.6"
+ ],
+ "cohorts": {
+  "new": {
+   "directory": "hae-comfort-sg-20261202.YNk7eUWs",
+   "n": 40
+  },
+  "prop": {
+   "directory": "hae-proposal-sg-20261202.Ku4g8Coq",
+   "n": 28
+  },
+  "rel": {
+   "directory": "hae-release-sg-20261202.5xx8931N",
+   "n": 28
+  }
+ },
+ "design": "Control vs the comfort setting fixed on the mini pilot split; 96 Singapore train drives, one scenario per distinct parent drive, none used to choose the setting. new = 40 label-only drives disjoint from Val14, mini, interPlan and both earlier Singapore cohorts (near_multiple_vehicles has 4 drives, other types 6); prop/rel = development drives of the two earlier Singapore studies (reserve drives not used). Pooled intervals resample drives.",
+ "modes": {
+  "nr": {
+   "new": {
+    "n": 40,
+    "control_score": 66.28512122062484,
+    "comfort_score": 70.41915313358633,
+    "delta": 4.1340319129614915,
+    "delta_ci95": [
+     -4.104110174466953,
+     13.075514759926055
+    ],
+    "road_failures": [
+     9,
+     9
+    ],
+    "new_road": 1,
+    "lost_road": 1,
+    "fault_cases": [
+     1,
+     0
+    ],
+    "new_fault": 0,
+    "lost_fault": 1,
+    "new_no_progress": 0,
+    "progress_delta": -0.007377017702365096,
+    "comfort_rate": [
+     0.475,
+     0.75
+    ],
+    "ttc_rate": [
+     0.925,
+     0.925
+    ],
+    "component_failures": {
+     "lon_acc": [
+      16,
+      7
+     ],
+     "lat_acc": [
+      0,
+      0
+     ],
+     "jerk": [
+      1,
+      1
+     ],
+     "lon_jerk": [
+      13,
+      8
+     ],
+     "yaw_acc": [
+      0,
+      0
+     ],
+     "yaw_rate": [
+      2,
+      1
+     ]
+    },
+    "callback_ms_p50_p99": {
+     "control": [
+      5.547562032006681,
+      139.9324557173531
+     ],
+     "comfort": [
+      5.789458460640162,
+      104.40378568367991
+     ]
+    },
+    "cases": {
+     "04429017d5ef5323": {
+      "control": {
+       "score": 0.8491108636054248,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9171547635373591,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.8254314494380206,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8413806382016658,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "15a0c4ce6e165e4d": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "1945c471fcee557f": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     },
+     "1ac6ce2d3b0a5578": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "24d71186a7b7552a": {
+      "control": {
+       "score": 0.96566888243435,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8901404237899199,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.959889274020341,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8716456768650911,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "261a824742135ba1": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.9411865917867945,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.9156402116750421,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "3a1f718dc77a5130": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "4285ab57bb41545a": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "4687f13369285572": {
+      "control": {
+       "score": 0.7434536881115399,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.5790518019569277,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.39469520369357625,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.4630246518194441,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      }
+     },
+     "4af45dd6bec35f2d": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "4ec54a7ac1345737": {
+      "control": {
+       "score": 0.8505202174122346,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9216646957191506,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.8422841725140282,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8953093520448903,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "553f2019ec5a5a30": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "55d20253fdde5c6f": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "56b69606102a50ed": {
+      "control": {
+       "score": 0.7593443329962845,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.6299018655881103,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.7544087700670534,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.6141080642145709,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "580d2fcde1b951d4": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "59ab51556dd955e5": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "65f45beb1944581f": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "6aa41ef6c34f5f87": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "7e7852769896595b": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "8e20d1063ab35812": {
+      "control": {
+       "score": 0.8161418890928258,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8116540450970424,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9310363692620053,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.779316381638417,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "8f2fd3eb934153ce": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "91f8707ecd6a516a": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.7238953053635815,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.7175658416289344,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "978737ac4c9c5cae": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "97937935c30e5951": {
+      "control": {
+       "score": 0.7697923099185062,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.26333539173921977,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.7715218571118513,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.2688699427579241,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "a3635a59cd3f599f": {
+      "control": {
+       "score": 0.9580809659518312,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8658590910458599,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.956156892219082,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8597020551010623,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "acf2d0c415be5dca": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9953749642255205,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9851998855216656,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "bd90310b980f5633": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.8669334180665269,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9741869378128862,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "c7f190dc36a85038": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9960868733610457,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9874779947553463,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "cbd21aea84f4542e": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "cd3f14d5ad805f60": {
+      "control": {
+       "score": 0.395823163461304,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.4666341230761728,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.3822626887754886,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.4232406040815635,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      }
+     },
+     "ce102eb456a7564b": {
+      "control": {
+       "score": 0.7265743521485701,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.5250379268754246,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.8508767265082834,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.5228055248265068,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ce2e3cb8649e53b3": {
+      "control": {
+       "score": 0.9007719808232366,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.6824703386343574,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.7108053023458741,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "cf2516269be454cd": {
+      "control": {
+       "score": 0.9085803153831373,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7074570092260394,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9090404845037837,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7089295504121078,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "cfc61620f87d53bb": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.8007939132645592,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.8007939132645591,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "d2eed438c77f5b8b": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.7391700634119089,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.8735990482271286,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "dd8af5c7e4ef59e3": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "e8ad8510197e5cfd": {
+      "control": {
+       "score": 0.8701855269106915,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.984593686114213,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9816621096679262,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.941318750937364,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ea897f9af2075923": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ea9211508ae1594a": {
+      "control": {
+       "score": 0.0,
+       "road": 1.0,
+       "faults": 1,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ff1b2f32133f5a27": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     }
+    }
+   },
+   "prop": {
+    "n": 28,
+    "control_score": 60.27984663489053,
+    "comfort_score": 71.5411315617559,
+    "delta": 11.261284926865375,
+    "delta_ci95": [
+     2.395893723116217,
+     22.297491338964083
+    ],
+    "road_failures": [
+     7,
+     4
+    ],
+    "new_road": 0,
+    "lost_road": 3,
+    "fault_cases": [
+     3,
+     1
+    ],
+    "new_fault": 0,
+    "lost_fault": 2,
+    "new_no_progress": 0,
+    "progress_delta": -0.009977049904711821,
+    "comfort_rate": [
+     0.5714285714285714,
+     0.8214285714285714
+    ],
+    "ttc_rate": [
+     0.8214285714285714,
+     0.8571428571428571
+    ],
+    "component_failures": {
+     "lon_acc": [
+      11,
+      1
+     ],
+     "lat_acc": [
+      0,
+      0
+     ],
+     "jerk": [
+      0,
+      0
+     ],
+     "lon_jerk": [
+      8,
+      5
+     ],
+     "yaw_acc": [
+      0,
+      0
+     ],
+     "yaw_rate": [
+      1,
+      0
+     ]
+    },
+    "callback_ms_p50_p99": {
+     "control": [
+      4.534437495749444,
+      138.72539616422702
+     ],
+     "comfort": [
+      4.422187455929816,
+      115.2956794563204
+     ]
+    },
+    "cases": {
+     "0137e7d50001568a": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.9106966355287951,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.9140142237824544,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "1a7bcce7d7015161": {
+      "control": {
+       "score": 0.9891054808829993,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9651375388255978,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9891419302886257,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9652541769236023,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "1b123600922354f5": {
+      "control": {
+       "score": 0.7756725247926737,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.682152079336556,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.7633624759314123,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.6427599229805193,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "32e5cbbb160a5a2c": {
+      "control": {
+       "score": 0.8440921612482987,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9010949159945557,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.8239988077816545,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8367961849012945,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "34e7641e5d5455a8": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "3790f298baf9523c": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "3d4c6a9b77a156c0": {
+      "control": {
+       "score": 0.9620735481129333,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8786353539613867,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9541002507876255,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8531208025204017,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "51fe2990601155d1": {
+      "control": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     },
+     "581dd9b417195263": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "5931cc88812c5b86": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "59e80648903f5fe9": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "674419536a0c53ae": {
+      "control": {
+       "score": 0.7863564158274913,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.716340530647972,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9014448839099447,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.684623628511823,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "6ae962c6c37e5558": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.990793513700814,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9705392438426049,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "6cc1e77ea0445607": {
+      "control": {
+       "score": 0.9634666217229202,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8830931895133446,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9573419200380869,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8634941441218782,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "6fc00ab90a925543": {
+      "control": {
+       "score": 0.9875158582953208,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9600507465450268,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9864475427321928,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9566321367430168,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "71d0b4728b745fbc": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 1,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     },
+     "81c5c0c7cadf5704": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.7936758364549192,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.7748785905013127,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "85d5b3713e735df6": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 1,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "8eabbbe4e9bf5e23": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "b3a648226480551d": {
+      "control": {
+       "score": 0.9391981352113719,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.80543403267639,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9371769663162683,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7989662922120586,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "bec7f30462065ff5": {
+      "control": {
+       "score": 0.8477812204008122,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9128999052825988,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9602023974628284,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.872647671881051,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "c4773bc7db0e53b8": {
+      "control": {
+       "score": 0.5625,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     },
+     "d0585ba391c7500b": {
+      "control": {
+       "score": 0.0,
+       "road": 1.0,
+       "faults": 2,
+       "progress": 0.20104919503135665,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 1.0,
+       "faults": 2,
+       "progress": 0.20063133191134086,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     },
+     "def93571f14557be": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "e5d93217f81b53c9": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ea92d4e5a0d752cc": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.753299873106686,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9283152663207735,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7706088522264753,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ed33f3fbb95d5d42": {
+      "control": {
+       "score": 0.9080950912745287,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7059042920784918,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9016908820214284,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.6854108224685711,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "f57cf6d1f75f5c20": {
+      "control": {
+       "score": 0.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.1051996786465221,
+       "making": 0.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.10492838076986058,
+       "making": 0.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     }
+    }
+   },
+   "rel": {
+    "n": 28,
+    "control_score": 63.08526580793426,
+    "comfort_score": 69.13741933986408,
+    "delta": 6.0521535319298225,
+    "delta_ci95": [
+     -2.3604244029922703,
+     14.841557110788568
+    ],
+    "road_failures": [
+     6,
+     7
+    ],
+    "new_road": 1,
+    "lost_road": 0,
+    "fault_cases": [
+     1,
+     0
+    ],
+    "new_fault": 0,
+    "lost_fault": 1,
+    "new_no_progress": 0,
+    "progress_delta": -0.005995584330304893,
+    "comfort_rate": [
+     0.5714285714285714,
+     0.8571428571428571
+    ],
+    "ttc_rate": [
+     0.7857142857142857,
+     0.8928571428571429
+    ],
+    "component_failures": {
+     "lon_acc": [
+      10,
+      2
+     ],
+     "lat_acc": [
+      0,
+      0
+     ],
+     "jerk": [
+      1,
+      0
+     ],
+     "lon_jerk": [
+      4,
+      4
+     ],
+     "yaw_acc": [
+      0,
+      0
+     ],
+     "yaw_rate": [
+      1,
+      0
+     ]
+    },
+    "callback_ms_p50_p99": {
+     "control": [
+      4.019729443825781,
+      136.48366242297914
+     ],
+     "comfort": [
+      3.956875531002879,
+      135.2546881965826
+     ]
+    },
+    "cases": {
+     "00a15c2db2d850d5": {
+      "control": {
+       "score": 0.0,
+       "road": 1.0,
+       "faults": 1,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "03d349bc509c5fd5": {
+      "control": {
+       "score": 0.7657684637133719,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.6504590838827904,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.8907684637133719,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.6504590838827904,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "04e6af39f32b5cff": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "0d918dd446925aa0": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "18bc8fca571a5ec6": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "206f529228115f43": {
+      "control": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     },
+     "2c881b0aaff457da": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "3262fa5f46ac5fb9": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "333d22b7a9d35af3": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "3494ad648411537d": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.8801489616183346,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.8580360497526716,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "42498e6bd79b5c98": {
+      "control": {
+       "score": 0.487485158959311,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7599525086697951,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.788967900010393,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7246972800332574,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "51a8da3082c057a7": {
+      "control": {
+       "score": 0.8220207881292576,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8304665220136244,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9356488549460495,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7940763358273586,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "5ad605cc51b353b4": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "5c78ee211e8f5ec1": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "5dc7b27144275eee": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9906548513598215,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9700955243514284,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "5f9bbd1ea4d454ec": {
+      "control": {
+       "score": 0.8264389465224111,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8446046288717156,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9399373451323064,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8077995044233806,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "7e9e1321a084570a": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.9974105783526995,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.9988180043139703,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "89aa6c2ab79d544d": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "9573b47edd945185": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "a3b3cbdbb5055810": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "a7be7b458d0e5976": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "ba942c6f83a85ea6": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "bc4fcf11a2e25098": {
+      "control": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     },
+     "c32c0cd95dc758c7": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ca0b84d975625e59": {
+      "control": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "e8d26eb2efe75117": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "f48afd753b4056b2": {
+      "control": {
+       "score": 0.7621610688972402,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.23891542047116882,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.23009956004673543,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "f9f3da637ed25004": {
+      "control": {
+       "score": 0.5625,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     }
+    }
+   },
+   "pooled": {
+    "n": 96,
+    "control_score": 63.600291637750914,
+    "comfort_score": 70.37255781863348,
+    "delta": 6.7722661808825535,
+    "delta_ci95": [
+     1.5606615815357974,
+     12.281896612657132
+    ],
+    "road_failures": [
+     22,
+     20
+    ],
+    "new_road": 2,
+    "lost_road": 4,
+    "fault_cases": [
+     5,
+     1
+    ],
+    "new_fault": 0,
+    "lost_fault": 4,
+    "new_no_progress": 0,
+    "progress_delta": -0.007732442361198633,
+    "comfort_rate": [
+     0.53125,
+     0.8020833333333334
+    ],
+    "ttc_rate": [
+     0.8541666666666666,
+     0.8958333333333334
+    ],
+    "component_failures": {
+     "lon_acc": [
+      37,
+      10
+     ],
+     "lat_acc": [
+      0,
+      0
+     ],
+     "jerk": [
+      2,
+      1
+     ],
+     "lon_jerk": [
+      25,
+      17
+     ],
+     "yaw_acc": [
+      0,
+      0
+     ],
+     "yaw_rate": [
+      4,
+      1
+     ]
+    }
+   }
+  },
+  "r": {
+   "new": {
+    "n": 40,
+    "control_score": 60.61048684029513,
+    "comfort_score": 71.0266499845349,
+    "delta": 10.416163144239764,
+    "delta_ci95": [
+     2.229924554389287,
+     19.95387152536679
+    ],
+    "road_failures": [
+     11,
+     8
+    ],
+    "new_road": 0,
+    "lost_road": 3,
+    "fault_cases": [
+     1,
+     1
+    ],
+    "new_fault": 1,
+    "lost_fault": 1,
+    "new_no_progress": 0,
+    "progress_delta": -0.01110690866307118,
+    "comfort_rate": [
+     0.525,
+     0.775
+    ],
+    "ttc_rate": [
+     0.85,
+     0.925
+    ],
+    "component_failures": {
+     "lon_acc": [
+      15,
+      5
+     ],
+     "lat_acc": [
+      0,
+      0
+     ],
+     "jerk": [
+      1,
+      1
+     ],
+     "lon_jerk": [
+      10,
+      7
+     ],
+     "yaw_acc": [
+      0,
+      0
+     ],
+     "yaw_rate": [
+      2,
+      1
+     ]
+    },
+    "callback_ms_p50_p99": {
+     "control": [
+      4.307999974116683,
+      138.5037416103295
+     ],
+     "comfort": [
+      4.15777153102681,
+      75.955347152194
+     ]
+    },
+    "cases": {
+     "04429017d5ef5323": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.7580489657357766,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.797030701230514,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.750498243937645,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "15a0c4ce6e165e4d": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "1945c471fcee557f": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "1ac6ce2d3b0a5578": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "24d71186a7b7552a": {
+      "control": {
+       "score": 0.9639217104042543,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.884549473293614,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9581874776252353,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8661999284007527,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "261a824742135ba1": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "3a1f718dc77a5130": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "4285ab57bb41545a": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "4687f13369285572": {
+      "control": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "4af45dd6bec35f2d": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "4ec54a7ac1345737": {
+      "control": {
+       "score": 0.8505202174122346,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9216646957191506,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.8422841725140282,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8953093520448903,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "553f2019ec5a5a30": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "55d20253fdde5c6f": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "56b69606102a50ed": {
+      "control": {
+       "score": 0.9381602919091434,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8021129341092588,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9323539665530275,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7835326929696879,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "580d2fcde1b951d4": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "59ab51556dd955e5": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     },
+     "65f45beb1944581f": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "6aa41ef6c34f5f87": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "7e7852769896595b": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "8e20d1063ab35812": {
+      "control": {
+       "score": 0.8136065692725429,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8035410216721371,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9273231946246535,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7674342227988912,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "8f2fd3eb934153ce": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "91f8707ecd6a516a": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.8052976058662075,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.7863814004522314,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "978737ac4c9c5cae": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "97937935c30e5951": {
+      "control": {
+       "score": 0.7691295247171537,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.2612144790948917,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.7715278497994856,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.2688891193583541,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "a3635a59cd3f599f": {
+      "control": {
+       "score": 0.9781408317538798,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9300506616124152,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9700780231915811,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9042496742130597,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "acf2d0c415be5dca": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "bd90310b980f5633": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.8669334180665269,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9741869378128862,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "c7f190dc36a85038": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9960868733610457,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9874779947553463,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "cbd21aea84f4542e": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.8355274232922957,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8736877545353462,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "cd3f14d5ad805f60": {
+      "control": {
+       "score": 0.4254157822949457,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.5613305033438262,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.41159857635348696,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.5171154443311583,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      }
+     },
+     "ce102eb456a7564b": {
+      "control": {
+       "score": 0.748474978409378,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.5951199309100098,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.8735467738500273,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.5953496763200875,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ce2e3cb8649e53b3": {
+      "control": {
+       "score": 0.9000673366373395,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.6802154772394865,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9077533222096864,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7048106310709965,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "cf2516269be454cd": {
+      "control": {
+       "score": 0.9515848239965596,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.845071436788991,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9433642668935425,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.818765654059336,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "cfc61620f87d53bb": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.8007939132645592,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.8007939132645591,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "d2eed438c77f5b8b": {
+      "control": {
+       "score": 0.53498710976705,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9119587512545602,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.957901751751714,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8652856056054848,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "dd8af5c7e4ef59e3": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "e8ad8510197e5cfd": {
+      "control": {
+       "score": 0.8701855595435699,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9845937905394236,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9816622024971063,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9413190479907403,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ea897f9af2075923": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ea9211508ae1594a": {
+      "control": {
+       "score": 0.0,
+       "road": 1.0,
+       "faults": 1,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ff1b2f32133f5a27": {
+      "control": {
+       "score": 0.5625,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 1.0,
+       "faults": 1,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     }
+    }
+   },
+   "prop": {
+    "n": 28,
+    "control_score": 60.3292456967741,
+    "comfort_score": 73.43360434116386,
+    "delta": 13.10435864438976,
+    "delta_ci95": [
+     4.02623704719447,
+     24.199869284615982
+    ],
+    "road_failures": [
+     9,
+     6
+    ],
+    "new_road": 0,
+    "lost_road": 3,
+    "fault_cases": [
+     3,
+     1
+    ],
+    "new_fault": 0,
+    "lost_fault": 2,
+    "new_no_progress": 0,
+    "progress_delta": -0.009540949345024252,
+    "comfort_rate": [
+     0.6071428571428571,
+     0.8571428571428571
+    ],
+    "ttc_rate": [
+     0.8571428571428571,
+     0.9285714285714286
+    ],
+    "component_failures": {
+     "lon_acc": [
+      11,
+      1
+     ],
+     "lat_acc": [
+      0,
+      0
+     ],
+     "jerk": [
+      0,
+      0
+     ],
+     "lon_jerk": [
+      7,
+      4
+     ],
+     "yaw_acc": [
+      0,
+      0
+     ],
+     "yaw_rate": [
+      2,
+      1
+     ]
+    },
+    "callback_ms_p50_p99": {
+     "control": [
+      4.012937482912093,
+      139.31003311998208
+     ],
+     "comfort": [
+      3.9660625043325126,
+      124.25625691073893
+     ]
+    },
+    "cases": {
+     "0137e7d50001568a": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.9718730117824552,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.9841501875132533,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "1a7bcce7d7015161": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "1b123600922354f5": {
+      "control": {
+       "score": 0.7756771806133362,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.682166977962676,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.7567213728948252,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.6215083932634405,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "32e5cbbb160a5a2c": {
+      "control": {
+       "score": 0.9874306725949692,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9597781523039015,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9789351558668187,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9325924987738197,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "34e7641e5d5455a8": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "3790f298baf9523c": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "3d4c6a9b77a156c0": {
+      "control": {
+       "score": 0.9620735481129333,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8786353539613867,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9541002507876255,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8531208025204017,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "51fe2990601155d1": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "581dd9b417195263": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "5931cc88812c5b86": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "59e80648903f5fe9": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "674419536a0c53ae": {
+      "control": {
+       "score": 0.7863564158274913,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.716340530647972,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9014448839099447,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.684623628511823,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "6ae962c6c37e5558": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.990793513700814,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9705392438426049,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "6cc1e77ea0445607": {
+      "control": {
+       "score": 0.9634666217229202,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8830931895133446,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9573419200380869,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8634941441218782,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "6fc00ab90a925543": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.856214266068682,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.854485980242329,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "71d0b4728b745fbc": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 1,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     },
+     "81c5c0c7cadf5704": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.7936758364549192,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.7748785905013127,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "85d5b3713e735df6": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 1,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "8eabbbe4e9bf5e23": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "b3a648226480551d": {
+      "control": {
+       "score": 0.9269232880124898,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7661545216399672,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.926251392406614,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7640044557011647,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "bec7f30462065ff5": {
+      "control": {
+       "score": 0.8477812204008122,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.9128999052825988,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9602023974628284,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.872647671881051,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "c4773bc7db0e53b8": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "d0585ba391c7500b": {
+      "control": {
+       "score": 0.7530039333558811,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.2096125867388197,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.7527977402402611,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.2089527687688356,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "def93571f14557be": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "e5d93217f81b53c9": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ea92d4e5a0d752cc": {
+      "control": {
+       "score": 0.4813808231813896,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7404186341804466,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9186297061966376,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7396150598292404,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ed33f3fbb95d5d42": {
+      "control": {
+       "score": 0.9080950912745287,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7059042920784918,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.9016908820214284,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.6854108224685711,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "f57cf6d1f75f5c20": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 1,
+       "progress": 0.3872634544300762,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 1,
+       "progress": 0.38685988344533495,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      }
+     }
+    }
+   },
+   "rel": {
+    "n": 28,
+    "control_score": 57.063587308305344,
+    "comfort_score": 63.59531186521471,
+    "delta": 6.531724556909357,
+    "delta_ci95": [
+     -2.08218976330486,
+     15.498471126043473
+    ],
+    "road_failures": [
+     7,
+     9
+    ],
+    "new_road": 2,
+    "lost_road": 0,
+    "fault_cases": [
+     2,
+     1
+    ],
+    "new_fault": 0,
+    "lost_fault": 1,
+    "new_no_progress": 1,
+    "progress_delta": -0.02069516945368144,
+    "comfort_rate": [
+     0.5714285714285714,
+     0.8928571428571429
+    ],
+    "ttc_rate": [
+     0.7857142857142857,
+     0.8928571428571429
+    ],
+    "component_failures": {
+     "lon_acc": [
+      11,
+      2
+     ],
+     "lat_acc": [
+      0,
+      0
+     ],
+     "jerk": [
+      0,
+      0
+     ],
+     "lon_jerk": [
+      4,
+      3
+     ],
+     "yaw_acc": [
+      0,
+      0
+     ],
+     "yaw_rate": [
+      0,
+      0
+     ]
+    },
+    "callback_ms_p50_p99": {
+     "control": [
+      3.455000463873148,
+      136.98539627483115
+     ],
+     "comfort": [
+      3.393958031665534,
+      136.84103698353283
+     ]
+    },
+    "cases": {
+     "00a15c2db2d850d5": {
+      "control": {
+       "score": 0.0,
+       "road": 1.0,
+       "faults": 1,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "03d349bc509c5fd5": {
+      "control": {
+       "score": 0.765768463713372,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.6504590838827905,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.8907684637133719,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.6504590838827904,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "04e6af39f32b5cff": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "0d918dd446925aa0": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "18bc8fca571a5ec6": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.9995593811938676,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "206f529228115f43": {
+      "control": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "2c881b0aaff457da": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "3262fa5f46ac5fb9": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "333d22b7a9d35af3": {
+      "control": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "3494ad648411537d": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.8801489616183346,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.8580360497526716,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "42498e6bd79b5c98": {
+      "control": {
+       "score": 0.8011481243271258,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7636739978468025,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9153326584683872,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7290645070988389,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "51a8da3082c057a7": {
+      "control": {
+       "score": 0.8220207881298097,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8304665220153911,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9356488549460495,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.7940763358273586,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "5ad605cc51b353b4": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "5c78ee211e8f5ec1": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "5dc7b27144275eee": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "5f9bbd1ea4d454ec": {
+      "control": {
+       "score": 0.8264389465224111,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8446046288717156,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.9399373451323064,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.8077995044233806,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "7e9e1321a084570a": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.9974105783526995,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.9988180043139703,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "89aa6c2ab79d544d": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "9573b47edd945185": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      }
+     },
+     "a3b3cbdbb5055810": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "a7be7b458d0e5976": {
+      "control": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ba942c6f83a85ea6": {
+      "control": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "bc4fcf11a2e25098": {
+      "control": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     },
+     "c32c0cd95dc758c7": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "ca0b84d975625e59": {
+      "control": {
+       "score": 0.0,
+       "road": 1.0,
+       "faults": 2,
+       "progress": 0.6034449666094126,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 2,
+       "progress": 0.16172032596707397,
+       "making": 0.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      }
+     },
+     "e8d26eb2efe75117": {
+      "control": {
+       "score": 0.875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 1.0,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "f48afd753b4056b2": {
+      "control": {
+       "score": 0.7624281236327766,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 0.23976999562488518,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      },
+      "comfort": {
+       "score": 0.0,
+       "road": 0.0,
+       "faults": 0,
+       "progress": 0.23009956004673543,
+       "making": 1.0,
+       "ttc": 1.0,
+       "comfort": 1.0
+      }
+     },
+     "f9f3da637ed25004": {
+      "control": {
+       "score": 0.5625,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 0.0
+      },
+      "comfort": {
+       "score": 0.6875,
+       "road": 1.0,
+       "faults": 0,
+       "progress": 1.0,
+       "making": 1.0,
+       "ttc": 0.0,
+       "comfort": 1.0
+      }
+     }
+    }
+   },
+   "pooled": {
+    "n": 96,
+    "control_score": 59.49394580993781,
+    "comfort_score": 69.56120472041661,
+    "delta": 10.067258910478811,
+    "delta_ci95": [
+     4.940744997444976,
+     15.639409908431878
+    ],
+    "road_failures": [
+     27,
+     23
+    ],
+    "new_road": 2,
+    "lost_road": 6,
+    "fault_cases": [
+     6,
+     3
+    ],
+    "new_fault": 1,
+    "lost_fault": 4,
+    "new_no_progress": 1,
+    "progress_delta": -0.013446746592568948,
+    "comfort_rate": [
+     0.5625,
+     0.8333333333333334
+    ],
+    "ttc_rate": [
+     0.8333333333333334,
+     0.9166666666666666
+    ],
+    "component_failures": {
+     "lon_acc": [
+      37,
+      8
+     ],
+     "lat_acc": [
+      0,
+      0
+     ],
+     "jerk": [
+      1,
+      1
+     ],
+     "lon_jerk": [
+      21,
+      14
+     ],
+     "yaw_acc": [
+      0,
+      0
+     ],
+     "yaw_rate": [
+      4,
+      2
+     ]
+    }
+   }
+  }
+ }
+}

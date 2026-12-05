@@ -170,7 +170,7 @@ def evaluate_claims(batch: dict, brake: dict, benchmark: dict,
 def plot_dashboard(benchmark: dict, bicycle: dict, path: str) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     planners = ["DecoupledBaseline", "SingleStage", "SingleStageHAE"]
-    labels = ["Decoupled", "SS no HAE", "SS + HAE"]
+    labels = ["Decoupled", "Per-axis, no ladder", "Legacy per-axis HAE"]
     colors = ["#c94c4c", "#e59f3a", "#2f9d68"]
     a = benchmark["A_parallel_blocking"]
     b = benchmark["B_aggressive_cut_in"]
@@ -239,8 +239,8 @@ def write_markdown(report: dict, path: str) -> None:
     ])
     for key, label in [
         ("DecoupledBaseline", "Decoupled"),
-        ("SingleStage", "Single-stage, no HAE"),
-        ("SingleStageHAE", "Single-stage + HAE"),
+        ("SingleStage", "Per-axis, no ladder"),
+        ("SingleStageHAE", "Legacy per-axis HAE"),
     ]:
         lines.append(
             f"| {label} | {a[key]['success_rate']:.1f}% | "
@@ -255,7 +255,7 @@ def write_markdown(report: dict, path: str) -> None:
         "",
         "## Escape-level scenarios",
         "",
-        "| Scenario | Nominal success | Full HAE success | Activated level(s) |",
+        "| Scenario | Nominal success | Legacy per-axis HAE success | Activated level(s) |",
         "|---|---:|---:|---|",
         f"| C: stale intent | {c['SingleStage']['success_rate']:.1f}% | "
         f"{c['SingleStageHAE']['success_rate']:.1f}% | "

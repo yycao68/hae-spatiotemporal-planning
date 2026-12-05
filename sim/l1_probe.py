@@ -21,7 +21,7 @@ def main():
             print(f"lambda {lam:5.1f}  ref {ref:3.1f}:  {'success' if r['success'] else 'FAIL'}  "
                   f"avg v {r['avg_speed']:.2f}  peak jerk {r['max_jerk']:.2f}", flush=True)
     r = rollout(cpm.CoupledSingleStageHAE(m), make_scenario_C())
-    print(f"shipped HAE (lambda {cpm.CoupledSingleStageHAE.L1_LAMBDA}, ref {cpm.CoupledSingleStageHAE.L1_VREF}):",
+    print(f"HAE-Sync (lambda {cpm.CoupledSingleStageHAE.L1_LAMBDA}, ref {cpm.CoupledSingleStageHAE.L1_VREF}):",
           r['success'], round(r['avg_speed'], 2))
 
 

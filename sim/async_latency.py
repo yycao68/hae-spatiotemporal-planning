@@ -1,4 +1,4 @@
-"""Primary-loop latency of the asynchronous planner (Table async): p99 / max per
+"""Primary-loop latency of HAE-Async (not callback wall time): p99 / max per
 scenario over the same 50 seeded episodes (NMC) as async_rerun.py. Writes
 async_latency.json. Host wall-clock times: they vary a little between runs."""
 import inspect
@@ -29,7 +29,7 @@ def main():
             lat += rollout(CoupledAsyncHAE(m), scn)["latencies"]
         lat = np.array(lat)
         out[tag] = dict(p99=float(np.percentile(lat, 99)), max=float(lat.max()), n=int(lat.size))
-        print(f"  {tag}: p99 {out[tag]['p99']:.1f} ms, max {out[tag]['max']:.1f} ms ({lat.size} cycles)", flush=True)
+        print(f"  HAE-Async primary {tag}: p99 {out[tag]['p99']:.1f} ms, max {out[tag]['max']:.1f} ms ({lat.size} cycles)", flush=True)
     with open(OUT, "w") as f:
         json.dump(out, f, indent=2)
     print("DONE", flush=True)

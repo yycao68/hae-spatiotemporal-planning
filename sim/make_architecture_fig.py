@@ -1,5 +1,5 @@
 """Generate the system-architecture figure: the joint-QP planning pipeline and the
-four-level Hybrid Adaptive Escape supervision (Fig. 2 in the paper).
+four-level Hybrid Asynchronous Escape supervision (Fig. 2 in the paper).
 
 Every escape level is its own box under the pipeline stage it changes, and a straight
 arrow leaves the top of that box and ends on that stage."""

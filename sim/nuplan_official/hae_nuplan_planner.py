@@ -1,4 +1,4 @@
-"""The project's planners (coupled HAE, asynchronous HAE, coupled without HAE, SSC)
+"""The project's planners (HAE-Sync, HAE-Async, No HAE, SSC)
 as nuPlan devkit planners, for the official closed-loop simulation and metrics.
 
 Frame. At the first iteration the route centerline is taken from the map exactly as
@@ -61,7 +61,9 @@ if SIM_DIR not in sys.path:
     sys.path.insert(0, SIM_DIR)
 
 import nuplan_replay as R                      # noqa: E402  (project modules)
+import scenarios                               # noqa: E402
 from common import TripleIntegrator           # noqa: E402
+from planner_variants import PlannerVariant
 from nuplan_official.brake_intent import BrakeIntentTrajectory, CREEP_V
 from nuplan_official import static_bypass as bypass
 
@@ -71,6 +73,9 @@ DT_PLAN = 0.2
 # the measured position with the plan's speeds and accelerations; otherwise from
 # the measured state.
 STITCH_DS, STITCH_DL, STITCH_DV = 1.0, 0.5, 1.0     # m, m, m/s
+YAW_FF_DECAY = 0.8       # fitted on Val14 logs: next-2 s peak yaw error ~ 0.79 |err| + 0.45 |lateral rate| / v
+CURV_FF_WINDOW_T, CURV_FF_AHEAD_T = 1.0, 0.6   # s: curvature averaging window and look-ahead (fit: err(t+0.6) ~ 0.77 err - 0.4 d(kappa) v)
+HEADING_EXTENT_V = 3.0   # m/s: speed from which heading_extent applies in full; a standing car cannot turn its body in the planner's model
 CREEP_STEPS = 10   # a plan below CREEP_V for 2 s is executed as a stop
 MIN_STEP = 0.3        # m per planning step below which the plan defines no heading
 KAPPA_MAX = 0.2       # 1/m, about the Pacifica's minimum turning radius
@@ -78,7 +83,11 @@ A_LAT_CURVE = 3.0     # m/s^2: centripetal acceleration allowed in curves (the p
 B_CURVE = 2.0         # m/s^2: comfortable deceleration that anticipates a curve
 CURVE_LOOKAHEAD = 80.0  # m
 V_DES_MIN, V_DES_MAX = 5.0, 22.0
+TURN_KAPPA, TURN_LOOK = 0.03, 15.0   # 1/m (radius 33 m), m ahead: turn_limit applies in and this far before a part of the route at least this curved
+TURN_A_LAT, TURN_A_MAX = 2.0, 1.0    # m/s^2: lateral acceleration of the turn speed limit, longitudinal acceleration cap
 FALLBACK_DECEL = 4.0  # m/s^2 of the braking plan after a planner exception
+TRACKER_GAIN, TRACKER_LOOK = 10. / 11., 1.0   # nuPlan LQR: accel = -gain (v - v_ref(t + look)), from q=10, r=1, 10 x 0.1 s
+INV_V_MIN, INV_STOP_T = 0.3, 0.4              # m/s below which no inversion; s: the inverted brake stops within about this
 SEARCH_DEPTH = 30
 _PROCESS_SETTINGS = None
 
@@ -99,8 +108,8 @@ def _init_project(d0: float, escape_ms: float) -> None:
         raise ValueError(f"Worker already uses (d0, escape_ms)={_PROCESS_SETTINGS}; run {requested} in a separate process")
 
 
-_VARIANTS = ("hae", "async_hae", "no_hae", "ssc")
-_COMFORT_VARIANTS = ("hae", "no_hae", "async_hae")
+_VARIANTS = tuple(variant.value for variant in PlannerVariant)
+_COMFORT_VARIANTS = (PlannerVariant.HAE_SYNC.value, PlannerVariant.HAE_ASYNC.value, PlannerVariant.NO_HAE.value)
 
 
 def _planner_class(variant: str, qp_limits: Optional[dict] = None):
@@ -113,16 +122,13 @@ def _planner_class(variant: str, qp_limits: Optional[dict] = None):
     the one QP every level solves, so an L3 stop could ramp only at the comfort
     jerk."""
     import inspect
-    from coupled_planner import CoupledSingleStage, CoupledSingleStageHAE, make_qp
-    from async_coupled_planner import CoupledAsyncHAE
-    from ssc_planner import SSCPlanner
-    cls = {"hae": CoupledSingleStageHAE, "async_hae": CoupledAsyncHAE,
-           "no_hae": CoupledSingleStage, "ssc": SSCPlanner}[variant]
+    from coupled_planner import make_qp
+    cls = PlannerVariant(variant).planner_class()
     if not qp_limits:
         return cls
     limits = dict(qp_limits)
     a_min = limits.pop("a_min", None)     # a solve argument, not a QP constructor one
-    if variant == "async_hae":
+    if PlannerVariant(variant) is PlannerVariant.HAE_ASYNC:
         return _async_comfort_class(cls, qp_limits, limits, a_min)
 
     def __init__(self, model, *args, **kwargs):
@@ -160,7 +166,7 @@ def _async_comfort_class(cls, qp_limits, limits, a_min):
         else:
             self.qp_comfort.osqp_max_iter = cls.PRIMARY_ITERS
         oracle = self._oracle
-        self._oracle = _planner_class("hae", qp_limits)(model, oracle.v_des, sharp_aeb=oracle.sharp_aeb)
+        self._oracle = _planner_class(PlannerVariant.HAE_SYNC.value, qp_limits)(model, oracle.v_des, sharp_aeb=oracle.sharp_aeb)
 
     def _fast_solve(self, scn, X0_lon, t0, x6, mode, v_des):
         if mode not in (0, 1):
@@ -181,33 +187,129 @@ def _category(obj) -> str:
     return obj.tracked_object_type.name.lower()
 
 
+def neighbour_in_band(offsets, side, tol):
+    """True if a neighbour lane's centreline (lateral offsets from the reference, left positive) lies LANE_WIDTH +- tol on `side` (+1 left)."""
+    offsets = np.asarray(offsets, float)
+    return bool(offsets.size and abs(side * float(np.median(offsets)) - R.LANE_WIDTH) <= tol)
+
+
+def curvature_rate(kappa, stations, s0, speed):
+    """Change of the window-averaged road curvature from s0 to CURV_FF_AHEAD_T ahead, times speed [rad/s]; 0 below 1 m/s."""
+    v = max(float(speed), 0.)
+    if v < 1.:
+        return 0.
+    offsets = np.linspace(-0.5, 0.5, 5) * v * CURV_FF_WINDOW_T
+    mean = lambda s: float(np.mean(np.interp(s + offsets, stations, kappa)))
+    return (mean(s0 + v * CURV_FF_AHEAD_T) - mean(s0)) * v
+
+
+def inverted_brake(v0, decel, n, dt):
+    """Longitudinal rows (s - s0, v, a) at dt..n dt of a reference that makes nuPlan's LQR brake at `decel`:
+    the tracker commands -gain (v - v_ref(t + 1 s)), so the reference speed 1 s ahead is v0 - decel / gain,
+    negative (reversing) below decel / gain. Within INV_STOP_T of standstill the braking is limited to
+    v0 / INV_STOP_T. None where the plain stop already brakes at least `decel` (v0 >= decel / gain)
+    or the car is below INV_V_MIN."""
+    if v0 < INV_V_MIN or v0 * TRACKER_GAIN >= decel:
+        return None
+    a = min(decel, v0 / INV_STOP_T)
+    v_look = v0 - a / TRACKER_GAIN
+    step = 0.01
+    t = np.arange(1, int(round(n * dt / step)) + 1) * step
+    v = np.where(t <= TRACKER_LOOK, v0 + (v_look - v0) * t / TRACKER_LOOK,
+                 np.where(v_look > 0, np.maximum(v_look - decel * (t - TRACKER_LOOK), 0.),
+                          np.minimum(v_look + decel * (t - TRACKER_LOOK), 0.)))
+    s = np.cumsum(v) * step
+    at = np.arange(1, n + 1) * int(round(dt / step)) - 1
+    return np.column_stack([s[at], v[at], np.gradient(v, step)[at]])
+
+
+def heading_extra(speed, yaw_err, lat_rate=0.0, gain=0.0, curv_rate=0.0, curv_gain=0.0):
+    """Extra half width of the body from its heading error to the reference, ramped in with speed.
+    gain > 0 feeds forward the plan's lateral rate: the error over the next 2 s is predicted as
+    max(|err|, YAW_FF_DECAY |err| + gain |lat_rate| / speed). curv_gain > 0 also takes the signed error
+    YAW_FF_DECAY err - curv_gain curv_rate predicted from the road curvature ahead."""
+    yaw = abs(yaw_err)
+    if gain > 0.:
+        yaw = max(yaw, YAW_FF_DECAY * abs(yaw_err) + gain * abs(lat_rate) / max(speed, 1.))
+    if curv_gain > 0.:
+        yaw = max(yaw, abs(YAW_FF_DECAY * yaw_err - curv_gain * curv_rate))
+    return min(1., max(0., speed) / HEADING_EXTENT_V) * 0.5 * R.EGO_L * abs(np.sin(yaw))
+
+
 class HAENuPlanPlanner(AbstractPDMPlanner):
     """nuPlan planner around one of the project's S-L planners."""
 
     requires_scenario: bool = False
 
-    def __init__(self, variant: str = "hae", map_radius: float = 50.0,
+    def __init__(self, variant: str = PlannerVariant.HAE_SYNC.value, map_radius: float = 50.0,
                  d0: float = R.DEFAULT_D0, escape_ms: float = R.ESCAPE_MS_DEFAULT,
                  comfort_a_max: Optional[float] = None, comfort_j_max: Optional[float] = None,
                  comfort_a_min: Optional[float] = None, comfort_ref_rise: Optional[float] = None, *, sharp_aeb: bool = False,
-                 static_bypass: bool = False):
+                 static_bypass: bool = False, comfort_w_j: Optional[float] = None, yaw_rate_max: Optional[float] = None,
+                 drivable_rows: bool = False, ttc_tau: Optional[float] = None, lateral_shift: bool = False,
+                 shift_tracking: float = 0.25, heading_extent: bool = False, shift_heading: bool = False,
+                 curve_a_lat: Optional[float] = None, turn_limit: bool = False, front_tau: Optional[float] = None,
+                 rear_tau: Optional[float] = None, lat_gap: Optional[float] = None, lat_tau: Optional[float] = None,
+                 comfort_w_ld: Optional[float] = None, rows_yaw: Optional[float] = None, adjacent_tol: Optional[float] = None,
+                 yaw_ff: Optional[float] = None, curv_ff: Optional[float] = None,
+                 brake_inversion: Optional[float] = None):
         super().__init__(map_radius)
         if variant not in _VARIANTS:
             raise ValueError(f"variant must be one of {_VARIANTS}, got {variant!r}")
-        if not isinstance(sharp_aeb, bool) or (sharp_aeb and variant not in ('hae', 'async_hae')):
+        if not isinstance(sharp_aeb, bool) or (sharp_aeb and variant not in (PlannerVariant.HAE_SYNC, PlannerVariant.HAE_ASYNC)):
             raise ValueError('sharp_aeb must be boolean and is only supported by HAE emergency QPs')
         self._sharp_aeb = sharp_aeb
-        if not isinstance(static_bypass, bool) or (static_bypass and variant not in ('hae', 'ssc')):
-            raise ValueError('static_bypass is supported only by the synchronous HAE and SSC adapters')
+        if not isinstance(static_bypass, bool) or (static_bypass and variant not in (PlannerVariant.HAE_SYNC, PlannerVariant.SSC)):
+            raise ValueError('static_bypass is supported only by the HAE-Sync and SSC adapters')
         self._static_bypass = static_bypass
-        if variant not in _COMFORT_VARIANTS and any(value is not None for value in
-                                (comfort_a_max, comfort_j_max, comfort_a_min, comfort_ref_rise)):
-            raise ValueError(f"comfort limits are implemented for {_COMFORT_VARIANTS}, not {variant!r}")
-        self._variant = variant
+        if variant not in _COMFORT_VARIANTS and (drivable_rows or lateral_shift or heading_extent or shift_heading or turn_limit or any(value is not None for value in
+                (comfort_a_max, comfort_j_max, comfort_a_min, comfort_ref_rise, comfort_w_j, yaw_rate_max, ttc_tau, curve_a_lat,
+                 front_tau, rear_tau, lat_gap, lat_tau, comfort_w_ld, rows_yaw, adjacent_tol, yaw_ff, curv_ff, brake_inversion))):
+            raise ValueError(f"comfort limits, drivable rows and the TTC margin are implemented for {_COMFORT_VARIANTS}, not {variant!r}")
+        if not (np.isfinite(shift_tracking) and 0. <= shift_tracking <= 1.5):
+            raise ValueError(f"shift_tracking must be within [0, 1.5] m, got {shift_tracking!r}")
+        for name, value in (("comfort_w_j", comfort_w_j), ("yaw_rate_max", yaw_rate_max), ("ttc_tau", ttc_tau), ("curve_a_lat", curve_a_lat),
+                            ("front_tau", front_tau), ("rear_tau", rear_tau), ("lat_gap", lat_gap), ("lat_tau", lat_tau),
+                            ("comfort_w_ld", comfort_w_ld), ("rows_yaw", rows_yaw), ("adjacent_tol", adjacent_tol),
+                            ("yaw_ff", yaw_ff), ("curv_ff", curv_ff)):
+            if value is not None and not (np.isfinite(value) and value > 0.):
+                raise ValueError(f"{name} must be positive and finite, got {value!r}")
+        if not all(isinstance(flag, bool) for flag in (drivable_rows, lateral_shift, heading_extent, shift_heading, turn_limit)):
+            raise ValueError("drivable_rows, lateral_shift, heading_extent, shift_heading and turn_limit must be boolean")
+        if shift_heading and not lateral_shift:
+            raise ValueError("shift_heading needs lateral_shift")
+        if rows_yaw is not None and not (drivable_rows and rows_yaw <= 0.6):
+            raise ValueError("rows_yaw widens the drivable rows, so it needs drivable_rows, and is at most 0.6 rad")
+        if yaw_ff is not None and not ((heading_extent or shift_heading) and yaw_ff <= 2.):
+            raise ValueError("yaw_ff scales the heading margin, so it needs heading_extent or shift_heading, and is at most 2")
+        if curv_ff is not None and not ((heading_extent or shift_heading) and curv_ff <= 2.):
+            raise ValueError("curv_ff scales the heading margin, so it needs heading_extent or shift_heading, and is at most 2")
+        self._yaw_ff = None if yaw_ff is None else float(yaw_ff)
+        if brake_inversion is not None and not (np.isfinite(brake_inversion) and 1. <= brake_inversion <= 10.):
+            raise ValueError(f"brake_inversion is a deceleration within [1, 10] m/s^2, got {brake_inversion!r}")
+        self._brake_inversion = None if brake_inversion is None else float(brake_inversion)
+        self._curv_ff = None if curv_ff is None else float(curv_ff)
+        self._ff_rate = self._curv_rate = 0.0
+        self._rows_yaw = None if rows_yaw is None else float(rows_yaw)
+        self._adjacent_tol = None if adjacent_tol is None else float(adjacent_tol)
+        self._heading_extent, self._shift_heading = heading_extent, shift_heading
+        self._curve_a_lat = A_LAT_CURVE if curve_a_lat is None else float(curve_a_lat)
+        if turn_limit and not any(value is not None for value in (comfort_a_max, comfort_j_max, comfort_a_min, comfort_ref_rise, comfort_w_j, comfort_w_ld)):
+            raise ValueError("turn_limit caps the acceleration of the comfort QP, so it needs a comfort limit")
+        self._turn_limit = turn_limit
+        if (lat_gap is not None or lat_tau is not None) and not any(
+                value is not None for value in (comfort_a_max, comfort_j_max, comfort_a_min, comfort_ref_rise, comfort_w_j, comfort_w_ld)):
+            raise ValueError("the lateral safe distance bounds the nominal QP only, so it needs a comfort limit")
+        self._front_tau, self._rear_tau = (None if v is None else float(v) for v in (front_tau, rear_tau))
+        self._lat_gap, self._lat_tau = (None if v is None else float(v) for v in (lat_gap, lat_tau))
+        self._variant = PlannerVariant(variant).value
         self._d0, self._escape_ms = d0, escape_ms
+        self._drivable_rows, self._lateral_shift, self._shift_tracking = drivable_rows, lateral_shift, float(shift_tracking)
+        self._ttc_tau = None if ttc_tau is None else float(ttc_tau)
+        self._yaw_rate_max = None if yaw_rate_max is None else float(yaw_rate_max)
         self._qp_limits = {key: float(val) for key, val in
                            (("a_max", comfort_a_max), ("j_max", comfort_j_max), ("a_min", comfort_a_min),
-                            ("ref_rise", comfort_ref_rise))
+                            ("ref_rise", comfort_ref_rise), ("w_j", comfort_w_j), ("w_ld", comfort_w_ld))
                            if val is not None}
 
     def __getstate__(self):
@@ -215,13 +317,14 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         and map handles cannot be pickled and are not needed to read the log."""
         # every constructor setting must be kept: the devkit also pickles the planner
         # to hand it to the Ray workers (a setting left out is silently lost there)
-        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass",
-                "_map_radius", "_iteration", "stats")
+        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass", "_map_radius", "_iteration", "stats",
+                "_drivable_rows", "_ttc_tau", "_yaw_rate_max", "_lateral_shift", "_shift_tracking", "_heading_extent", "_shift_heading", "_curve_a_lat", "_turn_limit",
+                "_front_tau", "_rear_tau", "_lat_gap", "_lat_tau", "_rows_yaw", "_adjacent_tol", "_yaw_ff", "_ff_rate", "_curv_ff", "_curv_rate", "_brake_inversion")
         return {k: v for k, v in self.__dict__.items() if k in keep}
 
     # ------------------------------------------------------------------ API
     def name(self) -> str:
-        return f"HAENuPlanPlanner[{self._variant}]"
+        return PlannerVariant(self._variant).runner_name
 
     def observation_type(self) -> Type[Observation]:
         return DetectionsTracks  # type: ignore
@@ -235,12 +338,29 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         self._model = TripleIntegrator(N=40, dt=DT_PLAN)
         self._planner = self._new_planner()
         self._ref = None
+        self._rows = self._shift = None
+        if self._drivable_rows or self._lateral_shift:
+            from nuplan_official.front_corner_warning import MapTiles
+            from nuplan_official import map_rows
+            from nuplan_official.map_rows import DrivableRows, LateralShift
+            params = get_pacifica_parameters()
+            geometry = dict(length=params.length, width=params.width, rear_to_center=params.rear_axle_to_center)
+            tiles = MapTiles(self._map_api)
+            if self._drivable_rows:
+                pad = {} if self._rows_yaw is None else dict(margin=map_rows.BODY_MARGIN + 0.5 * params.length * np.sin(self._rows_yaw))
+                self._rows = DrivableRows(tiles, **geometry, **pad)
+            if self._lateral_shift:
+                self._shift = LateralShift(tiles, tracking=self._shift_tracking, **geometry)
         self._last_traj: Optional[InterpolatedTrajectory] = None
         self._prev_plan = None          # (t, lon, lat) of the last plan, planner frame
         self._t0_us: Optional[int] = None
         self._home = SimpleNamespace(lane=0.0, since=-np.inf)
         self.stats = dict(cycles=0, latency_ms=[], levels=[], call_ms=[],
                   callback_replan_ms=[], callback_cached_ms=[])
+        if self._rows is not None:
+            self.stats['road_rows'] = dict(solves=0, tight=0, errors=0)
+        if self._shift is not None:
+            self.stats['lateral_shift'] = dict(solves=0, shifted=0, errors=0, max_abs_m=0.)
 
     def _new_planner(self):
         options = {'sharp_aeb': True} if self._sharp_aeb else {}
@@ -255,7 +375,11 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         replan = (self._iteration % 2 == 0) or self._last_traj is None
         self._iteration += 1
         if replan:
-            self._last_traj = self._plan(current_input, ego)
+            try:
+                self._last_traj = self._plan(current_input, ego)
+            finally:
+                if self._heading_extent:
+                    scenarios.EGO_EXTRA = 0.0
         self.stats['callback_replan_ms' if replan else 'callback_cached_ms'].append((time.perf_counter() - started) * 1e3)
         return self._last_traj
 
@@ -309,7 +433,14 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             dp = ln.baseline_path.discrete_path
             s_a, _, _ = self._ref.project(np.array([[dp[0].x, dp[0].y], [dp[-1].x, dp[-1].y]]))
             left, right = ln.adjacent_edges
-            self._lane_ranges.append((float(s_a[0]), float(s_a[1]), {+1: left is not None, -1: right is not None}))
+            adj = {+1: left is not None, -1: right is not None}
+            if self._adjacent_tol is not None:      # the planners put the neighbour lane at LANE_WIDTH: use it only where the map agrees
+                for side, neighbour in ((+1, left), (-1, right)):
+                    if neighbour is not None:
+                        pts = np.array([[p.x, p.y] for p in neighbour.baseline_path.discrete_path])
+                        s_n, l_n, _ = self._ref.project(pts)
+                        adj[side] = neighbour_in_band(l_n[(s_n >= s_a[0]) & (s_n <= s_a[1])], side, self._adjacent_tol)
+            self._lane_ranges.append((float(s_a[0]), float(s_a[1]), adj))
         # lane-change side, fixed for the scenario (the planners model the
         # adjacent lane at -l; mirror when it is on the left, as the replay does)
         # the same look-ahead as _allow_lc (from the desired speed, not the start
@@ -484,7 +615,19 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                       if now - e.time_point.time_us <= 1_000_000]
             vlim = 1.05 * max(recent)
         v = float(np.clip(vlim, V_DES_MIN, V_DES_MAX))
-        return min(v, self._v_curve(s_ego))
+        v = min(v, self._v_curve(s_ego))
+        kappa = self._turn_curvature(s_ego) if self._turn_limit else 0.0
+        return min(v, np.sqrt(TURN_A_LAT / kappa)) if kappa else v
+
+    def _turn_curvature(self, s_ego):
+        """Largest route curvature in or within TURN_LOOK ahead of a turn, 0 if the route there is not curved enough."""
+        m = (self._ref.s >= s_ego - 5.0) & (self._ref.s <= s_ego + TURN_LOOK)
+        kappa = float(np.max(np.abs(self._kappa[m]))) if np.any(m) else 0.0
+        return kappa if kappa >= TURN_KAPPA else 0.0
+
+    def _accel_cap(self, X_lon, model):
+        """Longitudinal acceleration cap of the nominal QP in or just before a turn, None elsewhere."""
+        return TURN_A_MAX if self._turn_curvature(float(X_lon[0])) else None
 
     def _v_curve(self, s_ego: float) -> float:
         """Curvature speed limit of the reference line ahead, as a map layer would
@@ -496,8 +639,47 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         if not np.any(m):
             return np.inf
         kap = np.maximum(np.abs(self._kappa[m]), 1e-6)
-        v_at = np.sqrt(A_LAT_CURVE / kap)
+        v_at = np.sqrt(self._curve_a_lat / kap)
+        if self._yaw_rate_max:        # nuPlan's yaw-rate comfort bound: v |kappa| <= yaw_rate_max
+            v_at = np.minimum(v_at, self._yaw_rate_max / kap)
         return float(np.min(np.sqrt(v_at ** 2 + 2.0 * B_CURVE * (self._ref.s[m] - s_ego))))
+
+    def _road_rows(self, X_lon, model):
+        """Map-derived lateral rows of this solve; the fixed rows if the map cannot answer."""
+        from coupled_planner import LAT_ROAD_HI, LAT_ROAD_LO
+        import shapely
+        counts = self.stats['road_rows']
+        counts['solves'] += 1
+        try:
+            rows = self._rows.rows(self._ref, self._sgn, self._kappa, X_lon, model)
+        except (ValueError, shapely.errors.GEOSException):
+            counts['errors'] += 1
+            return None
+        if rows is not None and (np.any(rows[0] > LAT_ROAD_LO + 1e-9) or np.any(rows[1] < LAT_ROAD_HI - 1e-9)):
+            counts['tight'] += 1
+        return rows
+
+    def _heading_margin(self, speed):
+        return heading_extra(speed, self._dbg['yaw_err'], self._ff_rate, self._yaw_ff or 0.0, self._curv_rate, self._curv_ff or 0.0)
+
+    def _target_offsets(self, X_lon, model):
+        """Map-derived shift of the own-lane lateral target; none if the map cannot answer."""
+        import shapely
+        counts = self.stats['lateral_shift']
+        counts['solves'] += 1
+        try:
+            extra = self._heading_margin(float(X_lon[1])) if self._shift_heading else 0.0
+            offsets = self._shift.offsets_for(self._ref, self._sgn, self._kappa, X_lon, model, extra=extra)
+        except (ValueError, shapely.errors.GEOSException):
+            counts['errors'] += 1
+            return None
+        if np.any(np.abs(offsets) > 1e-3):
+            counts['shifted'] += 1
+            counts['max_abs_m'] = max(counts['max_abs_m'], float(np.max(np.abs(offsets))))
+        return offsets
+
+    def _plan_view(self, current_input, view, X_lon, X_lat, t_now):
+        return self._planner.plan(view, X_lon, X_lat, t_now)
 
     def _plan(self, current_input: PlannerInput, ego: EgoState) -> InterpolatedTrajectory:
         if self._t0_us is None:
@@ -507,9 +689,16 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             self._update_bypass(current_input, ego, t_now)
         detouring = self._static_bypass and self._bypass_end is not None
         X_lon, X_lat = self._ego_sl(ego)
+        if self._heading_extent:
+            scenarios.EGO_EXTRA = heading_extra(float(X_lon[1]), self._dbg['yaw_err'])
         stitched = False
         if not detouring:
             X_lon, X_lat, stitched = self._stitch(t_now, X_lon, X_lat)
+        if self._yaw_ff or self._curv_ff:
+            self._ff_rate = float(X_lat[1])
+            self._curv_rate = curvature_rate(self._kappa, self._ref.s, float(X_lon[0]), float(X_lon[1]))
+            if self._heading_extent:
+                scenarios.EGO_EXTRA = self._heading_margin(float(X_lon[1]))
         v_des = self._v_des(ego, current_input, X_lon[0])
         if detouring:
             v_des = min(3., v_des)
@@ -520,6 +709,18 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                                sim_T=R.SIM_T, desired_speed=v_des, min_avg_speed=0.0)
         scn.ref, scn.sgn = self._ref, self._sgn
         scn.curvature = R.curvature_function(self._ref, self._sgn)   # centripetal term of the budget
+        scn.ttc_tau = self._ttc_tau
+        scn.front_tau, scn.rear_tau = self._front_tau, self._rear_tau
+        if self._lat_gap is not None or self._lat_tau is not None:
+            ego_l0 = float(X_lat[0])
+            scn.safe_rows = lambda x, m, rows: scenarios.lateral_safe_rows(
+                scn, t_now, float(x[0]), ego_l0, float(x[1]), m, rows, (self._lat_gap or 0.) + (self._lat_tau or 0.) * max(float(x[1]), 0.))
+        if self._turn_limit:
+            scn.accel_cap = self._accel_cap
+        if self._rows is not None:
+            scn.road_rows = self._road_rows
+        if self._shift is not None:
+            scn.target_offsets = self._target_offsets
         scn.home_lane, scn.home_since = self._home.lane, self._home.since
         tic = time.perf_counter()
         t_view = tic
@@ -527,7 +728,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             view = scn.view(X_lon[0], X_lat[0], t_now)
             self._home.lane, self._home.since = scn.home_lane, scn.home_since
             t_view = time.perf_counter()
-            lon, lat, info = self._planner.plan(view, X_lon, X_lat, t_now)
+            lon, lat, info = self._plan_view(current_input, view, X_lon, X_lat, t_now)
             if lon is not None and not (np.all(np.isfinite(lon)) and np.all(np.isfinite(lat))):
                 raise FloatingPointError("non-finite plan")
         except Exception as err:        # a planner failure must not end the scenario (it would drop out of the score)
@@ -650,6 +851,13 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         params = get_pacifica_parameters()
         d = params.rear_axle_to_center
         n = len(lon)
+        reverse = np.zeros(n + 1, bool)       # steps of the centre path that move backwards (tracker-inverted brake)
+        if self._brake_inversion and brake_intent in ('l4_stop', 'fallback_brake'):
+            X_lon, _ = self._ego_sl(ego)
+            rows = inverted_brake(float(X_lon[1]), self._brake_inversion, n, DT_PLAN)
+            if rows is not None:
+                lon = np.column_stack([X_lon[0] + rows[:, 0], rows[:, 1], rows[:, 2]])
+                reverse[1], reverse[2:] = lon[0, 0] < X_lon[0], np.diff(lon[:, 0]) < 0.
         P = np.zeros((n, 2)); yaw_ref = np.zeros(n); speed = np.zeros(n); acc = np.zeros(n)
         for k in range(n):
             s, sd, sdd = lon[k]
@@ -671,6 +879,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         # (-46 deg) and slid the car sideways out of its lane
         theta = np.unwrap(np.arctan2(np.gradient(C[:, 1]), np.gradient(C[:, 0])))
         moving = np.concatenate([[seg[0]], np.minimum(seg[:-1], seg[1:]), [seg[-1]]]) > MIN_STEP
+        moving &= ~(reverse | np.append(reverse[1:], False))     # backwards steps keep the reference heading
         base = np.unwrap(np.concatenate([[ego.center.heading], yaw_ref]))
         theta = base + np.angle(np.exp(1j * np.where(moving, theta - base, 0.0)))
         kappa = np.zeros(len(C))

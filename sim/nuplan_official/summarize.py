@@ -28,6 +28,8 @@ import pandas as pd
 # PYTHONPATH); loading them needs the same path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from planner_variants import PlannerVariant, planner_label
+
 EXP = os.path.join(os.environ.get("NUPLAN_EXP_ROOT", os.path.expanduser("~/data/nuplan/exp")), "exp")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "official_results.json")
 REFERENCE = OUT
@@ -63,6 +65,13 @@ def load(name, *, exp=None):
         raise ValueError(f'{name}: incomplete latest run: {run}')
     report = pd.read_parquet(report_file)
     data = pd.read_parquet(files[0])
+    planner_id, separator, suffix = name.removeprefix('off_').partition('_planner')
+    if name.startswith('off_') and separator and (suffix in ('_nr', '_r') or ABLATION.fullmatch(name)):
+        if planner_id in {variant.value for variant in PlannerVariant}:
+            expected = PlannerVariant(planner_id).runner_name
+            if any('planner_name' not in frame or not frame.planner_name.eq(expected).fillna(False).all()
+                   for frame in (report, data)):
+                raise ValueError(f'{name}: planner identity mismatch; expected {expected} in runner and metrics')
     scenarios = data[data.log_name.notna()]
     ids = scenarios.scenario
     if (ids.empty or ids.isna().any() or not ids.is_unique or not report.scenario_name.is_unique
@@ -75,7 +84,7 @@ def load(name, *, exp=None):
     return data, run
 
 
-def planner_stats(run, expected_ids):
+def planner_stats(run, expected_ids, *, expected_runner=None):
     """Escape levels, plan latency and wrapper events of the project's planners,
     from the planner statistics stored in every scenario's simulation log."""
     import numpy as np
@@ -89,7 +98,11 @@ def planner_stats(run, expected_ids):
     lat, call, cycles, any_level, levels, stitched, failures = [], [], 0, 0, {}, 0, 0
     replanned, cached = [], []
     for f in files:
-        st = getattr(SimulationLog.load_data(Path(f)).planner, "stats", None)
+        history = SimulationLog.load_data(Path(f))
+        if expected_runner is not None and (history.planner.name() != expected_runner
+                                            or history.scenario.scenario_name != Path(f).parent.name):
+            raise ValueError(f'{f}: timing history does not match the scored planner and scenario')
+        st = getattr(history.planner, "stats", None)
         if not st:
             return None
         lat += st["latency_ms"]
@@ -197,7 +210,9 @@ def main(argv=None):
         out["paired"] = paired(out["runs"])
         write_report(args.out, out)
         for k, v in out["paired"].items():
-            print(f"{k:45s} {v['mean']:+.4f} [{v['ci'][0]:+.4f}, {v['ci'][1]:+.4f}]")
+            pair, mode = k.rsplit('/', 1)
+            contrast = ' minus '.join(planner_label(key.removesuffix('_planner')) for key in pair.split('-'))
+            print(f"{contrast} ({mode}): {v['mean']:+.4f} [{v['ci'][0]:+.4f}, {v['ci'][1]:+.4f}]")
         return
     out = {"note": "official nuPlan CLS on the Val14 scenario types of the nuPlan mini logs", "runs": {}}
     for p, c in run_keys():
@@ -218,13 +233,14 @@ def main(argv=None):
                       for r in types.itertuples()},
             scenario_scores={r.scenario: float(r.score) for r in sc.itertuples()})
         if not p.startswith(BASELINES):
-            out["runs"][f"{p}/{c}"]["planner"] = planner_stats(run, set(sc.scenario))
+            out["runs"][f"{p}/{c}"]["planner"] = planner_stats(run, set(sc.scenario), expected_runner=sc.planner_name.iloc[0])
     validate_runs(out['runs'], expected)
     out["paired"] = paired(out["runs"])
     write_report(args.out, out)
     rows = []
     for k, v in out["runs"].items():
-        rows.append(dict(run=k, n=v["n"], score=round(v["score"], 4),
+        planner_id = k.partition('_planner')[0]
+        rows.append(dict(planner=planner_label(planner_id), run=k, n=v["n"], score=round(v["score"], 4),
                          **{m[:14]: round(v["metrics"][m], 3) for m in METRICS}))
     print(pd.DataFrame(rows).to_string(index=False))
     print(f"wrote {args.out}")

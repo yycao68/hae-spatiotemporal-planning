@@ -1,10 +1,10 @@
-"""Full coupled-headline evaluation: Tables I, II, III on the coupled single-stage
+"""HAE-Sync headline evaluation: benchmark, level ablation and mixed-event tables on the coupled single-stage
 planner (hardened solve, comfort jerk), with Wilson 95% CIs.
 
   Table I   - main benchmark: classical decoupled baseline + coupled recovery
               variants (soft-constrained, single-fallback, no-HAE, +HAE).
   Table II  - escape-level ablation on the coupled planner (Nominal..L4).
-  Table III - mixed-event per-planner success + HAE oracle level selection.
+    Table III - mixed-event per-planner success + HAE-Sync oracle level selection.
 
 Run:  python3 coupled_tables.py --n-mc 50 --n-per-level 10
 Writes coupled_tables.json.
@@ -21,6 +21,7 @@ import numpy as np
 from baselines_ci import scenario_success, wilson
 from benchmark import rollout
 from common import TripleIntegrator
+from planner_variants import planner_label
 from planners import DecoupledBaseline
 from coupled_planner import (CoupledSingleStage, CoupledSingleStageHAE,
                              CoupledSoftConstrained, CoupledSingleFallback,
@@ -64,7 +65,7 @@ def table1(n_mc):
         for label, cls in rows:
             r = scenario_success(cls, sf, n_mc=n_mc)
             out[sname][label] = r
-            print(f"  [T1] {sname.split(':')[0]:>2} {label:30s} {r['rate']:5.1f}% jerk={r['median_jerk']:.2f}")
+            print(f"  [T1] {sname.split(':')[0]:>2} {planner_label(label):30s} {r['rate']:5.1f}% jerk={r['median_jerk']:.2f}")
     return out
 
 
@@ -94,7 +95,7 @@ def table3(n_per_level, seed=2026):
                 succ += int(_episode_success(scn, r)); tot += 1
         lo, hi = wilson(succ, tot)
         per[label] = dict(rate=100.0 * succ / tot, k=succ, n=tot, ci=(lo, hi))
-        print(f"  [T3] {label:30s} {per[label]['rate']:5.1f}%  ({succ}/{tot})")
+        print(f"  [T3] {planner_label(label):30s} {per[label]['rate']:5.1f}%  ({succ}/{tot})")
     # oracle level selection with coupled level variants
     rng = np.random.default_rng(seed)
     variants = [CoupledSingleStage, CoupledHAELevel1, CoupledHAELevel2,
@@ -134,7 +135,7 @@ def plot_confusion(conf, path):
     ax.set_yticks(range(5), [f"L{i}" for i in range(5)])
     ax.set_xlabel("maximum activated level")
     ax.set_ylabel("required level")
-    ax.set_title("Coupled HAE mixed-event level selection")
+    ax.set_title("HAE-Sync mixed-event level selection")
     fig.colorbar(im, ax=ax, shrink=0.8, label="episodes")
     fig.tight_layout()
     fig.savefig(path, dpi=180)

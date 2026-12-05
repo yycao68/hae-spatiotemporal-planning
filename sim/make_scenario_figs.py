@@ -1,5 +1,5 @@
 """Figures 4 and 5 of the paper (scenario D, scenario E) with the COUPLED planners the paper evaluates:
-the classical decoupled pipeline, the coupled QP without HAE, and the coupled QP + HAE. One deterministic
+the classical decoupled pipeline, No HAE, and HAE-Sync. One deterministic
 episode per scenario: S-T diagram, speed, lateral offset.
 
 (benchmark.plot_representative draws the same panels for the earlier per-axis planners of planners.py;
@@ -26,8 +26,8 @@ from scenarios import EGO_LANE, ADJ_LANE, make_scenario_D, make_scenario_E  # no
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIG = os.path.join(HERE, "figs")
 PLANNERS = [(DecoupledBaseline, "Decoupled (DP+PJ)", "tab:red"),
-            (CoupledSingleStage, "Coupled QP (no HAE)", "tab:orange"),
-            (CoupledSingleStageHAE, "Coupled QP + HAE", "tab:green")]
+            (CoupledSingleStage, CoupledSingleStage.name, "tab:orange"),
+            (CoupledSingleStageHAE, CoupledSingleStageHAE.name, "tab:green")]
 
 
 def main():

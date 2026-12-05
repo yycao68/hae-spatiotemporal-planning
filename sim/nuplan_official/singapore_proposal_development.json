@@ -1,0 +1,1241 @@
+{
+  "scope": "Singapore training; one scenario per drive; case types deliberately balanced. Not Val14 or representative performance.",
+  "group": "development",
+  "matching_previous_checkpoint": "ec4cd9d4f92f923bf4aa6ac281dcf253b7dbadb0",
+  "source_sha256": "61d81f5393a44e7d4dfe22541919c7b0739ee6e25ba505fc70e1070253384d2b",
+  "cohort_sha256": "aef0188a87671a811254e55fdfbac99ed4ef08b697fca04a285baeea4b5b36f2",
+  "selection": "Label only, sg-proposals-v1 SHA256 log/token order, least filled type first; one case per parent drive, first four per type development, next two reserve. Official train membership, valid goals/routes and history/future padding.",
+  "gates": "In both modes: positive mean CLS, >=1 road rescue or fewer at-fault cases, no newly failing road or making-progress cases, no case with increased at-fault events, no mean progress loss (1e-10 numerical tolerance), no internal errors. Flag and reject p99 above max(200 ms, control p99). Common-state shadow must be neutral and all candidates accounted for. Choose highest mean two-mode gain among passing arms; test once on reserve, never reselect.",
+  "n": 28,
+  "scored_simulations": 336,
+  "smoke_excluded": 3,
+  "paired_95": "5000 paired drive resamples, seed 20261202; descriptive for this development sample.",
+  "outcomes": {
+    "nr": {
+      "arms": {
+        "control": {
+          "n": 28,
+          "score_100": 60.27984663489053,
+          "road": 7,
+          "fault_cases": 3,
+          "fault_events": 4,
+          "progress": 0.8633808501296499,
+          "no_progress": 1,
+          "ttc": 0.8214285714285714,
+          "comfort": 0.5714285714285714,
+          "callback_ms": [
+            5.013582995161414,
+            141.99908962706084
+          ],
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "errors": 0
+        },
+        "pdm": {
+          "n": 28,
+          "score_100": 89.01655854772397,
+          "road": 0,
+          "fault_cases": 0,
+          "fault_events": 0,
+          "progress": 0.9167069368048992,
+          "no_progress": 1,
+          "ttc": 0.8928571428571429,
+          "comfort": 0.9642857142857143,
+          "callback_ms": null,
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "errors": 0
+        },
+        "proposal_shadow": {
+          "n": 28,
+          "score_100": 60.27984663489053,
+          "road": 7,
+          "fault_cases": 3,
+          "fault_events": 4,
+          "progress": 0.8633808501296499,
+          "no_progress": 1,
+          "ttc": 0.8214285714285714,
+          "comfort": 0.5714285714285714,
+          "callback_ms": [
+            48.66224993020296,
+            684.4612510257865
+          ],
+          "checked": 1615,
+          "warnings": 606,
+          "adopted": 0,
+          "errors": 0
+        },
+        "proposal_path": {
+          "n": 28,
+          "score_100": 64.74053318848206,
+          "road": 6,
+          "fault_cases": 3,
+          "fault_events": 4,
+          "progress": 0.8649802118384521,
+          "no_progress": 1,
+          "ttc": 0.8214285714285714,
+          "comfort": 0.5714285714285714,
+          "callback_ms": [
+            46.8979169963859,
+            314.91617837804364
+          ],
+          "checked": 1598,
+          "warnings": 376,
+          "adopted": 176,
+          "errors": 0
+        },
+        "proposal_speed": {
+          "n": 28,
+          "score_100": 61.494238128670865,
+          "road": 6,
+          "fault_cases": 3,
+          "fault_events": 4,
+          "progress": 0.8620244232018771,
+          "no_progress": 1,
+          "ttc": 0.8214285714285714,
+          "comfort": 0.5714285714285714,
+          "callback_ms": [
+            48.72729204362258,
+            323.3599086047616
+          ],
+          "checked": 1612,
+          "warnings": 602,
+          "adopted": 16,
+          "errors": 0
+        },
+        "proposal_joint": {
+          "n": 28,
+          "score_100": 65.95798246207717,
+          "road": 5,
+          "fault_cases": 3,
+          "fault_events": 4,
+          "progress": 0.8638641596961805,
+          "no_progress": 1,
+          "ttc": 0.8214285714285714,
+          "comfort": 0.5714285714285714,
+          "callback_ms": [
+            48.07116644224152,
+            317.0578470861073
+          ],
+          "checked": 1595,
+          "warnings": 584,
+          "adopted": 65,
+          "errors": 0
+        }
+      },
+      "contrasts": {
+        "proposal_path": {
+          "delta_points": 4.460686553591524,
+          "paired_95": [
+            -4.018448938927085,
+            15.178158737745171
+          ],
+          "progress_delta": 0.0015993617088022366,
+          "rescued_road": [
+            "def93571f14557be",
+            "ea92d4e5a0d752cc"
+          ],
+          "new_road": [
+            "c4773bc7db0e53b8"
+          ],
+          "increased_fault_events": [],
+          "new_no_progress": [],
+          "wins_ties_losses": [
+            7,
+            19,
+            2
+          ],
+          "callback_limit_ms": 200.0,
+          "gates": {
+            "positive_cls": true,
+            "road_or_fault_benefit": true,
+            "no_new_road": false,
+            "no_increased_fault_events": true,
+            "no_new_no_progress": true,
+            "nondecreasing_mean_progress": true,
+            "clean": true,
+            "callback_budget": false
+          },
+          "qualifies": false
+        },
+        "proposal_speed": {
+          "delta_points": 1.2143914937803306,
+          "paired_95": [
+            -0.02923619132398319,
+            3.678374829964429
+          ],
+          "progress_delta": -0.0013564269277728327,
+          "rescued_road": [
+            "71d0b4728b745fbc"
+          ],
+          "new_road": [],
+          "increased_fault_events": [],
+          "new_no_progress": [],
+          "wins_ties_losses": [
+            1,
+            24,
+            3
+          ],
+          "callback_limit_ms": 200.0,
+          "gates": {
+            "positive_cls": true,
+            "road_or_fault_benefit": true,
+            "no_new_road": true,
+            "no_increased_fault_events": true,
+            "no_new_no_progress": true,
+            "nondecreasing_mean_progress": false,
+            "clean": true,
+            "callback_budget": false
+          },
+          "qualifies": false
+        },
+        "proposal_joint": {
+          "delta_points": 5.678135827186629,
+          "paired_95": [
+            -3.5770057838386404,
+            16.703132460126906
+          ],
+          "progress_delta": 0.0004833095665305677,
+          "rescued_road": [
+            "71d0b4728b745fbc",
+            "def93571f14557be",
+            "ea92d4e5a0d752cc"
+          ],
+          "new_road": [
+            "c4773bc7db0e53b8"
+          ],
+          "increased_fault_events": [],
+          "new_no_progress": [],
+          "wins_ties_losses": [
+            5,
+            21,
+            2
+          ],
+          "callback_limit_ms": 200.0,
+          "gates": {
+            "positive_cls": true,
+            "road_or_fault_benefit": true,
+            "no_new_road": false,
+            "no_increased_fault_events": true,
+            "no_new_no_progress": true,
+            "nondecreasing_mean_progress": true,
+            "clean": true,
+            "callback_budget": false
+          },
+          "qualifies": false
+        }
+      },
+      "common_state_shadow": {
+        "paired_command_digests": 28,
+        "active_checks": 1615,
+        "warnings": 606,
+        "availability_masks": {
+          "proposal_path+proposal_speed": 130,
+          "proposal_path": 73,
+          "none": 324,
+          "proposal_joint+proposal_path+proposal_speed": 36,
+          "proposal_joint+proposal_path": 36,
+          "proposal_speed": 5,
+          "proposal_joint+proposal_speed": 2
+        },
+        "families": {
+          "proposal_path": {
+            "windows": 606,
+            "attempted": 2424,
+            "missing_corridor": 0,
+            "solved": 2349,
+            "road_rejects": 1598,
+            "traffic_rejects": 310,
+            "step_rejects": 959,
+            "progress_rejects": 16,
+            "available_candidates": 553,
+            "available_windows": 275,
+            "recommended_windows": 208
+          },
+          "proposal_speed": {
+            "windows": 606,
+            "attempted": 2424,
+            "missing_corridor": 0,
+            "solved": 2424,
+            "road_rejects": 1485,
+            "traffic_rejects": 323,
+            "step_rejects": 980,
+            "progress_rejects": 1490,
+            "available_candidates": 256,
+            "available_windows": 173,
+            "recommended_windows": 16
+          },
+          "proposal_joint": {
+            "windows": 606,
+            "attempted": 2424,
+            "missing_corridor": 0,
+            "solved": 2350,
+            "road_rejects": 1560,
+            "traffic_rejects": 306,
+            "step_rejects": 959,
+            "progress_rejects": 1879,
+            "available_candidates": 110,
+            "available_windows": 74,
+            "recommended_windows": 61
+          }
+        },
+        "overlapping_rejection_counts": true
+      },
+      "cases": {
+        "0137e7d50001568a": {
+          "type": "changing_lane",
+          "drive": "2021.09.27.03.45.53_veh-49",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 86.91357210668616,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 0.0
+          }
+        },
+        "1a7bcce7d7015161": {
+          "type": "starting_left_turn",
+          "drive": "2021.10.08.05.41.56_veh-50",
+          "scores_100": {
+            "control": 98.91054808829993,
+            "pdm": 100.0,
+            "proposal_shadow": 98.91054808829993,
+            "proposal_path": 98.92305275405661,
+            "proposal_speed": 98.81653497069269,
+            "proposal_joint": 98.75103300497456
+          }
+        },
+        "1b123600922354f5": {
+          "type": "high_lateral_acceleration",
+          "drive": "2021.09.28.08.27.17_veh-52",
+          "scores_100": {
+            "control": 77.56725247926737,
+            "pdm": 99.45907493444224,
+            "proposal_shadow": 77.56725247926737,
+            "proposal_path": 77.57135249650928,
+            "proposal_speed": 77.56725247926737,
+            "proposal_joint": 77.56725247926737
+          }
+        },
+        "32e5cbbb160a5a2c": {
+          "type": "changing_lane",
+          "drive": "2021.09.20.06.01.40_veh-51",
+          "scores_100": {
+            "control": 84.40921612482987,
+            "pdm": 100.0,
+            "proposal_shadow": 84.40921612482987,
+            "proposal_path": 84.3533356664972,
+            "proposal_speed": 84.40921612482987,
+            "proposal_joint": 84.40921612482987
+          }
+        },
+        "34e7641e5d5455a8": {
+          "type": "waiting_for_pedestrian_to_cross",
+          "drive": "2021.09.06.07.45.37_veh-53",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 100.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 0.0
+          }
+        },
+        "3790f298baf9523c": {
+          "type": "starting_left_turn",
+          "drive": "2021.09.30.02.45.10_veh-50",
+          "scores_100": {
+            "control": 87.5,
+            "pdm": 100.0,
+            "proposal_shadow": 87.5,
+            "proposal_path": 87.5,
+            "proposal_speed": 87.5,
+            "proposal_joint": 87.5
+          }
+        },
+        "3d4c6a9b77a156c0": {
+          "type": "starting_straight_traffic_light_intersection_traversal",
+          "drive": "2021.08.27.03.25.14_veh-51",
+          "scores_100": {
+            "control": 96.20735481129333,
+            "pdm": 100.0,
+            "proposal_shadow": 96.20735481129333,
+            "proposal_path": 96.20735481129333,
+            "proposal_speed": 96.20735481129333,
+            "proposal_joint": 96.20735481129333
+          }
+        },
+        "51fe2990601155d1": {
+          "type": "near_multiple_vehicles",
+          "drive": "2021.09.14.06.39.45_veh-51",
+          "scores_100": {
+            "control": 68.75,
+            "pdm": 100.0,
+            "proposal_shadow": 68.75,
+            "proposal_path": 68.75,
+            "proposal_speed": 68.75,
+            "proposal_joint": 68.75
+          }
+        },
+        "581dd9b417195263": {
+          "type": "waiting_for_pedestrian_to_cross",
+          "drive": "2021.10.11.07.47.13_veh-50",
+          "scores_100": {
+            "control": 87.5,
+            "pdm": 100.0,
+            "proposal_shadow": 87.5,
+            "proposal_path": 87.5,
+            "proposal_speed": 87.5,
+            "proposal_joint": 87.5
+          }
+        },
+        "5931cc88812c5b86": {
+          "type": "near_multiple_vehicles",
+          "drive": "2021.10.04.03.30.52_veh-49",
+          "scores_100": {
+            "control": 100.0,
+            "pdm": 100.0,
+            "proposal_shadow": 100.0,
+            "proposal_path": 100.0,
+            "proposal_speed": 100.0,
+            "proposal_joint": 100.0
+          }
+        },
+        "59e80648903f5fe9": {
+          "type": "waiting_for_pedestrian_to_cross",
+          "drive": "2021.09.29.01.46.47_veh-49",
+          "scores_100": {
+            "control": 87.5,
+            "pdm": 100.0,
+            "proposal_shadow": 87.5,
+            "proposal_path": 87.5,
+            "proposal_speed": 87.5,
+            "proposal_joint": 87.5
+          }
+        },
+        "674419536a0c53ae": {
+          "type": "waiting_for_pedestrian_to_cross",
+          "drive": "2021.09.29.08.40.49_veh-50",
+          "scores_100": {
+            "control": 78.63564158274913,
+            "pdm": 94.38983271576147,
+            "proposal_shadow": 78.63564158274913,
+            "proposal_path": 78.63564158274913,
+            "proposal_speed": 78.63564158274913,
+            "proposal_joint": 78.63564158274913
+          }
+        },
+        "6ae962c6c37e5558": {
+          "type": "changing_lane",
+          "drive": "2021.09.25.03.29.48_veh-49",
+          "scores_100": {
+            "control": 100.0,
+            "pdm": 100.0,
+            "proposal_shadow": 100.0,
+            "proposal_path": 100.0,
+            "proposal_speed": 100.0,
+            "proposal_joint": 100.0
+          }
+        },
+        "6cc1e77ea0445607": {
+          "type": "starting_right_turn",
+          "drive": "2021.09.06.02.21.00_veh-51",
+          "scores_100": {
+            "control": 96.34666217229201,
+            "pdm": 100.0,
+            "proposal_shadow": 96.34666217229201,
+            "proposal_path": 96.34666217229201,
+            "proposal_speed": 96.34666217229201,
+            "proposal_joint": 96.34666217229201
+          }
+        },
+        "6fc00ab90a925543": {
+          "type": "changing_lane",
+          "drive": "2021.09.27.04.05.07_veh-50",
+          "scores_100": {
+            "control": 98.75158582953209,
+            "pdm": 99.71244605132239,
+            "proposal_shadow": 98.75158582953209,
+            "proposal_path": 98.7629477358649,
+            "proposal_speed": 98.71509418614335,
+            "proposal_joint": 98.75697383958557
+          }
+        },
+        "71d0b4728b745fbc": {
+          "type": "near_multiple_vehicles",
+          "drive": "2021.09.02.07.06.50_veh-53",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 100.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 34.375,
+            "proposal_joint": 34.375
+          }
+        },
+        "81c5c0c7cadf5704": {
+          "type": "high_lateral_acceleration",
+          "drive": "2021.09.27.08.03.54_veh-52",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 0.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 0.0
+          }
+        },
+        "85d5b3713e735df6": {
+          "type": "starting_left_turn",
+          "drive": "2021.09.28.04.07.40_veh-50",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 100.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 0.0
+          }
+        },
+        "8eabbbe4e9bf5e23": {
+          "type": "starting_straight_traffic_light_intersection_traversal",
+          "drive": "2021.09.29.08.14.53_veh-53",
+          "scores_100": {
+            "control": 100.0,
+            "pdm": 99.40509092030032,
+            "proposal_shadow": 100.0,
+            "proposal_path": 100.0,
+            "proposal_speed": 100.0,
+            "proposal_joint": 100.0
+          }
+        },
+        "b3a648226480551d": {
+          "type": "high_lateral_acceleration",
+          "drive": "2021.09.07.06.21.22_veh-51",
+          "scores_100": {
+            "control": 93.91981352113719,
+            "pdm": 100.0,
+            "proposal_shadow": 93.91981352113719,
+            "proposal_path": 93.97392596536716,
+            "proposal_speed": 93.67828010798243,
+            "proposal_joint": 93.92226579730836
+          }
+        },
+        "bec7f30462065ff5": {
+          "type": "starting_straight_traffic_light_intersection_traversal",
+          "drive": "2021.09.06.01.44.26_veh-51",
+          "scores_100": {
+            "control": 84.77812204008121,
+            "pdm": 100.0,
+            "proposal_shadow": 84.77812204008121,
+            "proposal_path": 84.77812204008121,
+            "proposal_speed": 84.77812204008121,
+            "proposal_joint": 84.77812204008121
+          }
+        },
+        "c4773bc7db0e53b8": {
+          "type": "starting_left_turn",
+          "drive": "2021.09.29.03.22.12_veh-53",
+          "scores_100": {
+            "control": 56.25,
+            "pdm": 100.0,
+            "proposal_shadow": 56.25,
+            "proposal_path": 0.0,
+            "proposal_speed": 56.25,
+            "proposal_joint": 0.0
+          }
+        },
+        "d0585ba391c7500b": {
+          "type": "starting_right_turn",
+          "drive": "2021.09.29.03.38.25_veh-50",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 44.226285126440445,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 0.0
+          }
+        },
+        "def93571f14557be": {
+          "type": "starting_right_turn",
+          "drive": "2021.09.27.01.02.20_veh-50",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 100.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 100.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 100.0
+          }
+        },
+        "e5d93217f81b53c9": {
+          "type": "starting_straight_traffic_light_intersection_traversal",
+          "drive": "2021.09.29.06.46.09_veh-53",
+          "scores_100": {
+            "control": 100.0,
+            "pdm": 100.0,
+            "proposal_shadow": 100.0,
+            "proposal_path": 100.0,
+            "proposal_speed": 100.0,
+            "proposal_joint": 100.0
+          }
+        },
+        "ea92d4e5a0d752cc": {
+          "type": "starting_right_turn",
+          "drive": "2021.09.29.00.31.17_veh-49",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 68.35733748131796,
+            "proposal_shadow": 0.0,
+            "proposal_path": 81.09086154164767,
+            "proposal_speed": 0.0,
+            "proposal_joint": 81.0144779583263
+          }
+        },
+        "ed33f3fbb95d5d42": {
+          "type": "high_lateral_acceleration",
+          "drive": "2021.10.08.03.32.58_veh-51",
+          "scores_100": {
+            "control": 90.80950912745287,
+            "pdm": 100.0,
+            "proposal_shadow": 90.80950912745287,
+            "proposal_path": 90.84167251113915,
+            "proposal_speed": 90.80950912745287,
+            "proposal_joint": 90.80950912745287
+          }
+        },
+        "f57cf6d1f75f5c20": {
+          "type": "near_multiple_vehicles",
+          "drive": "2021.09.03.08.13.30_veh-53",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 0.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 0.0
+          }
+        }
+      }
+    },
+    "r": {
+      "arms": {
+        "control": {
+          "n": 28,
+          "score_100": 60.3292456967741,
+          "road": 9,
+          "fault_cases": 3,
+          "fault_events": 3,
+          "progress": 0.8737153826087765,
+          "no_progress": 0,
+          "ttc": 0.8571428571428571,
+          "comfort": 0.6071428571428571,
+          "callback_ms": [
+            4.4192500645294785,
+            142.98798280069585
+          ],
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "errors": 0
+        },
+        "pdm": {
+          "n": 28,
+          "score_100": 89.16351694886083,
+          "road": 0,
+          "fault_cases": 0,
+          "fault_events": 0,
+          "progress": 0.9232946037605736,
+          "no_progress": 1,
+          "ttc": 0.8928571428571429,
+          "comfort": 0.9642857142857143,
+          "callback_ms": null,
+          "checked": 0,
+          "warnings": 0,
+          "adopted": 0,
+          "errors": 0
+        },
+        "proposal_shadow": {
+          "n": 28,
+          "score_100": 60.3292456967741,
+          "road": 9,
+          "fault_cases": 3,
+          "fault_events": 3,
+          "progress": 0.8737153826087765,
+          "no_progress": 0,
+          "ttc": 0.8571428571428571,
+          "comfort": 0.6071428571428571,
+          "callback_ms": [
+            46.87183297937736,
+            664.3390443397219
+          ],
+          "checked": 1651,
+          "warnings": 574,
+          "adopted": 0,
+          "errors": 0
+        },
+        "proposal_path": {
+          "n": 28,
+          "score_100": 72.0070477365774,
+          "road": 6,
+          "fault_cases": 2,
+          "fault_events": 2,
+          "progress": 0.8659654409964631,
+          "no_progress": 1,
+          "ttc": 0.9285714285714286,
+          "comfort": 0.6071428571428571,
+          "callback_ms": [
+            47.079708019737154,
+            315.05113035324024
+          ],
+          "checked": 1674,
+          "warnings": 369,
+          "adopted": 193,
+          "errors": 0
+        },
+        "proposal_speed": {
+          "n": 28,
+          "score_100": 61.55671062728899,
+          "road": 8,
+          "fault_cases": 3,
+          "fault_events": 3,
+          "progress": 0.8728054341817387,
+          "no_progress": 0,
+          "ttc": 0.8571428571428571,
+          "comfort": 0.6071428571428571,
+          "callback_ms": [
+            47.03272954793647,
+            320.225055599585
+          ],
+          "checked": 1653,
+          "warnings": 572,
+          "adopted": 14,
+          "errors": 0
+        },
+        "proposal_joint": {
+          "n": 28,
+          "score_100": 71.03888725295853,
+          "road": 5,
+          "fault_cases": 1,
+          "fault_events": 1,
+          "progress": 0.8648761000485973,
+          "no_progress": 1,
+          "ttc": 0.9285714285714286,
+          "comfort": 0.6071428571428571,
+          "callback_ms": [
+            46.184291946701705,
+            308.65812580683263
+          ],
+          "checked": 1671,
+          "warnings": 567,
+          "adopted": 82,
+          "errors": 0
+        }
+      },
+      "contrasts": {
+        "proposal_path": {
+          "delta_points": 11.6778020398033,
+          "paired_95": [
+            1.1233394534955807,
+            24.52819933150535
+          ],
+          "progress_delta": -0.007749941612313351,
+          "rescued_road": [
+            "1a7bcce7d7015161",
+            "6fc00ab90a925543",
+            "def93571f14557be"
+          ],
+          "new_road": [],
+          "increased_fault_events": [],
+          "new_no_progress": [
+            "f57cf6d1f75f5c20"
+          ],
+          "wins_ties_losses": [
+            7,
+            20,
+            1
+          ],
+          "callback_limit_ms": 200.0,
+          "gates": {
+            "positive_cls": true,
+            "road_or_fault_benefit": true,
+            "no_new_road": true,
+            "no_increased_fault_events": true,
+            "no_new_no_progress": false,
+            "nondecreasing_mean_progress": false,
+            "clean": true,
+            "callback_budget": false
+          },
+          "qualifies": false
+        },
+        "proposal_speed": {
+          "delta_points": 1.2274649305148775,
+          "paired_95": [
+            -0.0006409227410815256,
+            3.6830357142857144
+          ],
+          "progress_delta": -0.0009099484270376847,
+          "rescued_road": [
+            "71d0b4728b745fbc"
+          ],
+          "new_road": [],
+          "increased_fault_events": [],
+          "new_no_progress": [],
+          "wins_ties_losses": [
+            1,
+            26,
+            1
+          ],
+          "callback_limit_ms": 200.0,
+          "gates": {
+            "positive_cls": true,
+            "road_or_fault_benefit": true,
+            "no_new_road": true,
+            "no_increased_fault_events": true,
+            "no_new_no_progress": true,
+            "nondecreasing_mean_progress": false,
+            "clean": true,
+            "callback_budget": false
+          },
+          "qualifies": false
+        },
+        "proposal_joint": {
+          "delta_points": 10.709641556184424,
+          "paired_95": [
+            1.1114272704701387,
+            22.539657843864887
+          ],
+          "progress_delta": -0.008839282560179094,
+          "rescued_road": [
+            "1a7bcce7d7015161",
+            "71d0b4728b745fbc",
+            "def93571f14557be",
+            "f57cf6d1f75f5c20"
+          ],
+          "new_road": [],
+          "increased_fault_events": [],
+          "new_no_progress": [
+            "f57cf6d1f75f5c20"
+          ],
+          "wins_ties_losses": [
+            5,
+            23,
+            0
+          ],
+          "callback_limit_ms": 200.0,
+          "gates": {
+            "positive_cls": true,
+            "road_or_fault_benefit": true,
+            "no_new_road": true,
+            "no_increased_fault_events": true,
+            "no_new_no_progress": false,
+            "nondecreasing_mean_progress": false,
+            "clean": true,
+            "callback_budget": false
+          },
+          "qualifies": false
+        }
+      },
+      "common_state_shadow": {
+        "paired_command_digests": 28,
+        "active_checks": 1651,
+        "warnings": 574,
+        "availability_masks": {
+          "proposal_path+proposal_speed": 105,
+          "proposal_path": 81,
+          "none": 334,
+          "proposal_joint+proposal_path+proposal_speed": 21,
+          "proposal_joint+proposal_path": 28,
+          "proposal_speed": 4,
+          "proposal_joint+proposal_speed": 1
+        },
+        "families": {
+          "proposal_path": {
+            "windows": 574,
+            "attempted": 2296,
+            "missing_corridor": 0,
+            "solved": 2252,
+            "road_rejects": 1765,
+            "traffic_rejects": 92,
+            "step_rejects": 924,
+            "progress_rejects": 4,
+            "available_candidates": 466,
+            "available_windows": 235,
+            "recommended_windows": 194
+          },
+          "proposal_speed": {
+            "windows": 574,
+            "attempted": 2296,
+            "missing_corridor": 0,
+            "solved": 2296,
+            "road_rejects": 1738,
+            "traffic_rejects": 82,
+            "step_rejects": 948,
+            "progress_rejects": 1377,
+            "available_candidates": 174,
+            "available_windows": 131,
+            "recommended_windows": 15
+          },
+          "proposal_joint": {
+            "windows": 574,
+            "attempted": 2296,
+            "missing_corridor": 0,
+            "solved": 2251,
+            "road_rejects": 1717,
+            "traffic_rejects": 72,
+            "step_rejects": 925,
+            "progress_rejects": 1750,
+            "available_candidates": 82,
+            "available_windows": 50,
+            "recommended_windows": 47
+          }
+        },
+        "overlapping_rejection_counts": true
+      },
+      "cases": {
+        "0137e7d50001568a": {
+          "type": "changing_lane",
+          "drive": "2021.09.27.03.45.53_veh-49",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 100.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 0.0
+          }
+        },
+        "1a7bcce7d7015161": {
+          "type": "starting_left_turn",
+          "drive": "2021.10.08.05.41.56_veh-50",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 100.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 100.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 100.0
+          }
+        },
+        "1b123600922354f5": {
+          "type": "high_lateral_acceleration",
+          "drive": "2021.09.28.08.27.17_veh-52",
+          "scores_100": {
+            "control": 77.56771806133362,
+            "pdm": 98.10850725937776,
+            "proposal_shadow": 77.56771806133362,
+            "proposal_path": 77.57181837095814,
+            "proposal_speed": 77.56771806133362,
+            "proposal_joint": 77.56771806133362
+          }
+        },
+        "32e5cbbb160a5a2c": {
+          "type": "changing_lane",
+          "drive": "2021.09.20.06.01.40_veh-51",
+          "scores_100": {
+            "control": 98.74306725949693,
+            "pdm": 100.0,
+            "proposal_shadow": 98.74306725949693,
+            "proposal_path": 98.67547046363781,
+            "proposal_speed": 98.74306725949693,
+            "proposal_joint": 98.74306725949693
+          }
+        },
+        "34e7641e5d5455a8": {
+          "type": "waiting_for_pedestrian_to_cross",
+          "drive": "2021.09.06.07.45.37_veh-53",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 100.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 0.0
+          }
+        },
+        "3790f298baf9523c": {
+          "type": "starting_left_turn",
+          "drive": "2021.09.30.02.45.10_veh-50",
+          "scores_100": {
+            "control": 87.5,
+            "pdm": 100.0,
+            "proposal_shadow": 87.5,
+            "proposal_path": 87.5,
+            "proposal_speed": 87.5,
+            "proposal_joint": 87.5
+          }
+        },
+        "3d4c6a9b77a156c0": {
+          "type": "starting_straight_traffic_light_intersection_traversal",
+          "drive": "2021.08.27.03.25.14_veh-51",
+          "scores_100": {
+            "control": 96.20735481129333,
+            "pdm": 100.0,
+            "proposal_shadow": 96.20735481129333,
+            "proposal_path": 96.20735481129333,
+            "proposal_speed": 96.20735481129333,
+            "proposal_joint": 96.20735481129333
+          }
+        },
+        "51fe2990601155d1": {
+          "type": "near_multiple_vehicles",
+          "drive": "2021.09.14.06.39.45_veh-51",
+          "scores_100": {
+            "control": 100.0,
+            "pdm": 100.0,
+            "proposal_shadow": 100.0,
+            "proposal_path": 100.0,
+            "proposal_speed": 100.0,
+            "proposal_joint": 100.0
+          }
+        },
+        "581dd9b417195263": {
+          "type": "waiting_for_pedestrian_to_cross",
+          "drive": "2021.10.11.07.47.13_veh-50",
+          "scores_100": {
+            "control": 87.5,
+            "pdm": 100.0,
+            "proposal_shadow": 87.5,
+            "proposal_path": 87.5,
+            "proposal_speed": 87.5,
+            "proposal_joint": 87.5
+          }
+        },
+        "5931cc88812c5b86": {
+          "type": "near_multiple_vehicles",
+          "drive": "2021.10.04.03.30.52_veh-49",
+          "scores_100": {
+            "control": 100.0,
+            "pdm": 100.0,
+            "proposal_shadow": 100.0,
+            "proposal_path": 100.0,
+            "proposal_speed": 100.0,
+            "proposal_joint": 100.0
+          }
+        },
+        "59e80648903f5fe9": {
+          "type": "waiting_for_pedestrian_to_cross",
+          "drive": "2021.09.29.01.46.47_veh-49",
+          "scores_100": {
+            "control": 87.5,
+            "pdm": 100.0,
+            "proposal_shadow": 87.5,
+            "proposal_path": 87.5,
+            "proposal_speed": 87.5,
+            "proposal_joint": 87.5
+          }
+        },
+        "674419536a0c53ae": {
+          "type": "waiting_for_pedestrian_to_cross",
+          "drive": "2021.09.29.08.40.49_veh-50",
+          "scores_100": {
+            "control": 78.63564158274913,
+            "pdm": 89.96088934664168,
+            "proposal_shadow": 78.63564158274913,
+            "proposal_path": 78.63564158274913,
+            "proposal_speed": 78.63564158274913,
+            "proposal_joint": 78.63564158274913
+          }
+        },
+        "6ae962c6c37e5558": {
+          "type": "changing_lane",
+          "drive": "2021.09.25.03.29.48_veh-49",
+          "scores_100": {
+            "control": 100.0,
+            "pdm": 100.0,
+            "proposal_shadow": 100.0,
+            "proposal_path": 100.0,
+            "proposal_speed": 100.0,
+            "proposal_joint": 100.0
+          }
+        },
+        "6cc1e77ea0445607": {
+          "type": "starting_right_turn",
+          "drive": "2021.09.06.02.21.00_veh-51",
+          "scores_100": {
+            "control": 96.34666217229201,
+            "pdm": 100.0,
+            "proposal_shadow": 96.34666217229201,
+            "proposal_path": 96.34666217229201,
+            "proposal_speed": 96.34666217229201,
+            "proposal_joint": 96.34666217229201
+          }
+        },
+        "6fc00ab90a925543": {
+          "type": "changing_lane",
+          "drive": "2021.09.27.04.05.07_veh-50",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 99.19235084917908,
+            "proposal_shadow": 0.0,
+            "proposal_path": 95.56457568669798,
+            "proposal_speed": 0.0,
+            "proposal_joint": 0.0
+          }
+        },
+        "71d0b4728b745fbc": {
+          "type": "near_multiple_vehicles",
+          "drive": "2021.09.02.07.06.50_veh-53",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 100.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 34.375,
+            "proposal_joint": 68.75
+          }
+        },
+        "81c5c0c7cadf5704": {
+          "type": "high_lateral_acceleration",
+          "drive": "2021.09.27.08.03.54_veh-52",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 0.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 0.0
+          }
+        },
+        "85d5b3713e735df6": {
+          "type": "starting_left_turn",
+          "drive": "2021.09.28.04.07.40_veh-50",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 100.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 0.0
+          }
+        },
+        "8eabbbe4e9bf5e23": {
+          "type": "starting_straight_traffic_light_intersection_traversal",
+          "drive": "2021.09.29.08.14.53_veh-53",
+          "scores_100": {
+            "control": 100.0,
+            "pdm": 99.40509092030032,
+            "proposal_shadow": 100.0,
+            "proposal_path": 100.0,
+            "proposal_speed": 100.0,
+            "proposal_joint": 100.0
+          }
+        },
+        "b3a648226480551d": {
+          "type": "high_lateral_acceleration",
+          "drive": "2021.09.07.06.21.22_veh-51",
+          "scores_100": {
+            "control": 92.69232880124898,
+            "pdm": 95.5726088460403,
+            "proposal_shadow": 92.69232880124898,
+            "proposal_path": 92.72375374819165,
+            "proposal_speed": 92.69232880124898,
+            "proposal_joint": 92.70187274619603
+          }
+        },
+        "bec7f30462065ff5": {
+          "type": "starting_straight_traffic_light_intersection_traversal",
+          "drive": "2021.09.06.01.44.26_veh-51",
+          "scores_100": {
+            "control": 84.77812204008121,
+            "pdm": 100.0,
+            "proposal_shadow": 84.77812204008121,
+            "proposal_path": 84.77812204008121,
+            "proposal_speed": 84.77812204008121,
+            "proposal_joint": 84.77812204008121
+          }
+        },
+        "c4773bc7db0e53b8": {
+          "type": "starting_left_turn",
+          "drive": "2021.09.29.03.22.12_veh-53",
+          "scores_100": {
+            "control": 87.5,
+            "pdm": 100.0,
+            "proposal_shadow": 87.5,
+            "proposal_path": 87.5,
+            "proposal_speed": 87.5,
+            "proposal_joint": 87.5
+          }
+        },
+        "d0585ba391c7500b": {
+          "type": "starting_right_turn",
+          "drive": "2021.09.29.03.38.25_veh-50",
+          "scores_100": {
+            "control": 75.30039333558811,
+            "pdm": 45.77166301165476,
+            "proposal_shadow": 75.30039333558811,
+            "proposal_path": 75.30039333558811,
+            "proposal_speed": 75.30039333558811,
+            "proposal_joint": 75.30039333558811
+          }
+        },
+        "def93571f14557be": {
+          "type": "starting_right_turn",
+          "drive": "2021.09.27.01.02.20_veh-50",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 100.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 100.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 100.0
+          }
+        },
+        "e5d93217f81b53c9": {
+          "type": "starting_straight_traffic_light_intersection_traversal",
+          "drive": "2021.09.29.06.46.09_veh-53",
+          "scores_100": {
+            "control": 100.0,
+            "pdm": 100.0,
+            "proposal_shadow": 100.0,
+            "proposal_path": 100.0,
+            "proposal_speed": 100.0,
+            "proposal_joint": 100.0
+          }
+        },
+        "ea92d4e5a0d752cc": {
+          "type": "starting_right_turn",
+          "drive": "2021.09.29.00.31.17_veh-49",
+          "scores_100": {
+            "control": 48.138082318138956,
+            "pdm": 68.56736433490941,
+            "proposal_shadow": 48.138082318138956,
+            "proposal_path": 79.55187190153899,
+            "proposal_speed": 48.13210037255553,
+            "proposal_joint": 79.24850194635579
+          }
+        },
+        "ed33f3fbb95d5d42": {
+          "type": "high_lateral_acceleration",
+          "drive": "2021.10.08.03.32.58_veh-51",
+          "scores_100": {
+            "control": 90.80950912745287,
+            "pdm": 100.0,
+            "proposal_shadow": 90.80950912745287,
+            "proposal_path": 90.84167251113915,
+            "proposal_speed": 90.80950912745287,
+            "proposal_joint": 90.80950912745287
+          }
+        },
+        "f57cf6d1f75f5c20": {
+          "type": "near_multiple_vehicles",
+          "drive": "2021.09.03.08.13.30_veh-53",
+          "scores_100": {
+            "control": 0.0,
+            "pdm": 0.0,
+            "proposal_shadow": 0.0,
+            "proposal_path": 0.0,
+            "proposal_speed": 0.0,
+            "proposal_joint": 0.0
+          }
+        }
+      }
+    }
+  },
+  "winner": null,
+  "decision": "keep_default_reserve_locked"
+}

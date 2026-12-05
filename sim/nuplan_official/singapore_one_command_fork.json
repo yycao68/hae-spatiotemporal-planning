@@ -1,0 +1,774 @@
+{
+  "archive": "hae-command-fork-20261202.M9bCSu9L",
+  "manifest_sha256": "555d6af8e1d0073103ad54224fe92ffe3a9c0f225dec19417e8219036726eaaa",
+  "source_sha256": "b61e45850cbdbe1c4bd014247087e82bdba381a893e991d898cce9c90111b0e9",
+  "analysis_sha256": "d65941a8b9388350958e8cf5a8629b948f337207a80bc20f2cac5e9629f67846",
+  "geometry_engine": {
+    "shapely": "2.0.7",
+    "geos": "3.11.4"
+  },
+  "base_sha256": "89a771ca61f61d78bf49b6a3c18f1b7f14e44edeab84d4df11ea3bd7709626f6",
+  "approach_sha256": "49a2016e81cb0e66179f7be033c1b3c4c108034b11a76beba79c406d0ecc15ee",
+  "cohort_sha256": "cab5eef1b372cf17122d7c929a2ef28ce02d6965a4f1ab9a4e1aac8a00b2a6fd",
+  "scope": "One post-hoc Singapore development drive, not Val14, reserve or evidence of population performance.",
+  "design": "One full-speed, -0.35 m slot only at the offset probe winner. Both arms prewarm the private weight-8 QP; only fork substitutes the slot, subject to all live guards and original ranking. Use the original release_guarded planner at every subsequent replan, including emergencies.",
+  "endpoints": "Realized station advance on the shared issue-time reference at next replan, +1 s, +2 s, and scenario end; post-issue road coverage and full-scenario official CLS, road, fault, TTC, progress, comfort, speed, direction. No inference from two traffic modes on one drive.",
+  "token": "7e9e1321a084570a",
+  "log": "2021.09.07.07.33.30_veh-49_01976_02052",
+  "scenario_type": "high_lateral_acceleration",
+  "unique_drives": 1,
+  "scored_simulations": 4,
+  "interpretation": "Descriptive intervention on a selected development case. Station advance (metres) on the shared issue-time center reference differs from whole-scenario official normalized expert-route progress. No default, reserve or Val14 decision follows.",
+  "modes": {
+    "nr": {
+      "arms": {
+        "sham": {
+          "metrics": {
+            "score": 0.9994742448159919,
+            "road": 1.0,
+            "progress": 0.998317583411174,
+            "making": 1.0,
+            "ttc": 1.0,
+            "comfort": 1.0,
+            "speed": 1.0,
+            "direction": 1.0,
+            "faults": 0
+          },
+          "score_100": 99.94742448159919,
+          "history_sha256": "a80f9365f93c335bf986240c7e48bb30ab7f6ed05984b1dbe79755c396b4f2f5",
+          "issue": {
+            "absolute_us": 1631002091999715,
+            "index": 14,
+            "slot": [
+              0.8,
+              -0.35
+            ],
+            "reference_key": "6a33623430b9d685fbfffdaaa502efde866804e2d943ba9ecb0b4916cfa8e114",
+            "forecast_progress_m": 16.382560524220885,
+            "entry_key": "a712f1d84cca96557792df1fc815eda4b43126f04f0e3ad466caf1da853e0255"
+          },
+          "external_substitutions": 0,
+          "frames": 149,
+          "next_replan_us": 200092,
+          "next_ordinary_choice": {
+            "kind": "proposal",
+            "fraction": 1.0,
+            "offset_m": -0.35,
+            "brake": null
+          },
+          "later_adoptions": 17,
+          "motion": {
+            "next_replan": {
+              "elapsed_us": 200092,
+              "route_advance_m": 1.7354156063025492,
+              "center_travel_m": 1.7471045099742444
+            },
+            "one_second": {
+              "elapsed_us": 1000000,
+              "route_advance_m": 8.539890720452815,
+              "center_travel_m": 8.62182427137589
+            },
+            "two_seconds": {
+              "elapsed_us": 2000000,
+              "route_advance_m": 17.48435779446679,
+              "center_travel_m": 17.5970609838392
+            },
+            "scenario_end": {
+              "elapsed_us": 13400735,
+              "route_advance_m": 150.43070774735264,
+              "center_travel_m": 150.582375134245
+            }
+          },
+          "road_first_2s": {
+            "map_tile": [
+              5719,
+              2236
+            ],
+            "forecast_padded_clearance": {
+              "min_m": 0.05636970827238756,
+              "interval_us": [
+                1000000,
+                1100000
+              ]
+            },
+            "realized": {
+              "guard_failure_ends_us": [],
+              "outside_padded_areas_m2": [],
+              "positive_area_ends_us": [],
+              "snapped_outside_areas_m2": [],
+              "snapped_positive_area_ends_us": [],
+              "physical_hull_failure_ends_us": [],
+              "outside_physical_hull_areas_m2": [],
+              "physical_positive_area_ends_us": [],
+              "physical_box_failure_us": [],
+              "total_padding_m": 0.1805182910169102,
+              "first": null,
+              "padded_clearance": {
+                "min_m": 0.00044632117504315235,
+                "interval_us": [
+                  1000555,
+                  1100588
+                ]
+              }
+            },
+            "unpadded_physical_hull": {
+              "covered": true,
+              "failed_interval_ends_us": [],
+              "min_clearance_m": 0.2035801687289177,
+              "closest_interval_us": [
+                1000555,
+                1100588
+              ]
+            },
+            "padded_grid_sensitivity": {
+              "one_micrometre": {
+                "covered": true,
+                "failed_interval_ends_us": [],
+                "min_clearance_m": 0.0004467873214322205,
+                "closest_interval_us": [
+                  1000555,
+                  1100588
+                ]
+              },
+              "one_millimetre": {
+                "covered": false,
+                "failed_interval_ends_us": [
+                  1100588
+                ],
+                "min_clearance_m": null,
+                "closest_interval_us": null
+              }
+            }
+          },
+          "official_expert_route": {
+            "ego_m": 134.2101632029619,
+            "expert_m": 134.43634113342583,
+            "normalized": 0.998317583411174
+          },
+          "official_corner_outside_frames": 0,
+          "sham_matches_archived": true
+        },
+        "fork": {
+          "metrics": {
+            "score": 0.9997724979068292,
+            "road": 1.0,
+            "progress": 0.9992719933018536,
+            "making": 1.0,
+            "ttc": 1.0,
+            "comfort": 1.0,
+            "speed": 1.0,
+            "direction": 1.0,
+            "faults": 0
+          },
+          "score_100": 99.97724979068292,
+          "history_sha256": "7514dfd6fda7da083a4cde923859f53a4395620ac9bb689047fea6c640050841",
+          "issue": {
+            "absolute_us": 1631002091999715,
+            "index": 14,
+            "slot": [
+              1.0,
+              -0.35
+            ],
+            "reference_key": "6a33623430b9d685fbfffdaaa502efde866804e2d943ba9ecb0b4916cfa8e114",
+            "forecast_progress_m": 18.131431075874147,
+            "entry_key": "a712f1d84cca96557792df1fc815eda4b43126f04f0e3ad466caf1da853e0255"
+          },
+          "external_substitutions": 1,
+          "frames": 149,
+          "next_replan_us": 200092,
+          "next_ordinary_choice": {
+            "kind": "proposal",
+            "fraction": 1.0,
+            "offset_m": -0.35,
+            "brake": null
+          },
+          "later_adoptions": 21,
+          "motion": {
+            "next_replan": {
+              "elapsed_us": 200092,
+              "route_advance_m": 1.7396910682499094,
+              "center_travel_m": 1.7513860025212304
+            },
+            "one_second": {
+              "elapsed_us": 1000000,
+              "route_advance_m": 8.708346370823318,
+              "center_travel_m": 8.791021386375895
+            },
+            "two_seconds": {
+              "elapsed_us": 2000000,
+              "route_advance_m": 17.835511395013842,
+              "center_travel_m": 17.953739897615694
+            },
+            "scenario_end": {
+              "elapsed_us": 13400735,
+              "route_advance_m": 150.38655785575745,
+              "center_travel_m": 150.54434988306198
+            }
+          },
+          "road_first_2s": {
+            "map_tile": [
+              5719,
+              2236
+            ],
+            "forecast_padded_clearance": {
+              "min_m": 0.007987072831849419,
+              "interval_us": [
+                1000000,
+                1100000
+              ]
+            },
+            "realized": {
+              "guard_failure_ends_us": [],
+              "outside_padded_areas_m2": [],
+              "positive_area_ends_us": [],
+              "snapped_outside_areas_m2": [],
+              "snapped_positive_area_ends_us": [],
+              "physical_hull_failure_ends_us": [],
+              "outside_physical_hull_areas_m2": [],
+              "physical_positive_area_ends_us": [],
+              "physical_box_failure_us": [],
+              "total_padding_m": 0.18054104513661126,
+              "first": null,
+              "padded_clearance": {
+                "min_m": 8.325426092772303e-05,
+                "interval_us": [
+                  1000555,
+                  1100588
+                ]
+              }
+            },
+            "unpadded_physical_hull": {
+              "covered": true,
+              "failed_interval_ends_us": [],
+              "min_clearance_m": 0.2048634898111384,
+              "closest_interval_us": [
+                1000555,
+                1100588
+              ]
+            },
+            "padded_grid_sensitivity": {
+              "one_micrometre": {
+                "covered": true,
+                "failed_interval_ends_us": [],
+                "min_clearance_m": 8.339548719935535e-05,
+                "closest_interval_us": [
+                  1000555,
+                  1100588
+                ]
+              },
+              "one_millimetre": {
+                "covered": false,
+                "failed_interval_ends_us": [
+                  1100588
+                ],
+                "min_clearance_m": null,
+                "closest_interval_us": null
+              }
+            }
+          },
+          "official_expert_route": {
+            "ego_m": 134.3384705766064,
+            "expert_m": 134.43634113342583,
+            "normalized": 0.9992719933018536
+          },
+          "official_corner_outside_frames": 0,
+          "sham_matches_archived": null
+        }
+      },
+      "frame": 14,
+      "prefix_max_error": 0.0,
+      "issued_tick": {
+        "tick_us": 100046,
+        "entry_difference": {
+          "position_m": 0.0,
+          "heading_rad": 0.0,
+          "velocity_mps": 0.0,
+          "acceleration_mps2": 0.0,
+          "steering_rad": 0.0,
+          "steering_rate_radps": 0.0,
+          "yaw_rate_radps": 0.0,
+          "yaw_accel_radps2": 0.0
+        },
+        "own_errors": [
+          {
+            "position_m": 0.0,
+            "heading_rad": 0.0,
+            "velocity_mps": 0.0,
+            "acceleration_mps2": 0.0,
+            "steering_rad": 0.0,
+            "steering_rate_radps": 0.0,
+            "yaw_rate_radps": 0.0,
+            "yaw_accel_radps2": 0.0
+          },
+          {
+            "position_m": 0.0,
+            "heading_rad": 0.0,
+            "velocity_mps": 0.0,
+            "acceleration_mps2": 0.0,
+            "steering_rad": 0.0,
+            "steering_rate_radps": 0.0,
+            "yaw_rate_radps": 0.0,
+            "yaw_accel_radps2": 0.0
+          }
+        ],
+        "cells": [
+          [
+            {
+              "request_mps2": -0.9448079470424099,
+              "steering_request_radps": -0.061733704078804366,
+              "delivered_mps2": -1.0152068732604564,
+              "next_speed_mps": 8.67432600106218
+            },
+            {
+              "request_mps2": 0.33886204436056716,
+              "steering_request_radps": -0.060111439075198524,
+              "delivered_mps2": -0.5871856766442636,
+              "next_speed_mps": 8.717147809698844
+            }
+          ],
+          [
+            {
+              "request_mps2": -0.9448079470424099,
+              "steering_request_radps": -0.061733704078804366,
+              "delivered_mps2": -1.0152068732604564,
+              "next_speed_mps": 8.67432600106218
+            },
+            {
+              "request_mps2": 0.33886204436056716,
+              "steering_request_radps": -0.060111439075198524,
+              "delivered_mps2": -0.5871856766442636,
+              "next_speed_mps": 8.717147809698844
+            }
+          ]
+        ],
+        "effects": {
+          "request_mps2": {
+            "own_delta": 1.283669991402977,
+            "command": 1.283669991402977,
+            "state": 0.0
+          },
+          "steering_request_radps": {
+            "own_delta": 0.0016222650036058425,
+            "command": 0.0016222650036058425,
+            "state": 0.0
+          },
+          "delivered_mps2": {
+            "own_delta": 0.42802119661619287,
+            "command": 0.42802119661619287,
+            "state": 0.0
+          },
+          "next_speed_mps": {
+            "own_delta": 0.042821808636663405,
+            "command": 0.042821808636663405,
+            "state": 0.0
+          }
+        }
+      },
+      "traffic_change": {
+        "first_difference_after_issue_us": null,
+        "different_frames": 0,
+        "max_paired_position_difference_m": 0.0
+      },
+      "delta": {
+        "forecast_advance_m": 1.7488705516532619,
+        "motion": {
+          "next_replan": {
+            "route_advance_m": 0.004275461947360171,
+            "center_travel_m": 0.004281492546986065
+          },
+          "one_second": {
+            "route_advance_m": 0.16845565037050214,
+            "center_travel_m": 0.16919711500000467
+          },
+          "two_seconds": {
+            "route_advance_m": 0.3511536005470539,
+            "center_travel_m": 0.35667891377649497
+          },
+          "scenario_end": {
+            "route_advance_m": -0.04414989159519678,
+            "center_travel_m": -0.03802525118302924
+          }
+        },
+        "realized_fraction_of_forecast": 0.20078878920746734,
+        "official_ego_expert_route_m": 0.1283073736445033,
+        "score_points": 0.029825309083733487,
+        "official_normalized_progress": 0.0009544098906795195
+      }
+    },
+    "r": {
+      "arms": {
+        "sham": {
+          "metrics": {
+            "score": 1.0,
+            "road": 1.0,
+            "progress": 1.0,
+            "making": 1.0,
+            "ttc": 1.0,
+            "comfort": 1.0,
+            "speed": 1.0,
+            "direction": 1.0,
+            "faults": 0
+          },
+          "score_100": 100.0,
+          "history_sha256": "b68dc465a7a4117506230abc99ebccbf2e1e7cf0a579b997c45ac4d2168f0d55",
+          "issue": {
+            "absolute_us": 1631002091999715,
+            "index": 14,
+            "slot": [
+              0.8,
+              -0.35
+            ],
+            "reference_key": "6a33623430b9d685fbfffdaaa502efde866804e2d943ba9ecb0b4916cfa8e114",
+            "forecast_progress_m": 16.382560524220885,
+            "entry_key": "a712f1d84cca96557792df1fc815eda4b43126f04f0e3ad466caf1da853e0255"
+          },
+          "external_substitutions": 0,
+          "frames": 149,
+          "next_replan_us": 200092,
+          "next_ordinary_choice": {
+            "kind": "proposal",
+            "fraction": 1.0,
+            "offset_m": -0.35,
+            "brake": null
+          },
+          "later_adoptions": 17,
+          "motion": {
+            "next_replan": {
+              "elapsed_us": 200092,
+              "route_advance_m": 1.7354156063025492,
+              "center_travel_m": 1.7471045099742444
+            },
+            "one_second": {
+              "elapsed_us": 1000000,
+              "route_advance_m": 8.539890720452815,
+              "center_travel_m": 8.62182427137589
+            },
+            "two_seconds": {
+              "elapsed_us": 2000000,
+              "route_advance_m": 17.48435779446679,
+              "center_travel_m": 17.5970609838392
+            },
+            "scenario_end": {
+              "elapsed_us": 13400735,
+              "route_advance_m": 153.11003141107795,
+              "center_travel_m": 153.2786342344259
+            }
+          },
+          "road_first_2s": {
+            "map_tile": [
+              5719,
+              2236
+            ],
+            "forecast_padded_clearance": {
+              "min_m": 0.05636970827238756,
+              "interval_us": [
+                1000000,
+                1100000
+              ]
+            },
+            "realized": {
+              "guard_failure_ends_us": [],
+              "outside_padded_areas_m2": [],
+              "positive_area_ends_us": [],
+              "snapped_outside_areas_m2": [],
+              "snapped_positive_area_ends_us": [],
+              "physical_hull_failure_ends_us": [],
+              "outside_physical_hull_areas_m2": [],
+              "physical_positive_area_ends_us": [],
+              "physical_box_failure_us": [],
+              "total_padding_m": 0.1805182910169102,
+              "first": null,
+              "padded_clearance": {
+                "min_m": 0.00044632117504315235,
+                "interval_us": [
+                  1000555,
+                  1100588
+                ]
+              }
+            },
+            "unpadded_physical_hull": {
+              "covered": true,
+              "failed_interval_ends_us": [],
+              "min_clearance_m": 0.2035801687289177,
+              "closest_interval_us": [
+                1000555,
+                1100588
+              ]
+            },
+            "padded_grid_sensitivity": {
+              "one_micrometre": {
+                "covered": true,
+                "failed_interval_ends_us": [],
+                "min_clearance_m": 0.0004467873214322205,
+                "closest_interval_us": [
+                  1000555,
+                  1100588
+                ]
+              },
+              "one_millimetre": {
+                "covered": false,
+                "failed_interval_ends_us": [
+                  1100588
+                ],
+                "min_clearance_m": null,
+                "closest_interval_us": null
+              }
+            }
+          },
+          "official_expert_route": {
+            "ego_m": 134.96376003227022,
+            "expert_m": 134.43634113342583,
+            "normalized": 1.0
+          },
+          "official_corner_outside_frames": 0,
+          "sham_matches_archived": true
+        },
+        "fork": {
+          "metrics": {
+            "score": 1.0,
+            "road": 1.0,
+            "progress": 1.0,
+            "making": 1.0,
+            "ttc": 1.0,
+            "comfort": 1.0,
+            "speed": 1.0,
+            "direction": 1.0,
+            "faults": 0
+          },
+          "score_100": 100.0,
+          "history_sha256": "7f9e68655cd77d6c04594c01c02e07505dcc5637f951f759dd15d0a52a66ecd5",
+          "issue": {
+            "absolute_us": 1631002091999715,
+            "index": 14,
+            "slot": [
+              1.0,
+              -0.35
+            ],
+            "reference_key": "6a33623430b9d685fbfffdaaa502efde866804e2d943ba9ecb0b4916cfa8e114",
+            "forecast_progress_m": 18.131431075874147,
+            "entry_key": "a712f1d84cca96557792df1fc815eda4b43126f04f0e3ad466caf1da853e0255"
+          },
+          "external_substitutions": 1,
+          "frames": 149,
+          "next_replan_us": 200092,
+          "next_ordinary_choice": {
+            "kind": "proposal",
+            "fraction": 1.0,
+            "offset_m": -0.35,
+            "brake": null
+          },
+          "later_adoptions": 19,
+          "motion": {
+            "next_replan": {
+              "elapsed_us": 200092,
+              "route_advance_m": 1.7396910682499094,
+              "center_travel_m": 1.7513860025212304
+            },
+            "one_second": {
+              "elapsed_us": 1000000,
+              "route_advance_m": 8.708346370823318,
+              "center_travel_m": 8.791021386375895
+            },
+            "two_seconds": {
+              "elapsed_us": 2000000,
+              "route_advance_m": 17.835511395013842,
+              "center_travel_m": 17.953739897615694
+            },
+            "scenario_end": {
+              "elapsed_us": 13400735,
+              "route_advance_m": 155.8426222906034,
+              "center_travel_m": 156.01933080141788
+            }
+          },
+          "road_first_2s": {
+            "map_tile": [
+              5719,
+              2236
+            ],
+            "forecast_padded_clearance": {
+              "min_m": 0.007987072831849419,
+              "interval_us": [
+                1000000,
+                1100000
+              ]
+            },
+            "realized": {
+              "guard_failure_ends_us": [],
+              "outside_padded_areas_m2": [],
+              "positive_area_ends_us": [],
+              "snapped_outside_areas_m2": [],
+              "snapped_positive_area_ends_us": [],
+              "physical_hull_failure_ends_us": [],
+              "outside_physical_hull_areas_m2": [],
+              "physical_positive_area_ends_us": [],
+              "physical_box_failure_us": [],
+              "total_padding_m": 0.18054104513661126,
+              "first": null,
+              "padded_clearance": {
+                "min_m": 8.325426092772303e-05,
+                "interval_us": [
+                  1000555,
+                  1100588
+                ]
+              }
+            },
+            "unpadded_physical_hull": {
+              "covered": true,
+              "failed_interval_ends_us": [],
+              "min_clearance_m": 0.2048634898111384,
+              "closest_interval_us": [
+                1000555,
+                1100588
+              ]
+            },
+            "padded_grid_sensitivity": {
+              "one_micrometre": {
+                "covered": true,
+                "failed_interval_ends_us": [],
+                "min_clearance_m": 8.339548719935535e-05,
+                "closest_interval_us": [
+                  1000555,
+                  1100588
+                ]
+              },
+              "one_millimetre": {
+                "covered": false,
+                "failed_interval_ends_us": [
+                  1100588
+                ],
+                "min_clearance_m": null,
+                "closest_interval_us": null
+              }
+            }
+          },
+          "official_expert_route": {
+            "ego_m": 134.56956666304217,
+            "expert_m": 134.43634113342583,
+            "normalized": 1.0
+          },
+          "official_corner_outside_frames": 0,
+          "sham_matches_archived": null
+        }
+      },
+      "frame": 14,
+      "prefix_max_error": 0.0,
+      "issued_tick": {
+        "tick_us": 100046,
+        "entry_difference": {
+          "position_m": 0.0,
+          "heading_rad": 0.0,
+          "velocity_mps": 0.0,
+          "acceleration_mps2": 0.0,
+          "steering_rad": 0.0,
+          "steering_rate_radps": 0.0,
+          "yaw_rate_radps": 0.0,
+          "yaw_accel_radps2": 0.0
+        },
+        "own_errors": [
+          {
+            "position_m": 0.0,
+            "heading_rad": 0.0,
+            "velocity_mps": 0.0,
+            "acceleration_mps2": 0.0,
+            "steering_rad": 0.0,
+            "steering_rate_radps": 0.0,
+            "yaw_rate_radps": 0.0,
+            "yaw_accel_radps2": 0.0
+          },
+          {
+            "position_m": 0.0,
+            "heading_rad": 0.0,
+            "velocity_mps": 0.0,
+            "acceleration_mps2": 0.0,
+            "steering_rad": 0.0,
+            "steering_rate_radps": 0.0,
+            "yaw_rate_radps": 0.0,
+            "yaw_accel_radps2": 0.0
+          }
+        ],
+        "cells": [
+          [
+            {
+              "request_mps2": -0.9448079470424099,
+              "steering_request_radps": -0.061733704078804366,
+              "delivered_mps2": -1.0152068732604564,
+              "next_speed_mps": 8.67432600106218
+            },
+            {
+              "request_mps2": 0.33886204436056716,
+              "steering_request_radps": -0.060111439075198524,
+              "delivered_mps2": -0.5871856766442636,
+              "next_speed_mps": 8.717147809698844
+            }
+          ],
+          [
+            {
+              "request_mps2": -0.9448079470424099,
+              "steering_request_radps": -0.061733704078804366,
+              "delivered_mps2": -1.0152068732604564,
+              "next_speed_mps": 8.67432600106218
+            },
+            {
+              "request_mps2": 0.33886204436056716,
+              "steering_request_radps": -0.060111439075198524,
+              "delivered_mps2": -0.5871856766442636,
+              "next_speed_mps": 8.717147809698844
+            }
+          ]
+        ],
+        "effects": {
+          "request_mps2": {
+            "own_delta": 1.283669991402977,
+            "command": 1.283669991402977,
+            "state": 0.0
+          },
+          "steering_request_radps": {
+            "own_delta": 0.0016222650036058425,
+            "command": 0.0016222650036058425,
+            "state": 0.0
+          },
+          "delivered_mps2": {
+            "own_delta": 0.42802119661619287,
+            "command": 0.42802119661619287,
+            "state": 0.0
+          },
+          "next_speed_mps": {
+            "own_delta": 0.042821808636663405,
+            "command": 0.042821808636663405,
+            "state": 0.0
+          }
+        }
+      },
+      "traffic_change": {
+        "first_difference_after_issue_us": null,
+        "different_frames": 0,
+        "max_paired_position_difference_m": 0.0
+      },
+      "delta": {
+        "forecast_advance_m": 1.7488705516532619,
+        "motion": {
+          "next_replan": {
+            "route_advance_m": 0.004275461947360171,
+            "center_travel_m": 0.004281492546986065
+          },
+          "one_second": {
+            "route_advance_m": 0.16845565037050214,
+            "center_travel_m": 0.16919711500000467
+          },
+          "two_seconds": {
+            "route_advance_m": 0.3511536005470539,
+            "center_travel_m": 0.35667891377649497
+          },
+          "scenario_end": {
+            "route_advance_m": 2.7325908795254463,
+            "center_travel_m": 2.7406965669919714
+          }
+        },
+        "realized_fraction_of_forecast": 0.20078878920746734,
+        "official_ego_expert_route_m": -0.3941933692280486,
+        "score_points": 0.0,
+        "official_normalized_progress": 0.0
+      }
+    }
+  }
+}

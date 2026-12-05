@@ -185,7 +185,7 @@ def plot(cells, path):
 
     idx = {(c["gap"], c["dv"], c["tc"], c["ve"]): c for c in cells}
     cmap = ListedColormap(["#d6e6f8", "#7fb0e6", "#2a78d6", "#0b3c7a", "#d62728"])
-    labels = ["nominal QP", "L1 / L2", "L3 (emergency intent)", "L4 (minimum-risk stop)", "HAE collides"]
+    labels = ["nominal QP", "L1 / L2", "L3 (emergency intent)", "L4 (minimum-risk stop)", "HAE-Sync collides"]
     ext = [GAPS[0] - 1, GAPS[-1] + 1, -0.5, len(DVS) - 0.5]
     C = np.full((len(DVS), len(GAPS)), np.nan)
     OK = {p: np.full((len(DVS), len(GAPS)), np.nan) for p in PLANNERS}
@@ -219,8 +219,8 @@ def plot(cells, path):
             if N[i, j] > 0:
                 bx.text(g, i, f"{int(N[i, j])}", ha="center", va="center", fontsize=6,
                         color="white" if N[i, j] > 10 else "#222222")
-    for a_, t in ((ax, "(a) HAE level, $t_c=0.4$ s, $v_e=16.7$ m/s"),
-                  (bx, "(b) SSC stops, HAE does not (valid combinations)")):
+    for a_, t in ((ax, "(a) HAE-Sync level, $t_c=0.4$ s, $v_e=16.7$ m/s"),
+                  (bx, "(b) SSC stops, HAE-Sync does not (valid combinations)")):
         a_.set_yticks(range(len(DVS)), [f"{v:g}" for v in DVS])
         a_.set_ylabel("relative speed $\\Delta v$ (m/s)", fontsize=8)
         if a_ is bx:
@@ -232,7 +232,7 @@ def plot(cells, path):
     handles.append(Patch(facecolor="#bdbdbd", hatch="////", edgecolor="white",
                          label="max-brake rollout collides (not a proof of unavoidability)"))
     handles += [Line2D([], [], color="#eb6834", ls=ls, lw=1.4, label=f"{n}: success boundary")
-                for n, ls in (("coupled, no HAE", "--"), ("decoupled", "-."))]
+                for n, ls in (("No HAE", "--"), ("decoupled", "-."))]
     fig.legend(handles=handles, loc="upper center", ncol=2, fontsize=6.3, frameon=False, bbox_to_anchor=(0.5, 1.0),
                handlelength=2.2, columnspacing=0.8)
     fig.tight_layout(rect=(0, 0, 1, 0.915), h_pad=0.6)

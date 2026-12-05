@@ -1,6 +1,6 @@
-"""Adversarial closed-loop stress of the ASYNCHRONOUS escape: do the off-loop
-recovery solve and the take-over complete within the bounded safe-hold window,
-while the primary loop stays real-time?
+"""Adversarial closed-loop stress of HAE-Async by default (SSC may be supplied separately).
+Measure recovery, modeled hold duration and primary-loop time; the single-process
+experiment does not establish a real-time deadline.
 
 Two deliberately hostile, non-deterministic events (existing point-mass closed
 loop, single-process emulation -- not CARLA):
@@ -152,7 +152,7 @@ def report(tag, scn, r):
               f"{win} cycle(s) ({win*DT*1e3:.0f} ms); launch action: {r['launch_action']};  {rec}")
         print(f"  primary-loop latency during hold: max = "
               f"{max(r['hold_lat']) if r['hold_lat'] else r['max_lat']:5.2f} ms  "
-              f"(episode max {r['max_lat']:.2f} ms)  <- stays real-time")
+              f"(episode max {r['max_lat']:.2f} ms; measured, not a deadline)")
     print(f"  outcome: {'COLLISION' if r['collided'] else 'no collision'}  "
           f"min gap={r['min_gap']:.2f} m  final v={r['final_v']:.1f} m/s")
 
@@ -184,7 +184,7 @@ def monte_carlo(n=24, seed=7):
         rate = f'{100*ncol/len(outcomes):.0f}%' if outcomes else 'not observed'
         print(f"  {label}: {len(outcomes):2d} episodes, collisions = {ncol:2d}  ({rate})")
     if tescs:
-        print(f"  async envelope (escapes): t_esc {min(tescs):.0f}-{max(tescs):.0f} ms, "
+        print(f"  HAE-Async (escapes): t_esc {min(tescs):.0f}-{max(tescs):.0f} ms, "
               f"hold {min(holds)}-{max(holds)} cyc, primary max {max(plats):.2f} ms")
 
 

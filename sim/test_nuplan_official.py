@@ -30,6 +30,31 @@ def ego(x=0., y=0., heading=0., v=10., t_us=0):
 
 @unittest.skipUnless(HAVE_DEVKIT, "needs the nuPlan devkit and tuplan_garage")
 class WrapperPlanner(unittest.TestCase):
+    def test_variant_identities_agree_across_replay_hydra_and_saved_runners(self):
+        import yaml
+        from async_coupled_planner import CoupledAsyncHAE
+        from coupled_planner import CoupledSingleStage, CoupledSingleStageHAE
+        from planner_variants import PlannerVariant
+        from ssc_planner import SSCPlanner
+        config = Path(wrapper.__file__).parent / 'config/simulation/planner'
+        expected = [('hae', 'HAE-Sync', CoupledSingleStageHAE), ('async_hae', 'HAE-Async', CoupledAsyncHAE),
+                    ('no_hae', 'No HAE', CoupledSingleStage), ('ssc', 'SSC', SSCPlanner)]
+        self.assertEqual({variant.value for variant in PlannerVariant}, {key for key, _, _ in expected})
+        self.assertEqual(wrapper.HAENuPlanPlanner().name(), 'HAENuPlanPlanner[hae]')
+        replay = nr.make_planners([key for key, _, _ in expected])
+        for key, label, implementation in expected:
+            with self.subTest(key=key):
+                variant = PlannerVariant(key)
+                settings = yaml.safe_load((config / (key + '_planner.yaml')).read_text())[key + '_planner']
+                self.assertEqual(settings['variant'], key)
+                self.assertEqual(variant.label, label)
+                self.assertIs(replay[key], implementation)
+                self.assertIs(wrapper._planner_class(key), implementation)
+                self.assertIs(wrapper._planner_class(variant), implementation)
+                restored = pickle.loads(pickle.dumps(wrapper.HAENuPlanPlanner(variant)))
+                self.assertEqual(restored.name(), f'HAENuPlanPlanner[{key}]')
+                self.assertIs(type(restored._variant), str)
+
     def planner(self, variant="hae", **kw):
         p = wrapper.HAENuPlanPlanner(variant=variant, **kw)
         p._model = TripleIntegrator(N=40, dt=wrapper.DT_PLAN)
@@ -243,6 +268,642 @@ class WrapperPlanner(unittest.TestCase):
         self.assertIsInstance(restored._forecast_model, KinematicBicycleModel)
         self.assertFalse(hasattr(restored, '_tiles') or hasattr(restored, '_last_warning_us'))
 
+    def test_footprint_trial_checks_rear_corners_and_refuses_unknown_map(self):
+        from shapely.geometry import box
+        from nuplan_official.front_corner_warning import MapTiles
+        tiles = MapTiles(None)
+        coordinates = np.array([[[1., 1.5], [1., -1.6], [-1., 2.3], [-1., -2.]]])
+        with unittest.mock.patch.object(tiles, 'tile', return_value=((-10., -10., 10., 10.), box(-3., -2., 3., 2.))):
+            np.testing.assert_allclose(tiles.footprint_margins((0, 0), coordinates), [[.5, .4, -.3, 0.]], atol=1e-12)
+            np.testing.assert_array_equal(tiles.masks((0, 0), coordinates[:, :2], .30), [0])
+            with self.assertRaises(ValueError):
+                tiles.footprint_margins((0, 0), coordinates + 20.)
+            with self.assertRaises(ValueError):
+                tiles.footprint_margins((0, 0), coordinates[:, :2])
+
+    def test_footprint_trial_preserves_progress_checks_traffic_and_rolls_back_on_error(self):
+        from types import SimpleNamespace
+        from nuplan_official import footprint_trial_planner as trial_module
+        from nuplan_official.footprint_trial_planner import FootprintTrialPlanner
+        state = ego()
+        current = SimpleNamespace(history=SimpleNamespace(current_state=(state, SimpleNamespace(tracked_objects=[]))))
+        forecast = {'plan': state, 'actuator': state}
+        def result(margin, progress):
+            return margin, progress, (forecast, forecast), (0, 0)
+        for mode, broken in [('shadow', False), ('select', False), ('select', True)]:
+            with self.subTest(mode=mode, broken=broken):
+                planner = FootprintTrialPlanner(mode, None, None)
+                planner._tiles = unittest.mock.Mock()
+                planner._tiles.tile.return_value = (None, None)
+                planner._planner = SimpleNamespace(l1_active=False)
+                counters = dict(checked=0, warnings=0, adopted=0, errors=0, decisions=[])
+                planner.stats = {'footprint_trial': counters}
+                lon, lat = object(), object()
+                alternatives = [(.7, 0., object(), object()), (.85, .45, object(), object()), (.85, -.45, object(), object())]
+                info = dict(escape_level=0, status='optimal', aeb=False, latency_ms=0., homotopy='lane@0.0')
+                outcomes = [result(-.2, 10.), result(.5, 8.9), result(.25, 9.5),
+                            ValueError('unknown map') if broken else result(.4, 9.6)]
+                with unittest.mock.patch.object(wrapper.HAENuPlanPlanner, '_plan_view', return_value=(lon, lat, info)), \
+                     unittest.mock.patch.object(planner, '_assess', side_effect=outcomes), \
+                     unittest.mock.patch.object(planner, '_candidates', return_value=alternatives) as solve, \
+                     unittest.mock.patch.object(trial_module, 'executable_step', side_effect=[True, True, False]) as traffic:
+                    issued_lon, issued_lat, _ = planner._plan_view(current, None, np.array([0., 10., 0.]), None, 1.)
+                record, = counters['decisions']
+                if mode == 'select' and not broken:
+                    self.assertIs(issued_lon, alternatives[1][2])
+                    self.assertIs(issued_lat, alternatives[1][3])
+                    self.assertEqual((record['offset_m'], traffic.call_count), (.45, 3))
+                else:
+                    self.assertIs(issued_lon, lon)
+                    self.assertIs(issued_lat, lat)
+                self.assertEqual((record['selected'], counters['adopted'], counters['errors']),
+                                 (mode == 'select' and not broken, int(mode == 'select' and not broken), int(broken)))
+                if mode == 'shadow':
+                    solve.assert_not_called()
+
+    def test_footprint_trial_rejects_mid_tick_traffic_on_either_prediction(self):
+        from types import SimpleNamespace
+        from shapely.geometry import box
+        from nuplan_official import footprint_trial_planner as trial_module
+        from nuplan_official.static_bypass import executable_step
+        start = ego(v=12.)
+        mid = ego(x=1.2, y=.012, heading=.026, v=12., t_us=100_000)
+        end = ego(x=2.4, v=12., t_us=200_000)
+        road = box(-12., -12., 16., 12.)
+        actor = SimpleNamespace(box=SimpleNamespace(geometry=box(3.50, 1.65, 3.54, 1.69)), velocity=StateVector2D(0., 0.))
+        self.assertTrue(executable_step(start, end, road, [actor]))
+        self.assertFalse(executable_step(start, mid, road, [actor]))
+        current = SimpleNamespace(iteration=None, history=SimpleNamespace(current_state=(start, SimpleNamespace(tracked_objects=[actor]))))
+        lon, lat, alt_lon, alt_lat = (object() for _ in range(4))
+        for unsafe in (None, 'plan', 'actuator'):
+            with self.subTest(unsafe=unsafe):
+                planner = trial_module.FootprintTrialPlanner('lateral_only', None, None)
+                planner._ref = self.planner()._ref
+                planner._tiles = unittest.mock.Mock()
+                planner._tiles.tile.return_value = (None, road)
+                planner._tiles.footprint_margins.side_effect = [np.array([-.2]), np.array([.4])]
+                planner.stats = {'footprint_trial': dict(checked=0, warnings=0, adopted=0, decisions=[])}
+                predictions = {stamp: {kind: ego(x=12.*stamp/1e6, v=12., t_us=stamp) for kind in ('plan', 'actuator')}
+                               for stamp in trial_module.HORIZONS}
+                if unsafe:
+                    predictions[trial_module.TICK_US][unsafe] = mid
+                with unittest.mock.patch.object(planner, '_to_trajectory'), \
+                     unittest.mock.patch.object(trial_module, 'forecasts_at_callback', return_value=predictions), \
+                     unittest.mock.patch.object(planner, '_candidates', return_value=[(1., .45, alt_lon, alt_lat)]):
+                    chosen = planner._select(current, None, None, None, 0., lon, lat, {'homotopy': 'lane@0.0'})
+                self.assertEqual(chosen, (lon, lat) if unsafe else (alt_lon, alt_lat))
+                self.assertEqual(planner.stats['footprint_trial']['adopted'], int(unsafe is None))
+
+    def test_rear_axle_orientations_recover_both_arcs_and_refuse_impossible_steps(self):
+        from nuplan_official.footprint_trial_planner import rear_axle_orientations
+        offset = 1.5
+        for signed in (-.12, .12):
+            heading = .3 + signed * np.arange(11)
+            rear = np.column_stack(((np.sin(heading) - np.sin(heading[0])) / signed,
+                                    (np.cos(heading[0]) - np.cos(heading)) / signed))
+            centers = rear + offset * np.column_stack((np.cos(heading), np.sin(heading)))
+            centers = np.vstack((centers, centers[-1]))
+            yaw, curvature = rear_axle_orientations(centers, heading[0], offset, .18)
+            np.testing.assert_allclose(yaw, np.r_[heading, heading[-1]], atol=1e-12)
+            np.testing.assert_allclose(curvature[1:], signed, atol=1e-12)
+        self.assertIsNone(rear_axle_orientations([[0., 0.], [1., 1.]], 0., offset, .18))
+        self.assertIsNone(rear_axle_orientations([[0., 0.], [-1., 0.]], 0., offset, .18))
+
+    def test_rear_axle_trial_preserves_centers_and_rejects_unsafe_tracked_steps(self):
+        from types import SimpleNamespace
+        from nuplan.planning.simulation.trajectory.interpolated_trajectory import InterpolatedTrajectory
+        from nuplan_official import footprint_trial_planner as trial
+        states = [ego(x=index, y=.005*index**2, v=5., t_us=index*200_000) for index in range(8)]
+        nominal = InterpolatedTrajectory(states)
+        current = SimpleNamespace(iteration=None, history=SimpleNamespace(current_state=(states[0], SimpleNamespace(tracked_objects=[]))))
+        near = {'plan': states[1], 'actuator': states[1]}
+        for safe, brake in ((True, None), (False, None), (True, 'aeb_active')):
+            with self.subTest(safe=safe, brake=brake):
+                planner = trial.FootprintTrialPlanner('rear_axle', None, None)
+                planner._rear_input = current
+                planner._tiles = unittest.mock.Mock()
+                planner._tiles.tile.return_value = (None, None)
+                stats = dict(checked=0, geometry_rejected=0, step_rejected=0, adopted=0, errors=0, adopted_at_us=[])
+                planner.stats = {'rear_axle_trial': stats}
+                with unittest.mock.patch.object(wrapper.HAENuPlanPlanner, '_to_trajectory', return_value=nominal), \
+                     unittest.mock.patch.object(trial, 'forecasts_at_callback', return_value={100_000: near, 200_000: near}), \
+                     unittest.mock.patch.object(trial, 'executable_step', side_effect=[True, safe]) as step:
+                    issued = planner._to_trajectory(states[0], None, None, brake_intent=brake)
+                self.assertEqual(step.call_count, 0 if brake else 2)
+                self.assertEqual((stats['adopted'], stats['step_rejected'], stats['errors']), (int(safe and not brake), int(not safe), 0))
+                if safe and not brake:
+                    targets = issued.get_sampled_trajectory()
+                    self.assertIs(targets[0], states[0])
+                    np.testing.assert_allclose([(item.center.x, item.center.y, item.time_us, item.dynamic_car_state.speed) for item in targets],
+                                               [(item.center.x, item.center.y, item.time_us, item.dynamic_car_state.speed) for item in states])
+                    self.assertGreater(targets[-1].center.heading, 0.)
+                else:
+                    self.assertIs(issued, nominal)
+
+    def test_turn_speed_looks_two_seconds_ahead_on_either_bend(self):
+        from types import SimpleNamespace
+        from nuplan_official import footprint_trial_planner as trial
+        planner = trial.FootprintTrialPlanner('turn_speed', None, None)
+        planner._model = self.planner()._model
+        planner._ref = self.planner()._ref
+        stations = 2. * np.arange(1, 41)
+        lon = np.column_stack((stations, np.full(40, 10.), np.zeros(40)))
+        for sign in (-1., 1.):
+            view = SimpleNamespace(curvature=lambda query: np.where(query >= 15., sign * .07, 0.))
+            self.assertTrue(planner._approaching_turn(view, 0., lon))
+        for view in (SimpleNamespace(), SimpleNamespace(curvature=lambda query: np.where(query > 20., .1, 0.))):
+            with unittest.mock.patch.object(planner, '_assess') as assess:
+                planner.stats = {'footprint_trial': {}}
+                self.assertIs(planner._select(None, view, [0.], None, 0., lon, None, {})[0], lon)
+                assess.assert_not_called()
+        current = SimpleNamespace(iteration=None, history=SimpleNamespace(current_state=(ego(v=10.), None)))
+        forecasts = {stamp: {kind: ego(x=10. * stamp / 1e6, v=10., t_us=stamp) for kind in ('plan', 'actuator')}
+                     for stamp in trial.TURN_HORIZONS}
+        planner._tiles = unittest.mock.Mock()
+        margins = np.full((20, 2, 4), .5)
+        margins[-1, 1, 0] = -.12
+        planner._tiles.footprint_margins.return_value = margins
+        with unittest.mock.patch.object(planner, '_to_trajectory'), \
+             unittest.mock.patch.object(trial, 'forecasts_at_callback', return_value=forecasts) as forecast:
+            margin, _, (mid, end), _ = planner._assess(current, lon, lon)
+        self.assertEqual(forecast.call_args.kwargs['horizons'][-1], 2_000_000)
+        self.assertEqual(planner._tiles.footprint_margins.call_args.args[1].shape, (20, 2, 4, 2))
+        self.assertEqual(margin, -.12)
+        self.assertIs(mid, forecasts[100_000])
+        self.assertIs(end, forecasts[200_000])
+
+    def test_turn_speed_keeps_highest_progress_safe_candidate(self):
+        from types import SimpleNamespace
+        from nuplan_official import footprint_trial_planner as trial
+        planner = trial.FootprintTrialPlanner('turn_speed', None, None)
+        planner.stats = {'footprint_trial': dict(checked=0, warnings=0, adopted=0, decisions=[])}
+        planner._tiles = unittest.mock.Mock()
+        planner._tiles.tile.return_value = (None, None)
+        current = SimpleNamespace(history=SimpleNamespace(current_state=(ego(), SimpleNamespace(tracked_objects=[]))))
+        command = {'plan': ego(), 'actuator': ego()}
+        choices = [(fraction, 0., object(), object()) for fraction in (.85, .70, .55)]
+        outcomes = [(margin, advance, (command, command), (0, 0))
+                    for margin, advance in [(-.1, 10.), (.18, 9.8), (.60, 9.4), (.14, 10.)]]
+        with unittest.mock.patch.object(planner, '_approaching_turn', return_value=True), \
+             unittest.mock.patch.object(planner, '_assess', side_effect=outcomes), \
+             unittest.mock.patch.object(planner, '_candidates', return_value=choices), \
+             unittest.mock.patch.object(trial, 'executable_step', return_value=True) as step:
+            chosen = planner._select(current, None, [0.], None, 0., object(), object(), {'homotopy': 'lane@0.0'})
+        self.assertEqual(chosen, tuple(choices[0][2:]))
+        self.assertEqual(step.call_count, 2)
+        decision, = planner.stats['footprint_trial']['decisions']
+        self.assertEqual((decision['fraction'], decision['candidates']['clearance_rejected']), (.85, 1))
+
+    def test_footprint_trial_lateral_only_keeps_nominal_speed_and_corridor(self):
+        from types import SimpleNamespace
+        from nuplan_official.footprint_trial_planner import FootprintTrialPlanner
+        lane = -3.5
+        view = SimpleNamespace(desired_speed=12.)
+        build = unittest.mock.Mock(return_value=SimpleNamespace(name='lane@-3.5'))
+        other = unittest.mock.Mock(return_value=SimpleNamespace(name='lane@0.0'))
+        for mode, expected in [('select', [(.70, 0.), (.85, .45), (.85, -.45)]),
+                               ('lateral_only', [(1., .45), (1., -.45)]),
+                               ('turn_speed', [(.85, 0.), (.70, 0.), (.55, 0.)]),
+                               ('proposal_path', [(1., .35), (1., -.35), (1., .75), (1., -.75)]),
+                               ('proposal_speed', [(.9, 0.), (.8, 0.), (.7, 0.), (.6, 0.)]),
+                               ('proposal_joint', [(.8, .35), (.8, -.35), (.6, .75), (.6, -.75)])]:
+            with self.subTest(mode=mode):
+                planner = FootprintTrialPlanner(mode, None, None)
+                planner._model = object()
+                planner._alternative = SimpleNamespace(qp=object())
+                with unittest.mock.patch('coupled_planner.set_centripetal'), unittest.mock.patch('coupled_planner.reach_max'), \
+                     unittest.mock.patch('scenarios.homotopy_builders', return_value=[(0., other), (lane, build)]), \
+                     unittest.mock.patch('coupled_planner.solve_footprint_consistent',
+                                         return_value=(None, np.zeros((6, 4)), 'optimal')) as solve:
+                    candidates = list(planner._candidates(view, np.array([3., 9., 0.]), np.zeros(3), 0., 'lane@-3.5'))
+                self.assertEqual([(fraction, offset) for fraction, offset, *_ in candidates], expected)
+                self.assertEqual(len(solve.call_args_list), len(expected))
+                for call, (fraction, offset) in zip(solve.call_args_list, expected):
+                    self.assertIs(call.args[1], build)
+                    self.assertAlmostEqual(call.args[3], lane + offset)
+                    self.assertAlmostEqual(call.args[4], fraction * view.desired_speed)
+
+    def test_matched_proposals_measure_availability_without_actuating_in_shadow(self):
+        from types import SimpleNamespace
+        from nuplan_official.footprint_trial_planner import FootprintTrialPlanner, MATCHED_PROPOSALS
+        from nuplan_official.proposal_window import Window
+        original = object(), object()
+        current = SimpleNamespace(history=SimpleNamespace(current_state=(None, SimpleNamespace(tracked_objects=[]))))
+        for mode in ('proposal_shadow', *MATCHED_PROPOSALS):
+            with self.subTest(mode=mode):
+                planner = FootprintTrialPlanner(mode, None, None)
+                trial = dict(checked=0, warnings=0, adopted=0, decisions=[])
+                planner.stats = {'footprint_trial': trial}
+                samples = {original[0]: Window(.2, 1., 10., True, True)}
+                def candidates(*args, family, attempts):
+                    for index, (speed, offset) in enumerate(MATCHED_PROPOSALS[family]):
+                        command = family, index
+                        samples[command] = [Window(.22, 1., 10., True, True), Window(.6, -.1, 10., True, True),
+                                            Window(.6, 1., 8.9, True, True),
+                                            Window(.22 if family == 'proposal_speed' else .5, 1., 9.8, True, True)][index]
+                        attempts.append(dict(solved=True, status='optimal', fraction=speed, offset=offset))
+                        yield speed, offset, command, command
+                with unittest.mock.patch.object(planner, '_candidates', side_effect=candidates), \
+                     unittest.mock.patch.object(planner, '_proposal_window', side_effect=lambda _, lon, *rest: samples[lon]):
+                    issued = planner._matched_select(current, None, None, None, 2., *original, {'homotopy': 'stay'})
+                decision, = trial['decisions']
+                actuated = mode not in ('proposal_shadow', 'proposal_speed')
+                self.assertEqual(issued, ((mode, 3), (mode, 3)) if actuated else original)
+                self.assertEqual((trial['warnings'], trial['adopted'], decision['selected']), (1, int(actuated), actuated))
+                self.assertEqual(set(decision['families']), set(MATCHED_PROPOSALS) if mode=='proposal_shadow' else {mode})
+                for family, result in decision['families'].items():
+                    self.assertEqual([item['available'] for item in result['attempts']], [True, False, False, True])
+                    self.assertFalse(result['attempts'][0]['eligible'])
+                    self.assertEqual(result['recommended'], None if family=='proposal_speed' else 3)
+
+    def test_offset_approach_weight_changes_response_not_targets_or_bounds(self):
+        from coupled_planner import DirectCoupledOSQP, TripleIntegrator
+        from nuplan_official.release_sweep_audit import OFFSET_WEIGHTS, offset_response
+        times = [0.,1.,2.]
+        crossed = offset_response(times,[0.,-1.,-1.],-.35)
+        self.assertAlmostEqual(crossed['half_error_s'],.175)
+        self.assertAlmostEqual(crossed['within_5cm_s'],.30)
+        self.assertIsNone(offset_response(times,[0.]*3,-.35)['within_5cm_s'])
+        self.assertEqual(offset_response(times,[-.35]*3,-.35)['half_error_s'],0.)
+        with self.assertRaisesRegex(ValueError,'samples'):
+            offset_response([0.,1.,.5],[0.]*3,-.35)
+        model = TripleIntegrator(N=40,dt=.2)
+        free = np.full(model.N,200.)
+        qps, responses = {},{}
+        for label, weight in OFFSET_WEIGHTS.items():
+            qp = DirectCoupledOSQP(model,w_l=weight,profiled_tracking=True,prepare_backstop=False)
+            states,status,_ = qp.solve(np.array([0.,7.,0.,0.,0.,0.]),-free,free,-.35,7.,
+                                       speed_profile=np.full(model.N,7.),backstop=False)
+            self.assertEqual(status,'optimal')
+            qps[label] = qp
+            responses[label] = offset_response(np.arange(model.N+1)*model.dt,states[3],-.35)
+        old,new = qps['control'],qps['earlier']
+        np.testing.assert_array_equal(old.l,new.l)
+        np.testing.assert_array_equal(old.u,new.u)
+        np.testing.assert_array_equal(old.q[old.iq_v],new.q[new.iq_v])
+        self.assertLess(responses['earlier']['half_error_s'],responses['control']['half_error_s'])
+        self.assertLess(responses['earlier']['first_second_mean_abs_error_m'],responses['control']['first_second_mean_abs_error_m'])
+
+    def test_continuation_targets_align_cubic_knots_and_extend_only_after_expiry(self):
+        from coupled_planner import TripleIntegrator
+        from nuplan_official.continuation_shadow import shifted_targets
+        model=TripleIntegrator(N=14,dt=.2); entry=np.array([0.,6.,0.,.3,0.,0.]); knots=[entry]
+        for index in range(model.N):
+            jerks=(.4 if index<4 else -.1,.2 if index<5 else -.2)
+            knots.append(np.r_[model.A@knots[-1][:3]+model.B[:,0]*jerks[0],model.A@knots[-1][3:]+model.B[:,0]*jerks[1]])
+        prior=np.asarray(knots[1:]); exact,controls,tail=shifted_targets(model,entry,prior,200_000)
+        np.testing.assert_allclose(exact[:-1],prior,atol=1e-12,rtol=0.)
+        np.testing.assert_allclose(controls[-1],0.,atol=1e-12,rtol=0.)
+        np.testing.assert_allclose(exact[-1],np.r_[model.A@prior[-1,:3],model.A@prior[-1,3:]],atol=1e-12,rtol=0.)
+        self.assertEqual(tail,1)
+        shifted,_,tail=shifted_targets(model,entry,prior,200_025)
+        self.assertEqual(tail,2)
+        self.assertAlmostEqual(shifted[0,2],prior[0,2]+25e-6*.4)
+        broken=prior.copy();broken[3,0]+=.01
+        with self.assertRaisesRegex(ValueError,'jerk dynamics'):
+            shifted_targets(model,entry,broken,200_025)
+        with self.assertRaisesRegex(ValueError,'age'):
+            shifted_targets(model,entry,prior,2_800_000)
+
+    def test_continuation_fit_uses_measured_entry_and_original_corridor_and_steering_limits(self):
+        from coupled_planner import CoupledQP, TripleIntegrator, first_step_steering_ok, solve_footprint_consistent
+        from nuplan_official.continuation_shadow import PathFitQP
+        from types import SimpleNamespace
+        model=TripleIntegrator(N=18,dt=.2); entry=np.array([0.,5.,0.,.08,0.,0.]); cap=np.full(model.N,5.)
+        reference=[entry.copy()]; reference[0][3]=.1
+        jerks=np.zeros((model.N,2)); jerks[:2,1]=-.5; jerks[2:6,1]=.5; jerks[6:8,1]=-.5
+        for control in jerks:
+            previous=reference[-1]
+            reference.append(np.r_[model.A@previous[:3]+model.B[:,0]*control[0],model.A@previous[3:]+model.B[:,0]*control[1]])
+        reference=np.asarray(reference);lane=-.35
+        fit=PathFitQP(model,lane,cap,reference,jerks); stock=CoupledQP(model,profiled_tracking=True)
+        lower=np.full(model.N,-100.); upper=np.full(model.N,100.); answers=[]
+        def corridor(path):
+            return SimpleNamespace(name='current',s_lb=lower,s_ub=upper,s_lb_hard=None)
+        for qp in (stock,fit):
+            _,states,status=solve_footprint_consistent(qp,corridor,entry,lane,5.,speed_profile=cap)
+            self.assertEqual(status,'optimal'); self.assertIsNotNone(states)
+            np.testing.assert_array_equal(states[:,0],entry)
+            self.assertTrue(first_step_steering_ok(entry[:3],entry[3:],states[:3,1],states[3:,1],model.dt))
+            answers.append(states.copy())
+        stock_error,fit_error=(np.linalg.norm(answer[3,1:]-reference[1:,3]) for answer in answers)
+        self.assertLess(fit_error,stock_error)
+        with self.subTest(check='objective cost and speed cap'):
+            fitted=answers[1]
+            speed_cost=5.*np.sum((fitted[1,1:]-fit.fit_speed)**2)
+            lateral_cost=4.*np.sum((fitted[3,1:]-reference[1:,3])**2)
+            jerk_cost=.1*np.sum((fit.U.value.T-jerks)**2)
+            self.assertAlmostEqual(fit.obj_val,speed_cost+lateral_cost+jerk_cost+2000.*sum(fit.sig.value),places=7)
+            speed_cap=np.linspace(3.,6.,model.N)
+            limited=PathFitQP(model,lane,speed_cap,reference,jerks)
+            np.testing.assert_array_equal(limited.fit_speed,np.minimum(speed_cap,reference[1:,1]))
+        np.testing.assert_array_equal(fit.amin.value,stock.amin.value)
+        np.testing.assert_array_equal(fit.budget.value,stock.budget.value)
+        self.assertEqual(len(fit.prob.constraints),len(stock.prob.constraints))
+        with self.assertRaisesRegex(ValueError,'frozen fit targets'):
+            fit.solve(entry,lower,upper,lane+1.,5.,speed_profile=cap)
+        upper[:]=-1.
+        for qp in (stock,fit):
+            _,states,reason=solve_footprint_consistent(qp,corridor,entry,lane,5.,speed_profile=cap)
+            self.assertIsNone(states);self.assertEqual(reason,'infeasible_fast')
+
+    def test_lane_change_prefix_holds_the_correct_command_on_actual_ticks(self):
+        from types import SimpleNamespace
+        from nuplan.planning.simulation.simulation_time_controller.simulation_iteration import SimulationIteration
+        from nuplan_official.brake_intent import command_at
+        from nuplan_official.front_corner_warning import KinematicBicycleModel
+        from nuplan_official.lane_change_replan_audit import held_prefixes
+        times=[SimulationIteration(TimePoint(37+100_023*index),30+index) for index in range(7)]
+        state=ego(v=6.,t_us=37); model=KinematicBicycleModel(state.car_footprint.vehicle_parameters)
+        tracker=SimpleNamespace(track_trajectory=lambda now,later,entry,plan:command_at(entry,plan.accel))
+        history=[]
+        for index,now in enumerate(times):
+            if index in (0,2,4):
+                plan=SimpleNamespace(start_time=now.time_point,end_time=TimePoint(8_000_037),accel=-2. if index==4 else 0.)
+            history.append(SimpleNamespace(iteration=now,ego_state=state,trajectory=plan))
+            if index+1<len(times):
+                later=times[index+1];control=tracker.track_trajectory(now,later,state,plan)
+                state=model.propagate_state(state,control,later.time_point-now.time_point)
+        finish=550_037;paths,measured,errors=held_prefixes(history,finish,tracker,model)
+        self.assertEqual([index for index,_ in paths],[0,2,4])
+        self.assertEqual(max(errors.values()),0.)
+        self.assertEqual([states[-1].time_us for _,states in paths],[finish]*3)
+        speeds=lambda states:[sample.dynamic_car_state.rear_axle_velocity_2d.x for sample in states]
+        np.testing.assert_array_equal(speeds(paths[0][1]),speeds(paths[1][1]))
+        np.testing.assert_array_equal(speeds(paths[2][1]),speeds(measured))
+        self.assertLess(speeds(measured)[-1],speeds(paths[0][1])[-1])
+        history[3].ego_state=ego(v=12.,t_us=times[3].time_point.time_us)
+        with self.assertRaisesRegex(ValueError,'reproduce'):
+            held_prefixes(history,finish,tracker,model)
+
+    def test_lane_change_sweep_preserves_padding_controls_and_nonmonotone_replans(self):
+        from types import SimpleNamespace
+        import shapely
+        from nuplan_official.lane_change_replan_audit import GRIDS, interval_union, road_trace, switches
+        start=ego(t_us=11); bounds=(-100.,-100.,100.,100.); crop=shapely.box(*bounds)
+        surface=shapely.box(-90.,-90.,90.,start.center.y+start.car_footprint.width/2.+.22)
+        context=SimpleNamespace(surface=surface,bounds=bounds,crop=crop,grids={key:shapely.set_precision(surface,size) for key,size in GRIDS.items()})
+        def result(side):
+            return road_trace([start,ego(x=1.,y=side,t_us=100_025)],11,context,common_margin=.18)
+        clear,edge,body=result(0.),result(.10),result(.30)
+        self.assertTrue(clear['padded_ok'])
+        self.assertEqual(edge['first']['cause'],'padding_only')
+        self.assertFalse(edge['physical_intervals_us'])
+        self.assertEqual(edge['fixed_margin_failed_ends_us'],[100_014])
+        self.assertEqual(body['first']['cause'],'physical_endpoint')
+        self.assertEqual(body['grid_failures']['millimetre']['physical'],[100_014])
+        sequence=[clear,edge,clear,body]
+        flips=switches(sequence,lambda row:not row['padded_ok'])
+        self.assertEqual((flips['flips_to_failure'],flips['restorations']),([1,3],[2]))
+        self.assertEqual(interval_union([(8,11),(0,4),(2,6),(6,7),(8,11)]),[[0,7],[8,11]])
+
+    def test_lane_change_fresh_horizon_distinguishes_added_tail_from_earlier_loss(self):
+        from nuplan_official.lane_change_replan_audit import previous_horizon
+        previous,now=1_000_000,1_200_000
+        self.assertEqual(previous_horizon(None,now,previous)['location'],'covered')
+        self.assertEqual(previous_horizon([1_700_000,1_800_000],now,previous)['location'],'within_previous_horizon')
+        self.assertEqual(previous_horizon([1_750_000,1_850_000],now,previous)['location'],'straddles_previous_end')
+        self.assertEqual(previous_horizon([1_800_000,1_900_000],now,previous),
+                         dict(previous_end_us=3_000_000,first_rejected_scenario_us=[3_000_000,3_100_000],location='added_tail'))
+        with self.assertRaisesRegex(ValueError,'preceding'):
+            previous_horizon(None,now,now)
+
+    def test_offset_screen_excludes_whole_parent_and_preserves_every_other_drive(self):
+        from nuplan_official.offset_shadow_screen import remaining_drives
+        cases={token:dict(drive=parent,split=split) for token,parent,split in
+               [('anchor','old','development'),('segment','old','development'),('one','new','development'),('locked','reserve','reserve')]}
+        self.assertEqual(list(remaining_drives(cases,'anchor')),['one'])
+        with self.assertRaisesRegex(ValueError,'development anchor'):
+            remaining_drives(cases,'locked')
+        cases['locked']['drive']='new'
+        with self.assertRaisesRegex(ValueError,'overlaps'):
+            remaining_drives(cases,'anchor')
+
+    def test_offset_screen_history_matches_actual_process_worker_pickle(self):
+        import pickle
+        from types import SimpleNamespace
+        from nuplan.planning.simulation.simulation import Simulation
+        from nuplan_official.offset_shadow_screen import worker_history_size
+        scenario=SimpleNamespace(database_interval=.1,map_api=None,get_mission_goal=str)
+        setup=SimpleNamespace(scenario=scenario,time_controller=None,observations=None,ego_controller=None)
+        sim=Simulation(setup,simulation_history_buffer_duration=2.)
+        worker=pickle.loads(pickle.dumps(sim))
+        self.assertEqual(worker_history_size(2.,.1,False),sim._history_buffer_size)
+        self.assertEqual(worker_history_size(2.,.1,True),worker._history_buffer_size)
+        self.assertEqual(worker._history_buffer_size,23)
+
+    def test_offset_screen_counts_lost_retained_and_unoffered_slots(self):
+        from nuplan_official.offset_shadow_screen import PROBE_SLOT, choice_transition
+        def slot(fraction,offset,progress,eligible):
+            return dict(fraction=fraction,offset=offset,progress=progress,eligible=eligible,road=.5,traffic=.6,map_ok=True,step_ok=True)
+        other=slot(.8,-.35,7.,True); original=slot(*PROBE_SLOT,8.,True); bank=dict(attempts=[original,other],recommended=0)
+        new=dict(eligible=True,window=slot(*PROBE_SLOT,8.5,True))
+        self.assertEqual(choice_transition(bank,new,.01),('retained_changed',PROBE_SLOT,PROBE_SLOT))
+        self.assertEqual(choice_transition(bank,new,0.)[0],'retained_same')
+        self.assertEqual(choice_transition(bank,dict(eligible=False)),('lost',PROBE_SLOT,(.8,-.35)))
+        original['eligible']=False; bank['recommended']=1
+        self.assertEqual(choice_transition(bank,new),('gained',(.8,-.35),PROBE_SLOT))
+        self.assertEqual(choice_transition(bank,dict(eligible=False))[0],'neither')
+        bank=dict(attempts=[other],recommended=0)
+        self.assertEqual(choice_transition(bank,None),('not_offered',(.8,-.35),(.8,-.35)))
+        with self.assertRaisesRegex(ValueError,'unoffered'):
+            choice_transition(bank,new)
+        self.assertEqual(choice_transition(dict(attempts=[],recommended=None),None),('not_offered',None,None))
+
+    def test_shadow_screen_millimetre_flag_is_not_the_native_guard(self):
+        from nuplan_official.offset_shadow_screen import counts, precision_pass
+        def path(distance):
+            return dict(covered=True,crop_resolved=True,min_mm=distance,grids={'micrometre':True,'millimetre':True})
+        geometry={'plan':path(4.),'actuator':path(1.)}
+        self.assertTrue(precision_pass(geometry))
+        geometry['actuator']['min_mm']=.999
+        self.assertFalse(precision_pass(geometry))
+        geometry['actuator']['min_mm']=2.; geometry['actuator']['grids']['millimetre']=False
+        self.assertFalse(precision_pass(geometry))
+        row=dict(scheduled=True,attempted=True,choice='gained',control=dict(solved=True,available=False,eligible=False),
+                 earlier=dict(solved=True,available=True,eligible=True,geometry=geometry),comparison=dict(forecast_delta_m=1.,
+                 original_realized_2s=None,command_knot_max_difference=.3,shortlist=False,revised={'geometry':geometry}))
+        result=counts([row,dict(scheduled=False,attempted=False,choice='not_offered')])
+        self.assertEqual((result['warnings'],result['earlier_winners'],result['earlier_eligible_mm_grid_rejections'],result['shortlist']),(2,1,1,0))
+        self.assertEqual(counts([])['warnings'],0)
+
+    def test_development_fork_replaces_one_slot_once_then_resumes_stock_generation(self):
+        from types import SimpleNamespace
+        from nuplan_official.one_command_fork import OneCommandFork, PROBE_SLOT, FootprintTrialPlanner
+        normal = [(1.,.35,'ordinary+','lat+'),(*PROBE_SLOT,'ordinary-','lat-'),(.8,-.35,'yield','lat-yield')]
+        revised = [(*PROBE_SLOT,'alternative','lat-alternative')]
+        for arm in ('sham','fork'):
+            planner = object.__new__(OneCommandFork); planner._ticket={'elapsed_us':1_399_872}; planner._arm=arm
+            planner._shadow=SimpleNamespace(_candidates=unittest.mock.Mock(side_effect=lambda *args,**kwargs:iter(revised)))
+            planner.stats={'one_command_fork':{'substitutions':0}};planner._at_issue=False
+            def at(time):
+                return list(planner._candidates(None,None,None,time,'lane',family='release_guarded',attempts=[],options=()))
+            with unittest.mock.patch.object(FootprintTrialPlanner,'_candidates',side_effect=lambda *args,**kwargs:iter(normal)):
+                self.assertEqual(at(1.2),normal)
+                planner._at_issue=True
+                self.assertEqual(at(1.399872),[normal[0],revised[0],normal[2]] if arm=='fork' else normal)
+                planner._at_issue=False
+                self.assertEqual(at(1.6),normal)
+                self.assertEqual(planner._shadow._candidates.call_count,2)
+                self.assertEqual(planner.stats['one_command_fork']['substitutions'],int(arm=='fork'))
+                if arm=='fork':
+                    with self.assertRaisesRegex(ValueError,'Unauthorized'):
+                        at(1.399872)
+
+    def test_fork_motion_interpolates_real_clocks_and_separates_station_from_travel(self):
+        from nuplan_official.one_command_fork import measured_advances
+        stamps = [27,200_052,1_100_027,2_100_027]
+        station = [70.,71.,75.5,80.5]
+        centers = [(0.,0.),(1.,0.),(1.,9.),(1.,19.)]
+        steps = measured_advances(stamps,station,centers,200_025)
+        self.assertAlmostEqual(steps['next_replan']['route_advance_m'],1.)
+        self.assertAlmostEqual(steps['two_seconds']['route_advance_m'],10.)
+        self.assertAlmostEqual(steps['two_seconds']['center_travel_m'],19.)
+        self.assertAlmostEqual(steps['scenario_end']['route_advance_m'],10.5)
+        with self.assertRaisesRegex(ValueError,'Missing'):
+            measured_advances(stamps[:3],station[:3],centers[:3],200_025)
+        with self.assertRaisesRegex(ValueError,'Invalid'):
+            measured_advances(stamps[::-1],station,centers,200_025)
+
+    def test_fork_clearance_distinguishes_covered_touch_from_failed_polygon(self):
+        import shapely
+        from nuplan_official.one_command_fork import coverage_summary
+        road=shapely.box(-2.,-2.,2.,2.); times=[0,99998,200010]
+        hulls=[shapely.box(-1.,-1.,1.,1.),shapely.box(0.,-.5,1.99,.5)]
+        inside=coverage_summary(hulls,road,times)
+        self.assertAlmostEqual(inside['min_clearance_m'],.01)
+        self.assertEqual(inside['closest_interval_us'],times[1:])
+        touch=coverage_summary([hulls[0],shapely.box(0.,-.5,2.,.5)],road,times)
+        self.assertTrue(touch['covered'])
+        self.assertEqual(touch['min_clearance_m'],0.)
+        outside=coverage_summary([hulls[0],shapely.box(0.,-.5,2.1,.5)],road,times)
+        self.assertFalse(outside['covered'])
+        self.assertIsNone(outside['min_clearance_m'])
+        self.assertEqual(outside['failed_interval_ends_us'],[200010])
+
+    def test_offset_probe_only_replaces_one_slot_and_measures_padded_clearance(self):
+        import shapely
+        from nuplan_official.release_sweep_audit import PROBE_SLOT, locate_sweeps, replacement_winner
+        window = dict(road=.2,traffic=1.,map_ok=True,step_ok=True,progress=8.)
+        def candidate(slot,eligible,progress):
+            return dict(window,fraction=slot[0],offset=slot[1],eligible=eligible,progress=progress)
+        competitor = (.8,-.35)
+        bank = [candidate(PROBE_SLOT,False,11.),candidate(competitor,True,8.)]
+        self.assertEqual(replacement_winner(bank,{'eligible':False}),competitor)
+        self.assertEqual(replacement_winner(bank,dict(window=window,eligible=True)),PROBE_SLOT)
+        self.assertEqual(replacement_winner(bank[::-1],dict(window=window,eligible=True)),competitor)
+        self.assertEqual(replacement_winner(bank,dict(window=dict(window,progress=7.),eligible=True)),competitor)
+        start = ego(t_us=19); end = ego(x=1.,t_us=100_019)
+        clock = (100_000,); forecasts = {100_000:dict(plan=end,actuator=end)}
+        top = start.center.y+start.car_footprint.width/2.+.18
+        for clearance in (.002,0.,-.002):
+            surface = shapely.box(-100.,-100.,100.,top+clearance)
+            result = locate_sweeps(start,forecasts,clock,surface,measure_clearance=True)
+            measured = result['paths']['actuator']['padded_clearance']
+            if clearance<0.:
+                self.assertFalse(result['map_ok'])
+                self.assertIsNone(measured)
+            else:
+                self.assertTrue(result['map_ok'])
+                self.assertAlmostEqual(measured['min_m'],clearance)
+                self.assertEqual(measured['interval_us'],[0,100_000])
+
+    def test_sweep_audit_localizes_first_path_and_distinguishes_padding_from_map_gaps(self):
+        import shapely
+        from nuplan_official.proposal_window import TrafficWindow, evaluate_sweeps
+        from nuplan_official.release_sweep_audit import locate_sweeps
+        start = ego(t_us=17)
+        horizons = (100_000,200_000,300_000)
+        surface = shapely.box(-100.,-100.,100.,start.center.y+start.car_footprint.width/2.+.19)
+        forecast = {stamp:dict(plan=ego(x=index,y=0.,t_us=17+stamp),actuator=ego(x=index,y=side,t_us=17+stamp))
+                    for index,(stamp,side) in enumerate(zip(horizons,(0.,.10,.5)),1)}
+        result = locate_sweeps(start,forecast,horizons,surface,bounds=(-300.,-300.,300.,300.))
+        self.assertEqual(result['map_ok'],evaluate_sweeps(start,forecast,surface,TrafficWindow([],horizons),.1,3.).map_ok)
+        self.assertEqual(result['first_paths'],['actuator'])
+        detail = result['paths']['actuator']
+        self.assertEqual(detail['first']['interval_us'],[100_000,200_000])
+        self.assertEqual(detail['first']['cause'],'padding_only')
+        self.assertEqual(detail['physical_hull_failure_ends_us'],[300_000])
+        self.assertEqual(detail['physical_box_failure_us'],[300_000])
+        self.assertIsNone(result['paths']['plan']['first'])
+        shifted = {stamp:dict(plan=row['actuator'],actuator=row['plan']) for stamp,row in forecast.items()}
+        self.assertEqual(locate_sweeps(start,shifted,horizons,surface)['first_paths'],['plan'])
+        end = ego(x=10.,t_us=100_017)
+        hole = shapely.box(start.center.x+4.9,-.1,start.center.x+5.1,.1)
+        holed = shapely.box(-100.,-100.,100.,100.).difference(hole)
+        tied = locate_sweeps(start,{100_000:dict(plan=end,actuator=end)},horizons[:1],holed)
+        self.assertEqual(tied['first_paths'],['plan','actuator'])
+        self.assertEqual(tied['paths']['plan']['first']['cause'],'between_endpoints')
+        self.assertEqual(tied['paths']['plan']['physical_box_failure_us'],[])
+        tiny_gap = shapely.box(-100.,-100.,100.,100.).difference(shapely.box(start.center.x+5.,0.,start.center.x+5.000001,.000001))
+        tiny = locate_sweeps(start,{100_000:dict(plan=end,actuator=end)},horizons[:1],tiny_gap)
+        self.assertFalse(tiny['map_ok'])
+        self.assertEqual(tiny['paths']['plan']['first']['cause'],'unresolved_overlay')
+        self.assertEqual(tiny['paths']['plan']['positive_area_ends_us'],[])
+        forecast[horizons[-1]]['plan']=start
+        with self.assertRaisesRegex(ValueError,'issue clock'):
+            locate_sweeps(start,forecast,horizons,surface)
+
+    def test_matched_sweeps_check_moving_traffic_and_map_interior_on_both_paths(self):
+        from types import SimpleNamespace
+        from shapely.geometry import box
+        from nuplan_official.proposal_window import TrafficWindow, evaluate_sweeps
+        horizons = tuple(range(100_000, 500_001, 100_000))
+        initial = ego(v=0.)
+        surface = box(-25., -25., 25., 25.)
+        forecast = {stamp: {kind: ego(v=0., t_us=stamp) for kind in ('plan', 'actuator')} for stamp in horizons}
+        def traffic(speed):
+            actor = SimpleNamespace(box=SimpleNamespace(geometry=box(-.2, 7.8, .2, 8.2)), velocity=StateVector2D(0.,speed))
+            return TrafficWindow([actor], horizons)
+        clear = evaluate_sweeps(initial, forecast, surface, traffic(20.), .8, 1.)
+        crossing = evaluate_sweeps(initial, forecast, surface, traffic(-20.), .8, 1.)
+        self.assertTrue(clear.available(clear, .05, .9))
+        self.assertTrue(crossing.step_ok and crossing.map_ok)
+        self.assertLess(crossing.traffic, 0.)
+        self.assertFalse(crossing.available(clear, .05, .9))
+        for kind in ('plan', 'actuator'):
+            with self.subTest(kind=kind):
+                later = {stamp: dict(item) for stamp,item in forecast.items()}
+                later[horizons[-1]][kind] = ego(x=8., v=0., t_us=horizons[-1])
+                gap = surface.difference(box(5.8, -.1, 6.1, .1))
+                blocked = evaluate_sweeps(initial, later, gap, traffic(20.), .8, 1.)
+                self.assertFalse(blocked.map_ok)
+                self.assertTrue(blocked.step_ok)
+                self.assertFalse(blocked.available(clear, .05, .9))
+
+    def test_proposal_promotion_does_not_hide_new_failures_or_callback_cost(self):
+        import pandas as pd
+        from nuplan_official.proposal_study import paired_effect
+        baseline = pd.DataFrame(dict(score=[0., .5, .2], road=[0, 1, 1], faults=[0, 0, 0],
+                                     making=[1, 1, 1], progress=[.7, .8, .9]), index=['rescued', 'previously_safe', 'other'])
+        totals = dict(callback_ms=[10., 140.], errors=0, fault_cases=0)
+        candidate = baseline.copy()
+        candidate.loc['rescued', ['score','road']] = [1., 1]
+        accepted = paired_effect(baseline, candidate, totals, dict(totals, callback_ms=[20.,200.]))
+        self.assertTrue(accepted['qualifies'])
+        candidate.loc['previously_safe', ['score','road']] = [0., 0]
+        refused = paired_effect(baseline, candidate, totals, dict(totals, callback_ms=[20.,201.]))
+        self.assertGreater(refused['delta_points'], 0.)
+        self.assertEqual(refused['new_road'], ['previously_safe'])
+        self.assertEqual({key for key,passed in refused['gates'].items() if not passed}, {'no_new_road','callback_budget'})
+        self.assertFalse(refused['qualifies'])
+
+    def test_footprint_trial_never_replaces_escape_emergency_or_standstill(self):
+        from types import SimpleNamespace
+        from nuplan_official.footprint_trial_planner import FootprintTrialPlanner
+        planner = FootprintTrialPlanner('select', None, None)
+        planner._planner = SimpleNamespace(l1_active=False)
+        for level, brake, speed, status in [(1, None, 10., 'optimal'), (0, 'aeb_qp', 10., 'optimal'),
+                                             (0, None, .3, 'optimal'), (0, None, 10., 'infeasible')]:
+            command = (object(), object(), dict(escape_level=level, brake_intent=brake, status=status))
+            with unittest.mock.patch.object(wrapper.HAENuPlanPlanner, '_plan_view', return_value=command), \
+                 unittest.mock.patch.object(planner, '_select') as select:
+                self.assertEqual(planner._plan_view(None, None, [0., speed, 0.], None, 0.), command)
+                select.assert_not_called()
+        self.assertEqual(pickle.loads(pickle.dumps(planner)).name(), 'FootprintTrialPlanner[select]')
+        with self.assertRaises(ValueError):
+            FootprintTrialPlanner('unknown', None, None)
+
     def test_departure_audit_uses_preceding_controller_plan_at_actual_time(self):
         from types import SimpleNamespace
         from nuplan_official.road_departure_audit import prior_plan
@@ -307,6 +968,242 @@ class WrapperPlanner(unittest.TestCase):
         self.assertLess(predicted[500_000]['actuator'].dynamic_car_state.rear_axle_velocity_2d.x, 9.)
         self.assertGreater(predicted[500_000]['actuator'].rear_axle.heading, 0.)
         self.assertEqual(predicted[500_000]['measured'].tire_steering_angle, 0.)
+
+    def test_fixed_plan_lqr_fits_once_and_preserves_every_tracked_tick(self):
+        from types import SimpleNamespace
+        from nuplan.planning.simulation.trajectory.interpolated_trajectory import InterpolatedTrajectory
+        from nuplan_official import front_corner_warning as warning
+        from nuplan_official.brake_intent import BrakeIntentTrajectory
+        vehicle = get_pacifica_parameters()
+        tracker = warning.AEBReleaseTracker(vehicle=vehicle, q_longitudinal=[10.], r_longitudinal=[1.],
+            q_lateral=[1.,10.,0.], r_lateral=[1.], discretization_time=.1, tracking_horizon=10,
+            jerk_penalty=1e-4, curvature_rate_penalty=.01, stopping_proportional_gain=.5, stopping_velocity=.2)
+        model = warning.KinematicBicycleModel(vehicle)
+        horizon = tuple(range(100_000,2_000_001,100_000))
+        for braking in (False, True):
+            with self.subTest(braking=braking):
+                states = [ego(x=index*(.5 if braking else 1.), y=.008*index**2, heading=.012*index,
+                              v=5., t_us=111+200_000*index) for index in range(41)]
+                plan = BrakeIntentTrajectory(states,'aeb_active') if braking else InterpolatedTrajectory(states)
+                sample = SimpleNamespace(ego_state=states[0],trajectory=plan,iteration=SimpleNamespace(index=9))
+                expected = warning.forecasts_at_callback(sample,model,tracker=tracker,horizons=horizon)
+                with unittest.mock.patch.object(warning,'get_velocity_curvature_profiles_with_derivatives_from_poses',
+                    wraps=warning.get_velocity_curvature_profiles_with_derivatives_from_poses) as fits:
+                    actual = warning.forecasts_at_callback(sample,model,tracker=tracker,horizons=horizon,fit_once=True)
+                    self.assertEqual(fits.call_count,1)
+                for stamp in horizon:
+                    for kind in ('plan','actuator'):
+                        previous, current = expected[stamp][kind], actual[stamp][kind]
+                        self.assertEqual(previous.time_us,current.time_us)
+                        for item in (lambda state: list(state.rear_axle), lambda state: state.tire_steering_angle,
+                                     lambda state: state.dynamic_car_state.rear_axle_velocity_2d.array,
+                                     lambda state: state.dynamic_car_state.rear_axle_acceleration_2d.array):
+                            np.testing.assert_allclose(item(previous),item(current),atol=1e-10,rtol=0)
+                self.assertNotIn('_compute_reference_velocity_and_curvature_profile',vars(tracker))
+                preview = warning.fixed_plan_tracker(tracker,plan)
+                with self.assertRaisesRegex(ValueError,'different trajectory'):
+                    preview._compute_reference_velocity_and_curvature_profile(None,InterpolatedTrajectory(states))
+
+    def test_guarded_proposals_distinguish_road_risk_from_positive_traffic_advisories(self):
+        from nuplan_official.footprint_trial_planner import COMPACT_ROAD, COMPACT_TRAFFIC, guarded_proposals
+        from nuplan_official.proposal_window import Window
+        for window, expected in [(Window(.9,.25,3.,True,True),()), (Window(.9,-.03,3.,True,True),COMPACT_TRAFFIC),
+                                 (Window(.9,.25,3.,True,False),COMPACT_TRAFFIC), (Window(.2,.8,3.,True,True),COMPACT_ROAD),
+                                 (Window(.9,.8,3.,False,True),COMPACT_ROAD)]:
+            self.assertEqual(guarded_proposals(window),expected)
+        for bank in (COMPACT_ROAD,COMPACT_TRAFFIC):
+            self.assertEqual(len(bank),4)
+            self.assertLessEqual(max(abs(offset) for _,offset in bank),.35)
+        self.assertIn((.65,0.),COMPACT_TRAFFIC)
+
+    def test_disclosed_reserve_cannot_be_reselected_through_a_shared_data_directory(self):
+        from nuplan_official.proposal_study import claim_reserve, db_folder, followup_cohort, reserve_record
+        with TemporaryDirectory() as temp:
+            original = Path(temp)/'initial'
+            db_folder(original).mkdir(parents=True)
+            first, second = Path(temp)/'first', Path(temp)/'second'
+            for path in (first,second):
+                db_folder(path).parent.mkdir(parents=True)
+                db_folder(path).symlink_to(db_folder(original), target_is_directory=True)
+            metadata = dict(cohort_sha256='cohort',source_sha256='frozen')
+            claim_reserve(first,metadata,'winner')
+            claim_reserve(first,metadata,'winner')
+            self.assertEqual(reserve_record(first),reserve_record(second))
+            with self.assertRaisesRegex(ValueError,'already assigned'):
+                claim_reserve(second,metadata,'winner')
+            with self.assertRaisesRegex(ValueError,'already assigned'):
+                claim_reserve(first,metadata,'different')
+            with self.assertRaisesRegex(ValueError,'already used'):
+                followup_cohort(Path(temp)/'later',original)
+
+    def test_new_study_excludes_prior_development_reserve_and_inherited_drives(self):
+        from nuplan_official.proposal_study import drive, previous_drives, save
+        with TemporaryDirectory() as temp:
+            path = Path(temp)/'cohort.json'
+            cases = {split: dict(log=log, drive=drive(log), split=split) for split,log in
+                     [('development','2021-01-01_veh-01_001_002'),('reserve','2021-01-02_veh-02_003_004')]}
+            save(path,dict(cases=cases,excluded_drives=['earlier-drive']))
+            self.assertEqual(previous_drives([path]), {drive('2021-01-01_veh-01_100_200'),
+                                                      drive('2021-01-02_veh-02_000_001'),'earlier-drive'})
+            self.assertEqual(previous_drives([]),set())
+            cases['reserve']['drive']='wrong-parent'
+            broken = Path(temp)/'bad.json'
+            save(broken,dict(cases=cases,excluded_drives=[]))
+            with self.assertRaisesRegex(ValueError,'Invalid parent drive'):
+                previous_drives([broken])
+
+    def test_yield_recovery_profile_is_bounded_and_reaches_both_solver_backends(self):
+        from coupled_planner import CoupledQP, DirectCoupledOSQP, TripleIntegrator, tracking_speed
+        from nuplan_official.footprint_trial_planner import yield_speed_profile
+        model = TripleIntegrator(N=40,dt=.2)
+        target = yield_speed_profile(model,10.,.6)
+        np.testing.assert_array_equal(target[:10],np.full(10,6.))
+        np.testing.assert_allclose(target[10:20],np.arange(6.4,10.1,.4))
+        np.testing.assert_array_equal(target[19:],np.full(21,10.))
+        np.testing.assert_array_equal(yield_speed_profile(model,10.,1.),np.full(40,10.))
+        for invalid in (target[:-1],target+1.,target*np.nan):
+            with self.assertRaisesRegex(ValueError,'profile'):
+                tracking_speed(6.,6.,None,profile=invalid,profile_steps=40)
+        with self.assertRaisesRegex(ValueError,'profile'):
+            tracking_speed(6.,6.,None,profile=target)
+        free = np.full(40,1e4)
+        args = (np.array([0.,6.,0.,0.,0.,0.]),-free,free,0.,6.)
+        stock = DirectCoupledOSQP(model,prepare_backstop=False)
+        ordinary, status, _ = stock.solve(*args,backstop=False)
+        self.assertEqual(status,'optimal')
+        direct = DirectCoupledOSQP(model,profiled_tracking=True,prepare_backstop=False)
+        flat, status, _ = direct.solve(*args,backstop=False,speed_profile=np.full(40,6.))
+        self.assertEqual(status,'optimal')
+        np.testing.assert_allclose(flat,ordinary,atol=1e-10,rtol=0.)
+        rising, status, _ = direct.solve(*args,backstop=False,speed_profile=target)
+        self.assertEqual(status,'optimal')
+        np.testing.assert_allclose(direct.l,stock.l,atol=0.,rtol=0.)
+        np.testing.assert_allclose(direct.u,stock.u,atol=0.,rtol=0.)
+        self.assertGreater(rising[1,-1],ordinary[1,-1]+3.)
+        with unittest.mock.patch.object(direct,'_residual_ok',return_value=False):
+            exact, status, _ = direct.solve(*args,speed_profile=target)
+        self.assertEqual(status,'optimal_clarabel')
+        self.assertIsInstance(direct._bk,CoupledQP)
+        np.testing.assert_array_equal(direct._bk.ref_v.value,target)
+        np.testing.assert_allclose(exact[1],rising[1],atol=.025,rtol=0.)
+
+    def test_release_measure_uses_comparator_clock_and_requires_reactive_progress(self):
+        from types import SimpleNamespace
+        import pandas as pd
+        from nuplan_official.proposal_study import release_comparison, release_motion
+        times = np.arange(31)*100_000
+        history = SimpleNamespace(data=[SimpleNamespace(ego_state=ego(x=tick*.2,t_us=int(stamp)+11)) for tick,stamp in enumerate(times)])
+        trace = [dict(t=stamp,level=0,status='optimal',brake_intent=None) for stamp in (0.,.2,.4,.6,.8,1.)]
+        decision = dict(t=.2,selected=True,families={'old':dict(attempts=[{'fraction':.8}],recommended=0)})
+        stats = dict(trace=trace,footprint_trial={'decisions':[decision]})
+        measured = release_motion(stats,history)
+        self.assertEqual(measured['released_at'],.4)
+        old = pd.DataFrame([dict(score=.5,road=1.,making=1.,faults=0,progress=.8)],index=['sample'])
+        totals = dict(callback_ms=[1.,10.],fault_cases=0,errors=0)
+        before = {'sample':{'motion':measured}}
+        after = {'sample':{'motion':dict(measured,released_at=None,distance=[2.*val for val in measured['distance']])}}
+        result = release_comparison(old,old,totals,totals,'r',before,after)
+        self.assertAlmostEqual(result['mean_travel_delta_m'],4.)
+        self.assertFalse(result['qualifies'])
+        self.assertTrue(release_comparison(old,old,totals,totals,'nr',before,after)['qualifies'])
+        self.assertTrue(release_comparison(old,old.assign(progress=.81),totals,totals,'r',before,after)['qualifies'])
+        trace[2]['brake_intent']='aeb_active'
+        self.assertIsNone(release_motion(stats,history)['released_at'])
+
+    def test_release_crossed_tick_separates_command_and_state_on_the_archived_clock(self):
+        from types import SimpleNamespace
+        from nuplan.planning.simulation.simulation_time_controller.simulation_iteration import SimulationIteration
+        from nuplan.planning.simulation.trajectory.interpolated_trajectory import InterpolatedTrajectory
+        from nuplan_official.front_corner_warning import AEBReleaseTracker, KinematicBicycleModel
+        from nuplan_official.release_replay import crossed_tick
+        vehicle = get_pacifica_parameters()
+        tracker = AEBReleaseTracker(vehicle=vehicle,q_longitudinal=[10.],r_longitudinal=[1.],q_lateral=[1.,10.,0.],
+            r_lateral=[1.],discretization_time=.1,tracking_horizon=10,jerk_penalty=1e-4,curvature_rate_penalty=.01,
+            stopping_proportional_gain=.5,stopping_velocity=.2)
+        model = KinematicBicycleModel(vehicle,accel_time_constant=.2,steering_angle_time_constant=.05)
+        current = SimulationIteration(TimePoint(100_017),7)
+        following = SimulationIteration(TimePoint(200_049),8)
+        tick = following.time_point-current.time_point
+        plans = [InterpolatedTrajectory([ego(x=index*.2*speed,v=speed,t_us=100_017+index*200_000)
+                                         for index in range(41)]) for speed in (5.,8.)]
+        def replay(speeds,commands):
+            starts = [SimpleNamespace(iteration=current,ego_state=ego(v=speed,t_us=100_017),trajectory=plan)
+                      for speed,plan in zip(speeds,commands)]
+            ends = [SimpleNamespace(iteration=following,ego_state=model.propagate_state(sample.ego_state,
+                    tracker.track_trajectory(current,following,sample.ego_state,sample.trajectory),tick)) for sample in starts]
+            return starts,ends
+        starts,ends = replay((6.,6.),plans)
+        result = crossed_tick(starts,ends,tracker,model)
+        self.assertEqual(result['tick_us'],100_032)
+        self.assertEqual(max(result['entry_difference'].values()),0.)
+        self.assertEqual(result['effects']['request_mps2']['state'],0.)
+        self.assertGreater(result['effects']['request_mps2']['command'],0.)
+        starts,ends = replay((6.,7.),[plans[0]]*2)
+        result = crossed_tick(starts,ends,tracker,model)
+        self.assertEqual(result['effects']['request_mps2']['command'],0.)
+        self.assertLess(result['effects']['request_mps2']['state'],0.)
+        with self.assertRaisesRegex(ValueError,'Own command'):
+            crossed_tick(starts,ends[::-1],tracker,model)
+        ends[0].iteration=SimulationIteration(TimePoint(200_050),8)
+        with self.assertRaisesRegex(ValueError,'clock'):
+            crossed_tick(starts,ends,tracker,model)
+
+    def test_archived_stream_swap_reproduces_partial_tick_and_isolates_extra_yields(self):
+        from types import SimpleNamespace
+        from nuplan.planning.simulation.simulation_time_controller.simulation_iteration import SimulationIteration
+        from nuplan_official.brake_intent import command_at
+        from nuplan_official.front_corner_warning import KinematicBicycleModel
+        from nuplan_official.release_replay import WINDOW_US, crossed_window, first_command
+        clocks = [SimulationIteration(TimePoint(13+index*100_123),index) for index in range(25)]
+        initial = ego(v=6.,t_us=13)
+        model = KinematicBicycleModel(get_pacifica_parameters(),accel_time_constant=.2,steering_angle_time_constant=.05)
+        tracker = SimpleNamespace(track_trajectory=lambda now,later,state,plan: command_at(state,plan.request))
+        histories,tables = [],[]
+        for scheduled in (False,True):
+            history,actions,state = [],{},initial
+            for index,clock in enumerate(clocks):
+                slow = scheduled and 2<=index<7
+                stamp = clock.time_point.time_us
+                offset = (5e-7 if index==2 else .1) if slow else 0.
+                knots = [ego(t_us=stamp),ego(x=1.+offset,t_us=stamp+200_000)]
+                plan = SimpleNamespace(start_time=clock.time_point,get_sampled_trajectory=lambda knots=knots: knots,
+                                       request=-1. if slow else 0.)
+                history.append(SimpleNamespace(iteration=clock,ego_state=state,trajectory=plan))
+                actions[stamp] = dict(fraction=.8 if slow else None,road_trigger=True,traffic_or_step_trigger=False)
+                if index+1<len(clocks):
+                    later = clocks[index+1]
+                    state = model.propagate_state(state,tracker.track_trajectory(clock,later,state,plan),later.time_point-clock.time_point)
+            histories.append(history); tables.append(actions)
+        self.assertEqual(first_command(histories),(2,3,0.))
+        self.assertEqual(first_command([histories[0]]*2),(None,None,0.))
+        stamps = [clock.time_point.time_us for clock in clocks]; start = stamps[2]
+        measured = {}
+        for key,history in zip(('return_m','release_m'),histories):
+            coords = np.array([[sample.ego_state.center.x,sample.ego_state.center.y] for sample in history])
+            path = np.r_[0.,np.linalg.norm(np.diff(coords,axis=0),axis=1).cumsum()]
+            measured[key] = float(np.interp(start+WINDOW_US,stamps,path)-path[2])
+        replay = crossed_window(histories,2,tracker,model,measured,tables)
+        self.assertEqual(replay['verified_transitions'],40)
+        self.assertEqual(replay['scheduled_only_yield_issues'],5)
+        self.assertEqual(replay['scheduled_only_yield_ticks'],5)
+        self.assertEqual(replay['effect_m']['state'],0.)
+        self.assertEqual(replay['remaining_commands_effect_m'],0.)
+        self.assertAlmostEqual(replay['scheduled_only_yield_effect_m'],measured['release_m']-measured['return_m'])
+        with self.assertRaises(AssertionError):
+            crossed_window(histories,2,tracker,model,dict(measured,release_m=measured['release_m']+.1),tables)
+
+    def test_return_room_offers_no_offset_until_preview_can_fit_an_out_and_back(self):
+        from nuplan_official.footprint_trial_planner import COMPACT_ROAD, COMPACT_TRAFFIC, MATCHED_PROPOSALS, RETURN_SPAN_M, guarded_proposals
+        from nuplan_official.proposal_window import Window
+        self.assertAlmostEqual(RETURN_SPAN_M, 4. * np.sqrt(.35 / .2 - .35**2 / 4.))
+        for road, traffic, normal in ((.1,1.,COMPACT_ROAD), (.8,-.1,COMPACT_TRAFFIC)):
+            with self.subTest(road=road, traffic=traffic):
+                for distance in (0., RETURN_SPAN_M - 1e-6):
+                    window = Window(road, traffic, distance, True, True)
+                    self.assertEqual(guarded_proposals(window), normal)
+                    self.assertEqual(guarded_proposals(window,return_room=True), MATCHED_PROPOSALS['proposal_speed'])
+                self.assertEqual(guarded_proposals(Window(road, traffic, RETURN_SPAN_M, True, True),return_room=True),normal)
+        self.assertEqual(guarded_proposals(Window(.8,.25,0.,True,True),return_room=True),())
 
     def test_long_shadow_counts_real_lead_and_unique_scenarios(self):
         from nuplan_official.front_corner_warning import ACTUATOR_METHODS, LONG_HORIZONS_US, score_horizon, aggregate
@@ -432,6 +1329,42 @@ class WrapperPlanner(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'incomplete latest'):
                 summarize.load('off_demo_nr')
 
+    def test_matrix_rejects_swapped_hae_schedule_even_with_matching_ids(self):
+        import pandas as pd
+        from nuplan_official import summarize
+        right, wrong = 'HAENuPlanPlanner[hae]', 'HAENuPlanPlanner[async_hae]'
+        with TemporaryDirectory() as directory:
+            for name in ('off_hae_planner_nr', 'off_hae_planner_c2.4_4.13_m4.05_r'):
+                run = Path(directory) / name / 'challenge' / '001'
+                (run / 'aggregator_metric').mkdir(parents=True)
+                runner = pd.DataFrame([dict(scenario_name='token', succeeded=True)])
+                metrics = pd.DataFrame([dict(scenario='token', log_name='log', score=1., **dict.fromkeys(summarize.METRICS, 1.)),
+                                        dict(scenario='final_score', log_name=None, score=1., num_scenarios=1)])
+                for runner_id, metric_id in [(right, wrong), (wrong, right), (wrong, wrong), (right, right)]:
+                    with self.subTest(name=name, runner=runner_id, metric=metric_id):
+                        runner.assign(planner_name=runner_id).to_parquet(run / 'runner_report.parquet')
+                        metrics.assign(planner_name=metric_id).to_parquet(run / 'aggregator_metric' / 'scores.parquet')
+                        if runner_id == metric_id == right:
+                            self.assertIsNotNone(summarize.load(name, exp=directory)[0])
+                        else:
+                            with self.assertRaisesRegex(ValueError, 'planner identity mismatch'):
+                                summarize.load(name, exp=directory)
+
+    def test_timing_history_cannot_be_substituted_across_schedules_or_scenarios(self):
+        from nuplan.planning.simulation.simulation_log import SimulationLog
+        from nuplan_official import summarize
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'simulation_log/HAENuPlanPlanner[hae]/turn/log/token/token.msgpack.xz'
+            path.parent.mkdir(parents=True)
+            path.touch()
+            for variant, token in [('async_hae', 'token'), ('hae', 'different')]:
+                history = unittest.mock.Mock(planner=wrapper.HAENuPlanPlanner(variant))
+                history.scenario.scenario_name = token
+                with self.subTest(variant=variant, token=token), \
+                     unittest.mock.patch.object(SimulationLog, 'load_data', return_value=history), \
+                     self.assertRaisesRegex(ValueError, 'timing history'):
+                    summarize.planner_stats(directory, {'token'}, expected_runner='HAENuPlanPlanner[hae]')
+
     def test_callback_includes_frame_and_plan_and_separates_cache(self):
         planner = self.planner()
         planner._iteration, planner._last_traj = 0, None
@@ -470,9 +1403,9 @@ class WrapperPlanner(unittest.TestCase):
         self.assertIsNot(p.qp, p.qp_comfort)              # restored after the nominal solve
         self.assertEqual(self.planner("no_hae", comfort_a_max=2.0)._qp_limits, {"a_max": 2.0})
         self.assertEqual(self.planner("hae")._qp_limits, {})
-        for variant in ("async_hae", "ssc"):
-            with self.assertRaises(ValueError):
-                wrapper.HAENuPlanPlanner(variant=variant, comfort_a_max=2.2)
+        self.assertEqual(self.planner("async_hae", comfort_a_max=2.0)._qp_limits, {"a_max": 2.0})   # HAE-Async takes them too
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant="ssc", comfort_a_max=2.2)
 
     def test_positive_reference_ramp_only_shapes_nominal_speed_cost(self):
         model = TripleIntegrator(N=40, dt=wrapper.DT_PLAN)
@@ -551,6 +1484,198 @@ class WrapperPlanner(unittest.TestCase):
         self.assertFalse(stitched)
         self.assertEqual(got_lon[0], 4.2)
 
+    def test_heading_extent_widens_the_lateral_clearance_tests_only_while_planning(self):
+        import scenarios as S
+        from types import SimpleNamespace
+        base = S.lane_clear_dist(1.0)
+        p = wrapper.HAENuPlanPlanner(variant='hae', heading_extent=True)
+        self.assertTrue(p._heading_extent)
+        S.EGO_EXTRA = 0.4
+        try:
+            self.assertAlmostEqual(S.lane_clear_dist(1.0), base + 0.4)
+            self.assertTrue(S._in_lane(base + 0.3, 0., 1.0) and not S._in_lane(base + 0.5, 0., 1.0))
+            self.assertFalse(S.lateral_overlap(SimpleNamespace(half_w=1.0), S.EGO_HALF_W + 1.2, 0.))     # true geometry only
+            beside = S.Obstacle(s0=1., v=16.7, lane0=-2.2)                                                # alongside, inside the buffer
+            h = S.build_homotopy(S.Scenario("unit", 0.0, 16.7, [beside], False), 0., 0., S.EGO_LANE, TripleIntegrator(N=40, dt=wrapper.DT_PLAN), ego_l=0.)
+            self.assertTrue(np.all(h.s_ub > 1e3))                                                         # still sets no bound
+        finally:
+            S.EGO_EXTRA = 0.0
+        self.assertAlmostEqual(S.lane_clear_dist(1.0), base)
+        for bad in ({'heading_extent': 1},):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant='hae', **bad)
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant='ssc', heading_extent=True)
+
+    def test_curve_a_lat_lowers_the_curvature_speed_limit(self):
+        limits = {}
+        for value in (None, 1.5):
+            p = self.planner(curve_a_lat=value)
+            p._ref = nr.RefLine(np.column_stack((np.linspace(0., 300., 301), np.zeros(301))), 0., 0.)
+            p._kappa = np.full(len(p._ref.s), 1. / 20.)                    # 20 m radius all along
+            limits[value] = p._v_curve(0.)
+        self.assertAlmostEqual(limits[None], np.sqrt(wrapper.A_LAT_CURVE * 20.), places=6)
+        self.assertAlmostEqual(limits[1.5], np.sqrt(1.5 * 20.), places=6)
+        for bad in (0., -1., float('nan')):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant='hae', curve_a_lat=bad)
+
+    def test_turn_limit_caps_speed_and_acceleration_only_in_or_just_before_a_curve(self):
+        p = self.planner(turn_limit=True, comfort_a_max=2.2)
+        p._ref = nr.RefLine(np.column_stack((np.linspace(0., 300., 301), np.zeros(301))), 0., 0.)
+        p._kappa = np.where((p._ref.s >= 100.) & (p._ref.s <= 130.), 0.06, 0.0)
+        self.assertEqual(p._turn_curvature(20.), 0.)                         # straight, curve still 80 m away
+        self.assertEqual(p._turn_curvature(90.), 0.06)                       # within 15 m of the curve
+        self.assertEqual(p._turn_curvature(115.), 0.06)                      # in the curve
+        self.assertEqual(p._turn_curvature(140.), 0.)                        # past the curve
+        self.assertIsNone(p._accel_cap([20., 5., 0.], None))
+        self.assertEqual(p._accel_cap([115., 5., 0.], None), wrapper.TURN_A_MAX)
+        self.assertAlmostEqual(np.sqrt(wrapper.TURN_A_LAT / 0.06), 5.77, places=2)
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant='hae', turn_limit=True)         # needs a comfort limit
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, turn_limit=1)
+
+    def test_accel_cap_applies_to_the_nominal_qp_only_and_is_restored(self):
+        from coupled_planner import set_centripetal
+        planner = wrapper._planner_class('hae', {'a_max': 2.2})(TripleIntegrator(N=40, dt=0.2))
+        escape_a_max = planner.qp.a_max
+        scn = type('S', (), {'accel_cap': lambda self, x, m: 1.0})()
+        set_centripetal(planner, scn, np.array([0., 5., 0.]))
+        self.assertEqual((planner.qp_comfort.a_max, planner.qp.a_max), (1.0, escape_a_max))
+        set_centripetal(planner, type('S', (), {})(), np.array([0., 5., 0.]))
+        self.assertEqual((planner.qp_comfort.a_max, planner.qp.a_max), (2.2, escape_a_max))
+
+    def test_shift_heading_needs_lateral_shift(self):
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant='hae', shift_heading=True)      # needs lateral_shift
+        self.assertTrue(wrapper.HAENuPlanPlanner(variant='hae', lateral_shift=True, shift_heading=True)._shift_heading)
+
+    def test_yaw_ff_predicts_the_yaw_error_from_the_lateral_rate(self):
+        half = 0.5 * wrapper.R.EGO_L
+        self.assertAlmostEqual(wrapper.heading_extra(10., 0., 1., 0.45), half * np.sin(0.045))
+        self.assertAlmostEqual(wrapper.heading_extra(10., 0.2, -0.2, 0.45), half * np.sin(0.2))   # the measured error is a floor
+        self.assertAlmostEqual(wrapper.heading_extra(10., -0.1, 3., 0.45), half * np.sin(0.8 * 0.1 + 0.135))
+        self.assertAlmostEqual(wrapper.heading_extra(10., 0.1, 3.), wrapper.heading_extra(10., 0.1), places=12)
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant='hae', yaw_ff=0.45)             # needs a heading margin
+        for bad in (0., 2.5, float('nan')):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant='hae', heading_extent=True, yaw_ff=bad)
+        p = wrapper.HAENuPlanPlanner(variant='hae', heading_extent=True, yaw_ff=0.45)
+        self.assertEqual(p._yaw_ff, 0.45)
+        q = pickle.loads(pickle.dumps(wrapper.HAENuPlanPlanner(variant='hae', lateral_shift=True, shift_heading=True)))
+        self.assertEqual((q._yaw_ff, q._ff_rate), (None, 0.0))      # shift_heading reads _ff_rate without yaw_ff
+
+    def test_curv_ff_predicts_a_signed_yaw_error_from_the_smoothed_curvature_change(self):
+        stations = np.arange(0., 200., 1.)
+        straight, turn = np.zeros_like(stations), np.where(stations > 50., 0.05, 0.)
+        self.assertAlmostEqual(wrapper.curvature_rate(straight, stations, 10., 10.), 0., places=12)
+        self.assertAlmostEqual(wrapper.curvature_rate(turn, stations, 10., 0.5), 0., places=12)                 # standing: none
+        self.assertAlmostEqual(wrapper.curvature_rate(turn, stations, 10., 10.), 0., places=12)                 # turn not yet within 6 m
+        entering = wrapper.curvature_rate(turn, stations, 47., 10.)
+        self.assertGreater(entering, 0.)
+        self.assertLess(wrapper.curvature_rate(turn, stations, 47., 10.), 0.05 * 10.)          # smoothed: below the step
+        self.assertAlmostEqual(wrapper.curvature_rate(-turn, stations, 47., 10.), -entering)
+        half = 0.5 * wrapper.R.EGO_L
+        lag = 0.4 * entering
+        self.assertAlmostEqual(wrapper.heading_extra(10., 0., 0., 0., entering, 0.4), half * np.sin(lag))
+        self.assertAlmostEqual(wrapper.heading_extra(10., 0.3, 0., 0., entering, 0.4), half * np.sin(0.3))   # measured floor
+        self.assertAlmostEqual(wrapper.heading_extra(10., 0.1, 0., 0., entering), wrapper.heading_extra(10., 0.1), places=12)
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant='hae', curv_ff=0.4)
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant='hae', heading_extent=True, curv_ff=3.)
+        q = pickle.loads(pickle.dumps(wrapper.HAENuPlanPlanner(variant='hae', heading_extent=True, curv_ff=0.4)))
+        self.assertEqual((q._curv_ff, q._curv_rate), (0.4, 0.0))
+
+    def test_inverted_brake_reference_and_its_validation(self):
+        self.assertIsNone(wrapper.inverted_brake(0.2, 6., 40, 0.2))              # below INV_V_MIN
+        self.assertIsNone(wrapper.inverted_brake(7., 6., 40, 0.2))               # the plain stop already brakes at 0.91 v >= 6
+        rows = wrapper.inverted_brake(3., 6., 40, 0.2)
+        self.assertEqual(rows.shape, (40, 3))
+        k = wrapper.TRACKER_GAIN
+        self.assertAlmostEqual(rows[4, 1], 3. - 6. / k, places=6)               # reference speed 1 s ahead: v - decel / gain
+        self.assertLess(rows[4, 1], 0.)                                         # a reversing reference below decel / gain
+        self.assertAlmostEqual(rows[-1, 1], 0.)                                 # and it is at rest later
+        slow = wrapper.inverted_brake(0.8, 6., 40, 0.2)
+        self.assertAlmostEqual(slow[4, 1], 0.8 - (0.8 / wrapper.INV_STOP_T) / k, places=6)   # braking limited near standstill
+        for bad in (0.5, 11., float('nan')):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant='hae', brake_inversion=bad)
+        self.assertEqual(pickle.loads(pickle.dumps(wrapper.HAENuPlanPlanner(variant='hae', brake_inversion=6.)))._brake_inversion, 6.)
+
+    def test_inverted_brake_shortens_the_stop_under_nuplans_lqr_tracker(self):
+        from nuplan.common.actor_state.state_representation import TimePoint
+        from nuplan.common.actor_state.vehicle_parameters import get_pacifica_parameters
+        from nuplan.planning.simulation.controller.motion_model.kinematic_bicycle import KinematicBicycleModel
+        from nuplan.planning.simulation.controller.tracker.lqr import LQRTracker
+        from nuplan.planning.simulation.simulation_time_controller.simulation_iteration import SimulationIteration
+        from nuplan_official.longitudinal_onset import initial_state
+        vehicle = get_pacifica_parameters()
+        tracker = LQRTracker(q_longitudinal=[10.], r_longitudinal=[1.], q_lateral=[1., 10., 0.], r_lateral=[1.], discretization_time=0.1,
+                             tracking_horizon=10, jerk_penalty=1e-4, curvature_rate_penalty=1e-2, stopping_proportional_gain=0.5,
+                             stopping_velocity=0.2, vehicle=vehicle)
+        model = KinematicBicycleModel(vehicle)
+
+        def stop_distance(inversion):
+            p = self.planner(brake_inversion=inversion)
+            state = initial_state(3., 0.)
+            x0, t_us = state.rear_axle.x, int(state.time_point.time_us)
+            for step in range(60):
+                if step % 2 == 0:
+                    X_lon, X_lat = p._ego_sl(state)
+                    lon, lat = p._brake(X_lon, X_lat)
+                    trajectory = p._to_trajectory(state, lon, lat, brake_intent='fallback_brake')
+                command = tracker.track_trajectory(SimulationIteration(TimePoint(t_us), step), SimulationIteration(TimePoint(t_us + 100_000), step + 1),
+                                                   state, trajectory)
+                state = model.propagate_state(state, command, TimePoint(100_000))
+                t_us += 100_000
+            return state.rear_axle.x - x0, state.dynamic_car_state.rear_axle_velocity_2d.x
+        plain, inverted = stop_distance(None), stop_distance(6.)
+        self.assertLess(inverted[0], 0.8 * plain[0])
+        self.assertGreater(inverted[0], 1.0)                      # a real stop, not a jump
+        self.assertGreater(inverted[1], -0.4)                     # rolls back by centimetres, not metres
+        p = self.planner(brake_inversion=6.)
+        state = initial_state(3., 0.)
+        lon, lat = p._brake(*p._ego_sl(state))
+        poses = p._to_trajectory(state, lon, lat, brake_intent='fallback_brake').get_sampled_trajectory()
+        self.assertTrue(all(abs(s.rear_axle.heading) < 1e-6 for s in poses))                      # no heading flip while reversing
+        self.assertLess(poses[-1].rear_axle.x, max(s.rear_axle.x for s in poses))                # the reference does reverse
+        untouched = p._to_trajectory(state, lon, lat).get_sampled_trajectory()                   # other intents are not changed
+        reference = self.planner()._to_trajectory(state, lon, lat).get_sampled_trajectory()
+        self.assertTrue(all(abs(a.rear_axle.x - b.rear_axle.x) < 1e-9 for a, b in zip(untouched, reference)))
+
+    def test_heading_extra_ramps_in_with_speed_and_is_symmetric(self):
+        full = 0.5 * wrapper.R.EGO_L * np.sin(0.2)
+        self.assertEqual(wrapper.heading_extra(0., 0.2), 0.)
+        self.assertAlmostEqual(wrapper.heading_extra(wrapper.HEADING_EXTENT_V / 2, 0.2), full / 2)
+        self.assertAlmostEqual(wrapper.heading_extra(20., -0.2), full)
+        self.assertEqual(wrapper.heading_extra(-1., 0.2), 0.)
+
+    def test_obj_constant_with_per_step_targets_matches_the_scalar_case(self):
+        import coupled_planner as coupled
+        self.assertAlmostEqual(coupled.obj_constant(40, 5., 4., 7., 0.3), coupled.obj_constant(40, 5., 4., 7., np.full(40, .3)))
+        offsets = np.linspace(0., .8, 40)
+        self.assertAlmostEqual(coupled.obj_constant(40, 5., 4., 7., offsets), 40 * 5. * 49. + 4. * float(offsets @ offsets))
+        self.assertAlmostEqual(coupled.obj_constant(40, 5., 4., np.full(40, 7.), offsets), 40 * 5. * 49. + 4. * float(offsets @ offsets))
+
+    def test_heading_extent_is_reset_even_when_planning_fails(self):
+        import scenarios as S
+        from types import SimpleNamespace
+        p = wrapper.HAENuPlanPlanner(variant='hae', heading_extent=True)
+        p._iteration = 1
+        p._last_traj = None
+
+        def failing_plan(current_input, ego):
+            S.EGO_EXTRA = 0.7
+            raise RuntimeError('planner failure')
+        p._plan = failing_plan
+        current = SimpleNamespace(history=SimpleNamespace(current_state=(object(), None)))
+        with self.assertRaises(RuntimeError):
+            p.compute_planner_trajectory(current)
+        self.assertEqual(S.EGO_EXTRA, 0.0)
+
     def test_trajectory_starts_at_ego_and_follows_the_plan_on_the_grid(self):
         p = self.planner()
         e = ego(x=2., y=0., v=10., t_us=1_000_000)
@@ -575,6 +1700,339 @@ class WrapperPlanner(unittest.TestCase):
             y_end[sgn] = p._to_trajectory(e, lon, lat).get_sampled_trajectory()[-1].center.y
         self.assertAlmostEqual(y_end[1.0], 1.0, places=3)
         self.assertAlmostEqual(y_end[-1.0], -1.0, places=3)
+
+
+@unittest.skipUnless(HAVE_DEVKIT, "needs the nuPlan devkit and tuplan_garage")
+class AlignedProfile(unittest.TestCase):
+    """Drivable-area road rows, TTC-aware corridor margin and the comfort options."""
+
+    @staticmethod
+    def straight_rows(surface, sgn=1.0, x0=10., v0=10.):
+        import shapely
+        from nuplan_official import map_rows
+        shapely.prepare(surface)
+        tiles = type('Tiles', (), {'tile': lambda self, key: ((-1e6,) * 2 + (1e6,) * 2, surface)})()
+        params = get_pacifica_parameters()
+        rows = map_rows.DrivableRows(tiles, length=params.length, width=params.width, rear_to_center=params.rear_axle_to_center)
+        ref = nr.RefLine(np.array([[0., 0.], [100., 0.]]), 0., 0.)
+        return rows.rows(ref, sgn, np.zeros(len(ref.s)), np.array([x0, v0, 0.]), TripleIntegrator(N=40, dt=0.2))
+
+    def test_free_interval_stops_where_the_padded_footprint_meets_the_curb(self):
+        import shapely
+        from nuplan_official import map_rows
+        surface = shapely.box(-50., -2.0, 400., 5.0)
+        shapely.prepare(surface)
+        offsets = np.round(np.arange(-4.8, 1.31, .1), 6)
+        lo, hi = map_rows.free_intervals(surface, np.array([[10., 0.]]), np.array([[0., 1.]]), np.zeros(1), offsets,
+                                         2.5 + .294, 1.1485 + .294)
+        self.assertAlmostEqual(float(lo[0]), -0.5)               # -2.0 + 1.4425 = -0.5575, down to the 0.1 grid
+        self.assertAlmostEqual(float(hi[0]), 1.3)                # open side: the end of the evaluated grid
+        off = map_rows.free_intervals(shapely.box(-50., 3., 400., 5.), np.array([[10., 0.]]), np.array([[0., 1.]]),
+                                      np.zeros(1), offsets, 2.5, 1.1)
+        self.assertTrue(np.isnan(off[0]).all() and np.isnan(off[1]).all())
+
+    def test_rows_only_tighten_the_fixed_rows_and_mirror_with_the_planner_side(self):
+        import shapely
+        from coupled_planner import LAT_ROAD_HI, LAT_ROAD_LO
+        surface = shapely.box(-100., -2.0, 600., 5.0)
+        lo, hi = self.straight_rows(surface, sgn=1.0)
+        np.testing.assert_allclose(lo, -0.5)
+        np.testing.assert_allclose(hi, LAT_ROAD_HI)              # open side never exceeds the fixed row
+        lo, hi = self.straight_rows(surface, sgn=-1.0)           # planner l = -world y
+        np.testing.assert_allclose(hi, 0.5)
+        np.testing.assert_allclose(lo, -3.5)
+
+    def test_rows_keep_the_fixed_value_where_the_map_ends_or_is_too_narrow(self):
+        import shapely
+        from coupled_planner import LAT_ROAD_HI, LAT_ROAD_LO
+        lo, hi = self.straight_rows(shapely.box(-100., -2.0, 60., 5.0))
+        self.assertEqual(lo[0], -0.5)
+        self.assertEqual((lo[-1], hi[-1]), (LAT_ROAD_LO, LAT_ROAD_HI))    # reach passes the map's end
+        lo, hi = self.straight_rows(shapely.box(-100., -1.4, 600., 1.4))  # narrower than the footprint: nothing free
+        np.testing.assert_allclose((lo, hi), (np.full(40, LAT_ROAD_LO), np.full(40, LAT_ROAD_HI)))
+
+    def test_rows_reach_the_qp_and_bound_the_plan(self):
+        from coupled_planner import LAT_ROAD_HI, lateral_entry_rows, make_qp, set_centripetal
+        model = TripleIntegrator(N=40, dt=0.2)
+        lo, hi, _ = lateral_entry_rows(np.array([0., 10., 0., 0.2, 0.5, 0.]), np.full(41, 5.), 8., 0.2, 40,
+                                       road=(np.full(40, -.5), np.full(40, LAT_ROAD_HI)))
+        np.testing.assert_array_equal(lo, np.full(40, -.5))
+        qp = make_qp(model)
+        entry, free = np.array([0., 10., 0., 0., 0., 0.]), np.full(model.N, 400.)
+        fixed, status, _ = qp.solve(entry, -free, free, -3.5, 10.)
+        self.assertLess(fixed[3].min(), -1., status)
+        planner = type('P', (), {'m': model, 'qp': qp})()
+        set_centripetal(planner, type('S', (), {'road_rows': lambda self, x, m: (np.full(m.N, -.5), np.full(m.N, 1.))})(),
+                        entry[:3])
+        states, status, _ = qp.solve(entry, -free, free, -3.5, 10.)
+        self.assertGreater(states[3].min(), -.5 - 5e-3, status)
+        set_centripetal(planner, type('S', (), {})(), entry[:3])          # a scenario without rows restores the fixed ones
+        self.assertIsNone(qp.road_rows)
+
+    def test_ttc_margin_follows_closing_speed_and_never_blocks_a_comfortable_stop(self):
+        import scenarios
+        model = TripleIntegrator(N=40, dt=0.2)
+
+        def bound(ego_v, lead_v, tau, s0=30.):
+            scn = scenarios.Scenario('t', 0., ego_v, [scenarios.Obstacle(s0=s0, v=lead_v, lane0=0.)])
+            scn.ttc_tau = tau
+            return scenarios.build_homotopy(scn, 0., 0., 0., model, current_lane=0.).s_ub
+
+        plain, closing = bound(10., 0., None), bound(10., 0., 1.)
+        np.testing.assert_allclose(plain, bound(10., 0., 0.))             # tau 0 / None keep the fixed margin
+        stop = scenarios.comfort_stop_station(0., 10., model.dt, model.N)
+        self.assertTrue(np.all(closing <= plain + 1e-12) and np.all(closing >= np.minimum(plain, stop) - 1e-9))
+        self.assertLess(closing[0], plain[0] - 1.)
+        self.assertTrue(np.any(closing < plain - 1.))
+        np.testing.assert_allclose(bound(10., 10., 1.), bound(10., 10., 0.))   # no closing speed, no extra margin
+        np.testing.assert_allclose(bound(0., 0., 1.), bound(0., 0., 0.))       # standing ego
+        line = scenarios.Scenario('t', 0., 10., [type('Line', (), {'all_lanes': True, 'state': lambda self, t: (30., 0., 0.)})()])
+        line.ttc_tau = 1.
+        base = scenarios.build_homotopy(line, 0., 0., 0., model, current_lane=0.).s_ub
+        line.ttc_tau = 0.
+        np.testing.assert_allclose(base, scenarios.build_homotopy(line, 0., 0., 0., model, current_lane=0.).s_ub)
+
+    def test_comfort_stop_station_is_monotone_and_stops(self):
+        import scenarios
+        station = scenarios.comfort_stop_station(5., 12., 0.2, 40)
+        self.assertTrue(np.all(np.diff(station) >= -1e-12))
+        self.assertAlmostEqual(station[-1], 5. + 12. * scenarios.TTC_STOP_LAG + 12. ** 2 / (2 * scenarios.TTC_STOP_DECEL))
+        np.testing.assert_allclose(scenarios.comfort_stop_station(5., 0., 0.2, 3), 5.)
+
+    def test_front_time_gap_follows_the_ego_speed_and_never_blocks_a_comfortable_stop(self):
+        import scenarios
+        model = TripleIntegrator(N=40, dt=0.2)
+
+        def bound(ego_v, lead_v, tau, s0=40.):
+            scn = scenarios.Scenario('t', 0., ego_v, [scenarios.Obstacle(s0=s0, v=lead_v, lane0=0.)])
+            scn.front_tau = tau
+            return scenarios.build_homotopy(scn, 0., 0., 0., model, current_lane=0.).s_ub
+
+        plain, gap = bound(10., 10., None), bound(10., 10., 1.)
+        np.testing.assert_allclose(plain, bound(10., 10., 0.))
+        np.testing.assert_allclose(gap, plain - 10., atol=1e-9)           # a same-speed leader still gets tau * v
+        self.assertTrue(np.all(bound(10., 0., 3.) >= np.minimum(bound(10., 0., None), scenarios.comfort_stop_station(0., 10., model.dt, model.N)) - 1e-9))
+        np.testing.assert_allclose(bound(0., 0., 1.), bound(0., 0., None))   # standing ego
+        line = scenarios.Scenario('t', 0., 10., [type('Line', (), {'all_lanes': True, 'state': lambda self, t: (30., 0., 0.)})()])
+        base = scenarios.build_homotopy(line, 0., 0., 0., model, current_lane=0.).s_ub
+        line.front_tau = 1.
+        np.testing.assert_allclose(base, scenarios.build_homotopy(line, 0., 0., 0., model, current_lane=0.).s_ub)
+
+    def test_rear_time_gap_follows_the_closing_speed_of_a_follower(self):
+        import scenarios
+        model = TripleIntegrator(N=40, dt=0.2)
+
+        def lower(ego_v, follower_v, tau):
+            scn = scenarios.Scenario('t', 0., ego_v, [scenarios.Obstacle(s0=-40., v=follower_v, lane0=0.)])
+            scn.rear_tau = tau
+            return scenarios.build_homotopy(scn, 0., 0., 0., model, current_lane=0.).s_lb
+
+        plain = lower(10., 15., None)
+        np.testing.assert_allclose(lower(10., 15., 1.), plain + 5., atol=1e-9)     # 1 s of the 5 m/s it closes
+        np.testing.assert_allclose(lower(10., 8., 1.), lower(10., 8., None))       # a slower follower gets no extra margin
+        np.testing.assert_allclose(lower(10., 15., 0.), plain)
+
+    def test_lateral_safe_rows_keep_the_free_space_on_both_sides_and_only_for_obstacles_passed(self):
+        import scenarios
+        model = TripleIntegrator(N=40, dt=0.2)
+        base = (np.full(model.N, -5.), np.full(model.N, 5.))
+        need = scenarios.EGO_HALF_W + scenarios.OBS_HALF_W
+
+        def rows(obstacles, v=0., d=.5, ego_l=0., start=base):
+            scn = scenarios.Scenario('t', 0., v, obstacles)
+            return scenarios.lateral_safe_rows(scn, 0., 0., ego_l, v, model, start, d)
+
+        lo, hi = rows([scenarios.Obstacle(s0=0., v=0., lane0=3.5)])               # beside on the left
+        np.testing.assert_allclose(hi, 3.5 - need - .5)
+        np.testing.assert_allclose(lo, base[0])
+        lo, hi = rows([scenarios.Obstacle(s0=0., v=0., lane0=-3.5)])              # beside on the right
+        np.testing.assert_allclose(lo, -3.5 + need + .5)
+        np.testing.assert_allclose(hi, base[1])
+        lo, hi = rows([scenarios.Obstacle(s0=0., v=0., lane0=3.5)], start=(np.full(model.N, -5.), np.full(model.N, 0.2)))
+        np.testing.assert_allclose(hi, 0.2)                                      # never looser than the rows it starts from
+        for in_the_way in (scenarios.Obstacle(s0=0., v=0., lane0=0.5), scenarios.Obstacle(s0=30., v=0., lane0=3.5)):
+            np.testing.assert_allclose(rows([in_the_way]), base)                  # overlapping ego / not alongside: no row
+        line = type('Line', (), {'all_lanes': True, 'state': lambda self, t: (0., 3.5, 0.)})()
+        np.testing.assert_allclose(rows([line]), base)
+        lo, hi = rows([scenarios.Obstacle(s0=20., v=0., lane0=3.5)], v=10.)       # reached at about 2 s: only those steps
+        self.assertTrue(np.all(hi[:3] == 5.) and np.all(hi[9:12] < 5.) and np.all(hi[-3:] == 5.))
+        lo, hi = rows([scenarios.Obstacle(s0=0., v=0., lane0=3.), scenarios.Obstacle(s0=0., v=0., lane0=-3.)], d=1.)
+        np.testing.assert_allclose((lo, hi), (np.full(model.N, -.1), np.full(model.N, .1)))   # squeezed: a narrow corridor in the middle
+        wider = rows([scenarios.Obstacle(s0=0., v=0., lane0=3.5)], d=1.)[1][0]
+        self.assertLess(wider, rows([scenarios.Obstacle(s0=0., v=0., lane0=3.5)], d=0.)[1][0])   # more distance, less room
+
+    def test_lateral_safe_rows_reach_the_nominal_qp_only(self):
+        from coupled_planner import LAT_ROAD_HI, LAT_ROAD_LO, set_centripetal
+        planner = wrapper._planner_class('hae', {'a_max': 2.2})(TripleIntegrator(N=40, dt=0.2))
+        rows = (np.full(40, -.5), np.full(40, .8))
+        seen = []
+        scn = type('S', (), {'safe_rows': lambda self, x, m, base: seen.append(base) or rows})()
+        set_centripetal(planner, scn, np.array([0., 5., 0.]))
+        self.assertIs(planner.qp_comfort.road_rows, rows)
+        self.assertIsNone(planner.qp.road_rows)                                    # the escape QP keeps its own rows
+        np.testing.assert_allclose(seen[0], (np.full(40, LAT_ROAD_LO), np.full(40, LAT_ROAD_HI)))   # the fixed rows are the start
+        set_centripetal(planner, type('S', (), {})(), np.array([0., 5., 0.]))
+        self.assertIsNone(planner.qp_comfort.road_rows)
+
+    def test_lateral_speed_weight_damps_the_swing_back_to_the_target(self):
+        from coupled_planner import make_qp
+        model = TripleIntegrator(N=40, dt=0.2)
+        entry, free = np.array([0., 10., 0., 0.3, -1.5, 0.]), np.full(model.N, 400.)
+        plain = make_qp(model)
+        damped = make_qp(model, w_ld=2.)
+        self.assertEqual(damped.Pd[4], 0.)                                     # the entry state itself carries no cost
+        self.assertEqual(damped.Pd[6 * 1 + 4], 4.)                             # 2 w_ld on the lateral speed of step 1
+        self.assertEqual(plain.Pd[6 * 1 + 4], 0.)
+        free_states, status, _ = plain.solve(entry, -free, free, 0., 10.)
+        damped_states, status_d, _ = damped.solve(entry, -free, free, 0., 10.)
+        self.assertEqual((status, status_d), ('optimal', 'optimal'))
+        self.assertLess(np.sum(damped_states[4, 1:] ** 2), np.sum(free_states[4, 1:] ** 2) - 1e-3)      # less lateral motion
+        self.assertGreater(damped_states[3].min(), free_states[3].min() - 1e-9)            # and a smaller overshoot
+
+    def test_rows_yaw_widens_the_margin_of_the_drivable_rows_and_neighbour_band_is_checked(self):
+        import shapely
+        from nuplan_official import map_rows
+        surface = shapely.box(-100., -2.0, 600., 5.0)
+        shapely.prepare(surface)
+        tiles = type('Tiles', (), {'tile': lambda self, key: ((-1e6,) * 2 + (1e6,) * 2, surface)})()
+        params = get_pacifica_parameters()
+        geometry = dict(length=params.length, width=params.width, rear_to_center=params.rear_axle_to_center)
+        ref = nr.RefLine(np.array([[0., 0.], [100., 0.]]), 0., 0.)
+
+        def lower(**kw):
+            rows = map_rows.DrivableRows(tiles, **geometry, **kw)
+            return rows.rows(ref, 1.0, np.zeros(len(ref.s)), np.array([10., 10., 0.]), TripleIntegrator(N=40, dt=0.2))[0][0]
+
+        yawed = lower(margin=map_rows.BODY_MARGIN + 0.5 * params.length * np.sin(0.17))
+        self.assertGreater(yawed, lower() + 0.2)                                   # the footprint must clear the curb for 10 degrees of yaw
+        self.assertTrue(wrapper.neighbour_in_band([3.4, 3.6, 3.5], +1, 0.5))
+        self.assertTrue(wrapper.neighbour_in_band([-3.2], -1, 0.5))
+        self.assertFalse(wrapper.neighbour_in_band([-3.5], +1, 0.5))               # wrong side
+        self.assertFalse(wrapper.neighbour_in_band([2.7, 2.8], +1, 0.5))           # a narrow lane the planner does not model
+        self.assertFalse(wrapper.neighbour_in_band([], +1, 0.5))
+
+    def test_async_comfort_uses_the_comfort_qp_for_the_nominal_solve_only(self):
+        import scenarios
+        from planner_variants import PlannerVariant
+        model = TripleIntegrator(N=40, dt=0.2)
+        cls = wrapper._planner_class('async_hae', {'a_max': 2.2, 'a_min': -3.8})
+        self.assertIsInstance(wrapper.HAENuPlanPlanner(variant='async_hae', comfort_a_max=2.2, turn_limit=True), wrapper.HAENuPlanPlanner)
+        planner = cls(model)
+        self.assertEqual((planner.qp_comfort.a_max, planner.qp.a_max, planner.NOMINAL_AMIN), (2.2, 3.0, -3.8))
+        self.assertEqual(type(planner._oracle).__name__, 'CoupledSingleStageHAEComfort')       # the oracle plans with the comfort stack
+        self.assertEqual(planner._oracle.qp_comfort.a_max, 2.2)
+        scn = scenarios.Scenario('t', 0., 10., [], desired_speed=12.)
+        solved = planner._fast_solve(scn, np.array([0., 10., 0.]), 0., np.array([0., 10., 0., 0., 0., 0.]), 0, 12.)[0]
+        self.assertIsNotNone(solved)
+        self.assertTrue(np.isfinite(planner.qp_comfort.obj_val) and not np.isfinite(planner.qp.obj_val))   # mode 0 used the comfort QP
+        self.assertLessEqual(solved[2].max(), 2.2 + 1e-6)
+        planner._fast_solve(scn, np.array([0., 10., 0.]), 0., np.array([0., 10., 0., 0., 0., 0.]), 3, 12.)
+        self.assertTrue(np.isfinite(planner.qp.obj_val))                                         # the emergency solve used the full QP
+        self.assertIs(PlannerVariant.HAE_ASYNC.planner_class(), type(planner).__mro__[1])
+
+    def test_lateral_dynamics_options_validate(self):
+        p = wrapper.HAENuPlanPlanner(variant='hae', comfort_w_ld=1., drivable_rows=True, rows_yaw=.17, adjacent_tol=.5)
+        self.assertEqual((p._qp_limits, p._rows_yaw, p._adjacent_tol), ({'w_ld': 1.}, .17, .5))
+        for kw in ({'comfort_w_ld': 0.}, {'adjacent_tol': -1.}, {'rows_yaw': float('nan')}):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant='hae', drivable_rows=True, **kw)
+        for kw in ({'rows_yaw': .17}, {'drivable_rows': True, 'rows_yaw': .9}):          # needs the rows, at most 0.6 rad
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant='hae', **kw)
+        for variant in ('ssc',):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant=variant, adjacent_tol=.5)
+        nominal = wrapper._planner_class('hae', {'w_ld': 1.})(TripleIntegrator(N=40, dt=0.2))
+        self.assertEqual(nominal.qp_comfort.Pd[6 * 1 + 4], 2.)
+        self.assertEqual(nominal.qp.Pd[6 * 1 + 4], 0.)                                   # the escape QP is unchanged
+
+    def test_safe_distance_options_validate_and_reach_the_scenario(self):
+        p = wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, front_tau=1., rear_tau=.5, lat_gap=.3, lat_tau=.02)
+        self.assertEqual((p._front_tau, p._rear_tau, p._lat_gap, p._lat_tau), (1., .5, .3, .02))
+        self.assertEqual(wrapper.HAENuPlanPlanner(variant='hae')._front_tau, None)
+        for kw in ({'front_tau': 0.}, {'rear_tau': -1.}, {'lat_gap': float('nan')}, {'lat_tau': float('inf')}):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant='hae', comfort_a_max=2.2, **kw)
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant='hae', lat_gap=.3)                    # the rows bound the comfort QP
+        for variant in ('ssc',):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant=variant, front_tau=1.)
+        self.assertEqual(p.__getstate__()['_lat_gap'], .3)
+
+    def test_options_validate_and_reach_the_planner(self):
+        p = wrapper.HAENuPlanPlanner(variant='hae', comfort_w_j=.6, yaw_rate_max=.85, drivable_rows=True, ttc_tau=1.)
+        self.assertEqual((p._qp_limits, p._yaw_rate_max, p._drivable_rows, p._ttc_tau), ({'w_j': .6}, .85, True, 1.))
+        for kw in ({'ttc_tau': 0.}, {'yaw_rate_max': -1.}, {'comfort_w_j': float('nan')}, {'drivable_rows': 1}, {'lateral_shift': 1},
+                   {'shift_tracking': -.1}, {'shift_tracking': float('nan')}):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant='hae', **kw)
+        for variant in ('ssc',):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant=variant, drivable_rows=True)
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant=variant, ttc_tau=1.)
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant=variant, lateral_shift=True)
+        base = wrapper.HAENuPlanPlanner(variant='hae')
+        self.assertEqual((base._qp_limits, base._yaw_rate_max, base._drivable_rows, base._ttc_tau), ({}, None, False, None))
+        nominal = wrapper._planner_class('hae', {'w_j': .6})(TripleIntegrator(N=40, dt=0.2))
+        self.assertEqual(nominal.qp_comfort.Pd[6 * 41], 1.2)              # 2 w_j on the first jerk
+        self.assertEqual(nominal.qp.Pd[6 * 41], .2)                       # the escape QP keeps the default weight
+
+    @staticmethod
+    def shift_offsets(surface, sgn=1.0, extra=0.0):
+        import shapely
+        from nuplan_official import map_rows
+        shapely.prepare(surface)
+        tiles = type('Tiles', (), {'tile': lambda self, key: ((-1e6,) * 2 + (1e6,) * 2, surface)})()
+        params = get_pacifica_parameters()
+        shift = map_rows.LateralShift(tiles, length=params.length, width=params.width, rear_to_center=params.rear_axle_to_center)
+        ref = nr.RefLine(np.array([[0., 0.], [100., 0.]]), 0., 0.)
+        return shift.offsets_for(ref, sgn, np.zeros(len(ref.s)), np.array([10., 10., 0.]), TripleIntegrator(N=40, dt=0.2), extra=extra)
+
+    def test_shift_heading_margin_moves_the_target_further_from_a_close_boundary_near_the_ego_only(self):
+        import shapely
+        surface = shapely.box(-100., -1.5, 600., 5.0)                        # right edge 1.5 m from the lane centre line
+        plain = self.shift_offsets(surface)
+        wide = self.shift_offsets(surface, extra=0.4)
+        self.assertTrue(np.all(wide >= plain - 1e-9) and wide.max() > plain.max() + 0.05)
+        self.assertAlmostEqual(wide[-1], plain[-1])                          # beyond the zone the margin is not applied
+
+    def test_lateral_shift_moves_away_from_a_close_boundary_only(self):
+        import shapely
+        np.testing.assert_allclose(self.shift_offsets(shapely.box(-100., -3.0, 600., 5.0)), 0.0)        # room on both sides
+        right_close = self.shift_offsets(shapely.box(-100., -1.5, 600., 5.0))
+        np.testing.assert_allclose(right_close, 0.2, atol=1e-9)           # half width 1.69 incl. margins: centre >= -1.5 + 1.69
+        np.testing.assert_allclose(self.shift_offsets(shapely.box(-100., -1.5, 600., 5.0), sgn=-1.0), -0.2, atol=1e-9)
+        np.testing.assert_allclose(self.shift_offsets(shapely.box(-100., -0.5, 600., 5.0)), 1.0)       # only the body margin fits: 1.0 m
+        self.assertTrue(np.all(self.shift_offsets(shapely.box(-100., -0.2, 600., 5.0)) == 0.))          # nothing within 1 m fits: no shift
+        self.assertTrue(np.all(self.shift_offsets(shapely.box(-100., 3., 600., 5.)) == 0.))            # reference off the map: no shift
+
+    def test_target_offsets_move_only_the_own_lane_target_and_keep_the_objective_consistent(self):
+        from coupled_planner import lateral_targets, make_qp, obj_constant
+        model = TripleIntegrator(N=40, dt=0.2)
+        np.testing.assert_array_equal(lateral_targets(0., None, 40), np.zeros(40))
+        np.testing.assert_array_equal(lateral_targets(-3.5, np.full(40, .5), 40), np.full(40, -3.5))   # lane-change target untouched
+        np.testing.assert_array_equal(lateral_targets(0., np.full(40, .5), 40), np.full(40, .5))
+        self.assertEqual(obj_constant(2, 3., 4., 5., np.array([-2., -2.])), obj_constant(2, 3., 4., 5., -2.))
+        qp = make_qp(model)
+        entry, free = np.array([0., 10., 0., 0., 0., 0.]), np.full(model.N, 400.)
+        plain, status, _ = qp.solve(entry, -free, free, 0., 10.)
+        qp.target_offsets = np.full(model.N, .5)
+        shifted, status, _ = qp.solve(entry, -free, free, 0., 10.)
+        self.assertGreater(shifted[3, -1], .4, status)
+        self.assertLess(abs(plain[3, -1]), 1e-3)
+        qp.target_offsets = None
+        again, _, _ = qp.solve(entry, -free, free, 0., 10.)
+        np.testing.assert_allclose(again, plain, atol=1e-6)
+
+    def test_yaw_rate_cap_lowers_the_curve_speed_limit_only_when_set(self):
+        for cap, expected in ((None, np.sqrt(wrapper.A_LAT_CURVE / .2)), (.5, .5 / .2)):
+            p = wrapper.HAENuPlanPlanner(variant='hae', yaw_rate_max=cap)
+            p._ref = type('Ref', (), {'s': np.arange(0., 100., 1.)})()
+            p._kappa = np.full(100, .2)
+            self.assertAlmostEqual(p._v_curve(0.), expected)
 
 
 if __name__ == "__main__":
