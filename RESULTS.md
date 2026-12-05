@@ -523,6 +523,17 @@ With the best profile the recovery levels make no measurable difference in non-r
 | `shift_tracking=0.5` (chosen before confirmation) | +2.56 [+0.41, +5.40] | +5.58 [+0.90, +10.94] / +9.05 [+3.54, +15.69] |
 | `shift_tracking=0.75` | +2.69 [-0.15, +5.73] | - |
 
+### Cut-in margin and tracker check on Val14
+
+Source: `val14_cutin_relax.json` (`val14-cutin-20261205.BNyXM9`, source `6624322 (public main)`), built by `sim/nuplan_official/val14_paired.py`. Four runs on one frozen source and the devkit LQR tracker: the best profile (control) and the best profile with `cutin_relax=0.5`, each with non-reactive and reactive agents. The control was rerun on this source. `archived best` is the earlier best-profile run of the table above, which used the project's `AEBReleaseTracker`; the merged `run_official.sh` now defaults to the devkit LQR tracker (`AEB_TRACKER=1` restores the earlier one). Tenth look at Val14; not an independent holdout. The control was rerun on the frozen source of the cutin_relax arm.
+
+| Comparison | CLS change NR / R (95 % interval) | Scenarios changed NR / R | Road failures NR / R | At-fault scenarios NR / R (new / lost) | No-progress NR / R | Comfort rate NR / R |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `cutin_relax=0.5` against the control | +0.056 [-0.092, +0.190] / +0.035 [-0.255, +0.307] | 43 / 32 | 57 -> 56 / 53 -> 54 | 75 -> 74 (+1/-2) / 45 -> 44 (+1/-2) | 31 -> 31 / 36 -> 35 | 0.8506 -> 0.8542 / 0.8569 -> 0.8560 |
+| Control (LQR) against archived best (AEBReleaseTracker) | -0.178 [-0.451, +0.043] / -0.147 [-0.438, +0.113] | 87 / 65 | 55 -> 57 / 51 -> 53 | 74 -> 75 (+2/-1) / 41 -> 45 (+4/-0) | 30 -> 31 / 36 -> 36 | 0.8497 -> 0.8506 / 0.8542 -> 0.8569 |
+
+CLS of the four runs: control 81.02 / 83.08, `cutin_relax` 81.07 / 83.12, archived best 81.19 / 83.23. `cutin_relax` changes about 3-4 % of the scenarios and its interval includes zero in both modes, so it stays off by default; the swap of tracker changes more scenarios and moves the mean by about -0.15 to -0.18 points, also within the interval.
+
 ## 11. Development studies behind the Val14 profile (mini, Singapore, interPlan)
 
 All of these are development evidence: they chose or rejected the options of section 10 before the Val14 runs, or screened further options afterwards. Cohorts are disjoint from Val14 unless stated. Each study's decision is as recorded in its archive; defaults changed only through section 10.

@@ -447,6 +447,10 @@ def both(nr, r):
     return f"{nr} / {r}"
 
 
+def arrow(before, after):
+    return f"{before} -> {after}"
+
+
 # paired PDM-Closed minus baseline HAE-Sync intervals of the 2026-12-01 Val14 review (its run directory is not part of
 # this repository; val14_best_profile.json holds per-scenario scores but no log IDs to resample)
 VAL14_BASELINE_PAIRS = [("PDM-Closed - HAE-Sync (baseline)", "+18.90 [+16.59, +21.34]", "+18.15 [+16.00, +20.35]"),
@@ -540,6 +544,42 @@ def val14(out):
             ["`shift_tracking=0.75`", trip(pooled["sh75"]), "-"]]
     out.append(table(["Setting", "Mini tuning, 157 NR scenarios", "Singapore, 96 drives NR / R"], rows,
                      ["---", "---:", "---:"]) + "\n")
+
+
+def val14_cutin(out):
+    d = load("nuplan_official", "val14_cutin_relax.json")
+    src = d["source"]
+    out.append("### Cut-in margin and tracker check on Val14\n")
+    out.append(f"Source: `val14_cutin_relax.json` (`{src['run']}`, source `{src['source_revision']}`), built by "
+               "`sim/nuplan_official/val14_paired.py`. Four runs on one frozen source and the devkit LQR tracker: the best "
+               "profile (control) and the best profile with `cutin_relax=0.5`, each with non-reactive and reactive agents. "
+               "The control was rerun on this source. `archived best` is the earlier best-profile run of the table above, "
+               "which used the project's `AEBReleaseTracker`; the merged `run_official.sh` now defaults to the devkit LQR "
+               "tracker (`AEB_TRACKER=1` restores the earlier one). "
+               f"{src['caveat']}\n")
+    rows = []
+    for label, key in (("`cutin_relax=0.5` against the control", "cutin_relax"),
+                       ("Control (LQR) against archived best (AEBReleaseTracker)", "tracker")):
+        cells = []
+        for mode in ("nr", "r"):
+            p = d["pairs"][f"{key}_{mode}"]
+            cells.append(p)
+        rows.append([label, " / ".join(ci(p["delta_cls"], p["ci95"], 3) for p in cells),
+                     " / ".join(str(p["changed"]) for p in cells),
+                     " / ".join(arrow(*p["road_failures"]) for p in cells),
+                     " / ".join(arrow(*p["at_fault_cases"]) + f" (+{p['new_at_fault']}/-{p['lost_at_fault']})" for p in cells),
+                     " / ".join(arrow(*p["no_progress"]) for p in cells),
+                     " / ".join(arrow(*(f"{v:.4f}" for v in p["comfort"])) for p in cells)])
+    out.append(table(["Comparison", "CLS change NR / R (95 % interval)", "Scenarios changed NR / R",
+                      "Road failures NR / R", "At-fault scenarios NR / R (new / lost)", "No-progress NR / R",
+                      "Comfort rate NR / R"], rows, ["---", "---:", "---:", "---:", "---:", "---:", "---:"]) + "\n")
+    arms = d["arms"]
+    out.append("CLS of the four runs: control " + " / ".join(f"{arms['control_' + m]['cls']:.2f}" for m in ("nr", "r"))
+               + ", `cutin_relax` " + " / ".join(f"{arms['cutin_relax_' + m]['cls']:.2f}" for m in ("nr", "r"))
+               + ", archived best " + " / ".join(f"{arms['archived_best_' + m]['cls']:.2f}" for m in ("nr", "r"))
+               + ". `cutin_relax` changes about 3-4 % of the scenarios and its interval includes zero in both modes, "
+               "so it stays off by default; the swap of tracker changes more scenarios and moves the mean by about "
+               "-0.15 to -0.18 points, also within the interval.\n")
 
 
 def option_rows(out, heading, text, studies, labels):
@@ -771,7 +811,7 @@ def main():
            "L4 certificate - 4 robustness map, threshold sensitivity, bicycle replay - 5 nuPlan replay - 6 official nuPlan "
            "simulation - 7 interPlan - 8 opt-in experiments - 9 C++ implementation - 10 full Val14 - 11 development studies.\n"]
     for section in (synthetic, larger_sample, asynchronous, robustness, replay, official, interplan, experiments, cpp,
-                    val14, development):
+                    val14, val14_cutin, development):
         section(out)
     with open(os.path.join(ROOT, "RESULTS.md"), "w") as f:
         f.write("\n".join(out))

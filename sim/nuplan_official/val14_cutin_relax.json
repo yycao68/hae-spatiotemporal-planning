@@ -1,0 +1,235 @@
+{
+ "source": {
+  "run": "val14-cutin-20261205.BNyXM9",
+  "source_revision": "6624322 (public main)",
+  "working_sim_sha256": "a15e621fc42bb638a2802468e9b98cf71e18bb5d7df19505ba9ccc8a5833c58b",
+  "archived_best_run": "val14-het-20261203.eK5M8MSB",
+  "tracker": "control and cutin_relax: devkit LQRTracker; archived_best: nuplan_official.brake_intent.AEBReleaseTracker",
+  "settings": {
+   "control": [
+    "best profile"
+   ],
+   "cutin_relax": [
+    "best profile",
+    "cutin_relax=0.5"
+   ]
+  },
+  "caveat": "Tenth look at Val14; not an independent holdout. The control was rerun on the frozen source of the cutin_relax arm."
+ },
+ "arms": {
+  "control_nr": {
+   "n": 1118,
+   "cls": 81.01537726352986,
+   "road_failures": 57,
+   "at_fault_cases": 75,
+   "no_progress": 31,
+   "comfort": 0.8506261180679785,
+   "ttc": 0.8568872987477638,
+   "progress": 0.8716330896522281
+  },
+  "cutin_relax_nr": {
+   "n": 1118,
+   "cls": 81.07092364054299,
+   "road_failures": 56,
+   "at_fault_cases": 74,
+   "no_progress": 31,
+   "comfort": 0.8542039355992844,
+   "ttc": 0.8577817531305904,
+   "progress": 0.8722464475732062
+  },
+  "control_r": {
+   "n": 1118,
+   "cls": 83.08066035055711,
+   "road_failures": 53,
+   "at_fault_cases": 45,
+   "no_progress": 36,
+   "comfort": 0.8568872987477638,
+   "ttc": 0.8783542039355993,
+   "progress": 0.8767952261637901
+  },
+  "cutin_relax_r": {
+   "n": 1118,
+   "cls": 83.11613848651636,
+   "road_failures": 54,
+   "at_fault_cases": 44,
+   "no_progress": 35,
+   "comfort": 0.8559928443649374,
+   "ttc": 0.8783542039355993,
+   "progress": 0.8784853353754565
+  },
+  "archived_best_nr": {
+   "n": 1118,
+   "cls": 81.1934916033883,
+   "road_failures": 55,
+   "at_fault_cases": 74,
+   "no_progress": 30,
+   "comfort": 0.8497316636851521,
+   "ttc": 0.855098389982111,
+   "progress": 0.8716130574681051
+  },
+  "archived_best_r": {
+   "n": 1118,
+   "cls": 83.22745877079518,
+   "road_failures": 51,
+   "at_fault_cases": 41,
+   "no_progress": 36,
+   "comfort": 0.8542039355992844,
+   "ttc": 0.8756708407871199,
+   "progress": 0.8766406284466225
+  }
+ },
+ "pairs": {
+  "cutin_relax_nr": {
+   "n": 1118,
+   "delta_cls": 0.05554637701313924,
+   "ci95": [
+    -0.0919274837560951,
+    0.18984224773173686
+   ],
+   "changed": 43,
+   "road_failures": [
+    57,
+    56
+   ],
+   "new_road": 0,
+   "lost_road": 1,
+   "at_fault_cases": [
+    75,
+    74
+   ],
+   "new_at_fault": 1,
+   "lost_at_fault": 2,
+   "no_progress": [
+    31,
+    31
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.8506261180679785,
+    0.8542039355992844
+   ],
+   "ttc": [
+    0.8568872987477638,
+    0.8577817531305904
+   ],
+   "progress": [
+    0.8716330896522281,
+    0.8722464475732062
+   ]
+  },
+  "cutin_relax_r": {
+   "n": 1118,
+   "delta_cls": 0.03547813595925726,
+   "ci95": [
+    -0.25472080295030936,
+    0.30682916828116474
+   ],
+   "changed": 32,
+   "road_failures": [
+    53,
+    54
+   ],
+   "new_road": 1,
+   "lost_road": 0,
+   "at_fault_cases": [
+    45,
+    44
+   ],
+   "new_at_fault": 1,
+   "lost_at_fault": 2,
+   "no_progress": [
+    36,
+    35
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.8568872987477638,
+    0.8559928443649374
+   ],
+   "ttc": [
+    0.8783542039355993,
+    0.8783542039355993
+   ],
+   "progress": [
+    0.8767952261637901,
+    0.8784853353754565
+   ]
+  },
+  "tracker_nr": {
+   "n": 1118,
+   "delta_cls": -0.17811433985845498,
+   "ci95": [
+    -0.45142863905981695,
+    0.043014366301828554
+   ],
+   "changed": 87,
+   "road_failures": [
+    55,
+    57
+   ],
+   "new_road": 2,
+   "lost_road": 0,
+   "at_fault_cases": [
+    74,
+    75
+   ],
+   "new_at_fault": 2,
+   "lost_at_fault": 1,
+   "no_progress": [
+    30,
+    31
+   ],
+   "new_no_progress": 1,
+   "comfort": [
+    0.8497316636851521,
+    0.8506261180679785
+   ],
+   "ttc": [
+    0.855098389982111,
+    0.8568872987477638
+   ],
+   "progress": [
+    0.8716130574681051,
+    0.8716330896522281
+   ]
+  },
+  "tracker_r": {
+   "n": 1118,
+   "delta_cls": -0.14679842023808054,
+   "ci95": [
+    -0.4377697658781258,
+    0.11252894611370393
+   ],
+   "changed": 65,
+   "road_failures": [
+    51,
+    53
+   ],
+   "new_road": 2,
+   "lost_road": 0,
+   "at_fault_cases": [
+    41,
+    45
+   ],
+   "new_at_fault": 4,
+   "lost_at_fault": 0,
+   "no_progress": [
+    36,
+    36
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.8542039355992844,
+    0.8568872987477638
+   ],
+   "ttc": [
+    0.8756708407871199,
+    0.8783542039355993
+   ],
+   "progress": [
+    0.8766406284466225,
+    0.8767952261637901
+   ]
+  }
+ }
+}

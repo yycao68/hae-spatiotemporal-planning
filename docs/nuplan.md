@@ -183,6 +183,12 @@ help in reactive traffic (41 against 78 at-fault scenarios) at the cost of more 
 and a lower comfort pass rate (0.854 against 0.938). Per-scenario outcomes are archived in
 `sim/nuplan_official/{comfort_val14,lateral_shift_val14,turn_limit_val14,val14_best_profile}.json`.
 
+Tracker: the runs above used the project's `AEBReleaseTracker` (the old `run_official.sh` default). The merged
+`run_official.sh` uses the devkit LQR tracker unless `AEB_TRACKER=1` is set, so set it to reproduce these numbers. A rerun of
+the best profile with the LQR tracker scored 81.02 / 83.08 (-0.18 / -0.15 points, intervals include zero;
+[RESULTS.md, section 10](../RESULTS.md#10-full-val14-1118-scenarios)). `cutin_relax=0.5` changed +0.06 / +0.04 points on the same
+source (intervals include zero) and stays off.
+
 Caveat: Val14 was examined nine times while these settings were developed, so none of these rows is an independent
 holdout. The settings were chosen on the mini logs, on Singapore training drives and on a development split of
 Val14-disjoint mini logs first. The best profile (`comfort_a_max=2.2`, `comfort_j_max=3.8`, `comfort_a_min=-3.8`,

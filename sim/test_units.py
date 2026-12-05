@@ -2078,5 +2078,34 @@ class CutInFamilySummary(unittest.TestCase):
         self.assertEqual(summary["slower (dv = 2)"]["relax"]["new_collisions_vs_control"], 0)
 
 
+@unittest.skipUnless(__import__("importlib").util.find_spec("pandas"), "needs pandas")
+class Val14Paired(unittest.TestCase):
+    @staticmethod
+    def arm(scores, road, events, making, logs):
+        import pandas as pd
+        names = [f"s{i}" for i in range(len(scores))]
+        return pd.DataFrame(dict(score=scores, drivable_area_compliance=road, events=events, ego_is_making_progress=making,
+                                 log_name=logs, ego_is_comfortable=1., time_to_collision_within_bound=1.,
+                                 ego_progress_along_expert_route=1.), index=names)
+
+    def test_compare_counts_new_and_lost_cases_and_the_interval_brackets_the_mean(self):
+        from nuplan_official import val14_paired as V
+        old = self.arm([0.5, 0.5, 0.0, 0.5], [1, 0, 1, 1], [0, 0, 1, 0], [1, 1, 1, 1], ["a", "a", "b", "b"])
+        new = self.arm([0.6, 0.5, 0.5, 0.0], [1, 1, 1, 0], [0, 0, 0, 1], [1, 1, 1, 0], ["a", "a", "b", "b"])
+        r = V.compare(old, new)
+        self.assertAlmostEqual(r["delta_cls"], 2.5)
+        self.assertEqual((r["road_failures"], r["new_road"], r["lost_road"]), ([1, 1], 1, 1))
+        self.assertEqual((r["at_fault_cases"], r["new_at_fault"], r["lost_at_fault"]), ([1, 1], 1, 1))
+        self.assertEqual((r["no_progress"], r["new_no_progress"], r["changed"]), ([0, 1], 1, 3))
+        self.assertLessEqual(r["ci95"][0], r["delta_cls"])
+        self.assertGreaterEqual(r["ci95"][1], r["delta_cls"])
+
+    def test_runs_must_cover_the_same_scenarios(self):
+        from nuplan_official import val14_paired as V
+        old = self.arm([0.5, 0.5], [1, 1], [0, 0], [1, 1], ["a", "b"])
+        with self.assertRaises(ValueError):
+            V.compare(old, old.iloc[:1])
+
+
 if __name__ == "__main__":
     unittest.main()
