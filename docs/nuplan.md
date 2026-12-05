@@ -2,7 +2,7 @@
 
 This page covers everything that needs the nuPlan devkit or nuPlan data: the devkit environment, the custom
 closed-loop replay, the official closed-loop simulation, interPlan, Val14 and the opt-in experiments. Results
-are in [RESULTS.md](../RESULTS.md) (sections 5-8).
+are in [RESULTS.md](../RESULTS.md) (sections 6-8) and [the archive](results_archive.md) (section 5).
 
 ## Environment and data
 
@@ -153,7 +153,7 @@ configs below); add `scenario_filter.limit_total_scenarios=10` for a quick check
 
 The complete tables (metric means, paired intervals, per-planner counts) are generated into
 [RESULTS.md, section 10](../RESULTS.md#10-full-val14-1118-scenarios); the development studies behind the settings
-are in [section 11](../RESULTS.md#11-development-studies-behind-the-val14-profile-mini-singapore-interplan).
+are in [section 11 of the archive](results_archive.md#11-development-studies-behind-the-val14-profile-mini-singapore-interplan).
 
 With the baseline settings, PDM-Closed leads HAE-Sync by 18.90 / 18.15 points (paired log-bootstrap 95 % intervals
 [16.59, 21.34] and [16.00, 20.35]); HAE-Async minus HAE-Sync is -0.15 [-0.89, 0.61] / -0.10 [-0.95, 0.72]. Road
