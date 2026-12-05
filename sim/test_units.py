@@ -2106,6 +2106,29 @@ class Val14Paired(unittest.TestCase):
         with self.assertRaises(ValueError):
             V.compare(old, old.iloc[:1])
 
+    def interplan_arm(self):
+        arm = self.arm([1.0, 0.0, 0.5, 0.2], [1, 0, 1, 0], [0, 0, 1, 0], [1, 1, 1, 0], ["a", "a", "b", "c"])
+        arm.index = ["aaaaaaaaaaaaaaaa-dlgloa", "aaaaaaaaaaaaaaaa-dhgroc", "bbbbbbbbbbbbbbbb-dlgsom", "cccccccccccccccc-s1"]
+        return arm
+
+    def test_restrict_keeps_the_scenarios_of_the_given_interplan_bases(self):
+        from nuplan_official import val14_paired as V
+        arm = self.interplan_arm()
+        kept = V.restrict(arm, ["aaaaaaaaaaaaaaaa", "cccccccccccccccc"])
+        self.assertEqual(list(kept.index), ["aaaaaaaaaaaaaaaa-dlgloa", "aaaaaaaaaaaaaaaa-dhgroc", "cccccccccccccccc-s1"])
+        with self.assertRaises(ValueError):
+            V.restrict(arm, ["dddddddddddddddd"])
+
+    def test_breakdown_counts_failures_by_base_and_modifier_code(self):
+        from nuplan_official import val14_paired as V
+        b = V.breakdown(self.interplan_arm())
+        self.assertEqual(b["base"]["aaaaaaaaaaaaaaaa"]["road_failures"], 1)
+        self.assertEqual(b["base"]["aaaaaaaaaaaaaaaa"]["n"], 2)
+        self.assertEqual(b["density"]["h"]["road_failures"], 1)
+        self.assertEqual(b["goal"]["s"]["at_fault_cases"], 1)
+        self.assertEqual(b["agents"]["other"]["no_progress"], 1)   # 's1' has no density/goal/agents code
+        self.assertAlmostEqual(b["base"]["bbbbbbbbbbbbbbbb"]["cls"], 50.0)
+
 
 if __name__ == "__main__":
     unittest.main()

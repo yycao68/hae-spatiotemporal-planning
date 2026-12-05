@@ -1,0 +1,6 @@
+# interPlan hold-out bases: the other 4 benchmark base scenarios (91 scenarios). Never used to choose a setting;
+# changes developed on interplan_dev_bases.txt are confirmed here once.
+5016a2a4ad1350d6
+cd0e827efbe85a8f
+d480a5d2b0fe5fe6
+feb82815b92a5512

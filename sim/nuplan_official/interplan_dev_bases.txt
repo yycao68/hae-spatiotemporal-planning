@@ -1,0 +1,12 @@
+# interPlan development bases: the 10 of the 14 benchmark base scenarios already used for development
+# (four-corner selector pilots, footprint_pilot.json / footprint_lateral_pilot.json); 244 scenarios.
+168c4e592f1b5984
+18089089fbd655a5
+2d62c3139aa95007
+6dd2064204c654b7
+71f182558ee95100
+81f400b414215325
+948201ecfe2c560a
+9e7581ef72155c9f
+a457677a18045dbc
+c710330e5114501c

@@ -134,6 +134,40 @@ extra agents and changed goals so that lane changes, nudging and overtaking are 
 `summarize.py` is specific to the 435-scenario mini cohort; read interPlan scores from each run's aggregator
 parquet or in nuBoard.
 
+### Tuned rerun and the development / hold-out split (pre-registered 2026-12-05)
+
+The full interPlan run in [RESULTS.md, section 7](../RESULTS.md) (`interplan_full.json`) used the untuned
+settings. The tuned configurations (the defaults of `hae_planner`, `async_hae_planner`, `no_hae_planner`) were
+chosen on mini, Singapore and Val14, never on interPlan, so one run of them on all 335 scenarios is a held-out
+test. It is run once and reported whatever the outcome:
+
+```bash
+SCENARIOS=benchmark_scenarios PREFIX=ip_tuned_ PLANNERS="hae_planner async_hae_planner no_hae_planner" \
+  sim/nuplan_official/run_interplan_matrix.sh
+# ROOT: the archived untuned run (exp/ip_<arm>); NEW: $NUPLAN_EXP_ROOT
+cd sim && ~/nuplan-env/bin/python -m nuplan_official.val14_paired --out nuplan_official/interplan_tuned.json --breakdown \
+  --arm "HAE-Sync untuned=$ROOT/exp/ip_hae" --arm "HAE-Sync tuned=$NEW/exp/ip_tuned_hae_planner" \
+  --arm "HAE-Async tuned=$NEW/exp/ip_tuned_async_hae_planner" --arm "No HAE tuned=$NEW/exp/ip_tuned_no_hae_planner" \
+  --pair "HAE-Sync tuned - untuned=$ROOT/exp/ip_hae:$NEW/exp/ip_tuned_hae_planner" \
+  --pair "HAE-Async tuned - untuned=$ROOT/exp/ip_async_hae:$NEW/exp/ip_tuned_async_hae_planner" \
+  --pair "No HAE tuned - untuned=$ROOT/exp/ip_no_hae:$NEW/exp/ip_tuned_no_hae_planner" \
+  --pair "HAE-Sync tuned - PDM-Closed=$ROOT/exp/ip_pdm_closed:$NEW/exp/ip_tuned_hae_planner" \
+  --pair "HAE-Sync tuned - SSC=$ROOT/exp/ip_ssc:$NEW/exp/ip_tuned_hae_planner" \
+  --pair "HAE-Sync tuned - IDM=$ROOT/exp/ip_idm:$NEW/exp/ip_tuned_hae_planner" \
+  --pair "HAE-Sync tuned - No HAE tuned=$NEW/exp/ip_tuned_no_hae_planner:$NEW/exp/ip_tuned_hae_planner"
+```
+
+PDM-Closed, IDM and SSC are not rerun: their configurations did not change. Repeat the analysis with
+`--bases nuplan_official/interplan_dev_bases.txt` and with `--bases nuplan_official/interplan_holdout_bases.txt` for
+the two halves.
+
+Any change made to improve interPlan is developed only on the 10 development bases (244 scenarios,
+`interplan_dev_bases.txt`; these were already used by the four-corner selector pilots) and confirmed once on the 4
+hold-out bases (91 scenarios, `interplan_holdout_bases.txt`). It is adopted only if, on the hold-out bases, it adds no
+drivable-area failure and no at-fault case and does not lower the mean score; the hold-out result is reported either
+way. The untuned HAE-Sync had no drivable-area failure on the hold-out bases (score 56.5), so the hold-out test mainly
+guards against regressions.
+
 ## Val14
 
 Val14 is tuPlan Garage's `val14_split`: 1,118 fixed scenario tokens from the nuPlan **val** logs (14 types, up to 100
