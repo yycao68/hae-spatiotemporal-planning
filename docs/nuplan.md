@@ -214,6 +214,7 @@ output directory for every run.
 | Safe front / rear / left / right distances | `front_tau`, `rear_tau`, `lat_gap`, `lat_tau` | same |
 | Lateral-speed cost, yaw-aware drivable rows, adjacent-lane tolerance | `comfort_w_ld`, `drivable_rows` + `rows_yaw`, `adjacent_tol` | same |
 | Predicted yaw error in the heading margins; L4 / fallback braking shaped for the LQR tracker | `yaw_ff`, `curv_ff`; `brake_inversion` | same |
+| Cut-in margin relaxed for a leader that is not closing; proportional gain; lift-off cap; neighbouring-lane anticipation | `cutin_relax`, `cutin_gain`, `cutin_coast`, `cutin_anticipate` | `run_official.sh` with the override; synthetic faster cut-in family: `python3 cutin_family.py --out nuplan_official/cutin_family.json` (from `sim/`, devkit Python) |
 | Pooled paired comparison of option arms on mini development splits (archive builder) | - | `python -m nuplan_official.mini_option_screens --out <json> --study NAME=DIR:BASE:ARM1,ARM2` |
 | Per-cycle OSQP iteration budget of HAE-async's primary loop (hard cycle-time bound) | `nuplan_replay.py --cycle-iters <n>`; `CoupledAsyncHAE.CYCLE_ITERS = n` | [sim/latency](../sim/latency/README.md#per-cycle-iteration-budget-opt-in) |
 

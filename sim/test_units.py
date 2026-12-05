@@ -2058,5 +2058,25 @@ class MiniOptionScreens(unittest.TestCase):
                 M.study("demo", directory, "base", ["arm"])
 
 
+class CutInFamilySummary(unittest.TestCase):
+    def test_summary_counts_cells_by_speed_class_and_compares_with_control(self):
+        import cutin_family as F
+
+        def arm(decel, collided=False):
+            return dict(ok=not collided, collided=collided, level=0, decel=decel, accel=0.5, jerk=1.0, min_gap=6.0,
+                        avg_speed=10.0)
+
+        cells = [dict(gap=6., dv=-2., tc=0., ve=10., **{a: arm(0.) for a in F.ARMS}),
+                 dict(gap=6., dv=0., tc=0., ve=10., **{**{a: arm(5.) for a in F.ARMS}, "relax": arm(0.)}),
+                 dict(gap=6., dv=2., tc=0., ve=10., **{a: arm(5., collided=True) for a in F.ARMS})]
+        summary = F.summarize(cells)
+        self.assertEqual(summary["all"]["control"]["cells"], 3)
+        self.assertEqual(summary["all"]["control"]["collisions"], 1)
+        self.assertAlmostEqual(summary["equal (dv = 0)"]["control"]["comfort_pass"], 0.)
+        self.assertAlmostEqual(summary["equal (dv = 0)"]["relax"]["comfort_pass"], 1.)
+        self.assertEqual(summary["equal (dv = 0)"]["relax"]["gentler_than_control"], 1)
+        self.assertEqual(summary["slower (dv = 2)"]["relax"]["new_collisions_vs_control"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

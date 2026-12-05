@@ -572,7 +572,10 @@ MINI_LABELS = {
     "wld30": "`comfort_w_ld=30`", "wld100": "`comfort_w_ld=100`", "wld300": "`comfort_w_ld=300`",
     "crow": "`drivable_rows` + `rows_yaw=0.17`", "alm": "`adjacent_tol=0.5`", "hetr": "rerun after the rest-speed change",
     "ffh": "`yaw_ff=0.45`", "ffs": "`yaw_ff=0.45` + `shift_heading`", "cfh": "`curv_ff=0.4`",
-    "cfs": "`curv_ff=0.4` + `shift_heading`", "inv6": "`brake_inversion=6`", "inv8": "`brake_inversion=8`"}
+    "cfs": "`curv_ff=0.4` + `shift_heading`", "inv6": "`brake_inversion=6`", "inv8": "`brake_inversion=8`",
+    "cr05": "`cutin_relax=0.5`", "cr10": "`cutin_relax=1.0`", "cg10": "`cutin_relax=0.5` + `cutin_gain=1`",
+    "cg20": "`cutin_relax=0.5` + `cutin_gain=2`", "cc05": "`cutin_relax=0.5` + `cutin_coast`",
+    "ca12": "`cutin_relax=0.5` + `cutin_coast` + `cutin_anticipate=12`"}
 
 
 def development(out):
@@ -703,9 +706,47 @@ def development(out):
               ("Safe front / rear / left / right distances", ["safe_distances"]),
               ("Lateral dynamics: lateral-speed cost, yaw-aware rows, adjacent lane", ["lateral_dynamics"]),
               ("Predicted heading margins", ["predicted_heading_margins"]),
-              ("Brake inversion", ["brake_inversion"])]
+              ("Brake inversion", ["brake_inversion"]),
+              ("Cut-in margin, lift-off and anticipation (all base `het`)",
+               ["cutin_relax", "cutin_gain", "cutin_coast", "cutin_anticipate"])]
     for title, names_ in groups:
         option_rows(out, title, "", [by_name[n] for n in names_], MINI_LABELS)
+    cutin_family(out)
+
+
+def cutin_family(out):
+    d = load("nuplan_official", "cutin_family.json")
+    g = d["grid"]
+    out.append("### Cut-in family with faster cut-in vehicles (synthetic)\n")
+    out.append(f"Source: `cutin_family.json`, built by `sim/cutin_family.py`. {d['design']} Grid: {len(g['gaps'])} centre gaps "
+               f"({g['gaps'][0]:g}-{g['gaps'][-1]:g} m; contact at 4.5 m, margin 6.5 m) x {len(g['dvs'])} relative speeds dv = ego - "
+               f"cut-in speed ({g['dvs'][0]:g} to {g['dvs'][-1]:+g} m/s) x {len(g['tcuts'])} cut-in times x {len(g['vegos'])} ego speeds = "
+               f"{len(d['cells'])} cells, {g['sim_t']:g} s each, lane change not allowed. Comfort pass = peak deceleration <= "
+               f"{d['limits']['decel']} m/s^2, peak acceleration <= {d['limits']['accel']} m/s^2 and peak jerk <= "
+               f"{d['limits']['jerk']} m/s^3. Arms: `plain` default limits, `control` comfort limits (a_max 2.2, j_max 3.8, "
+               "a_min -3.8, jerk weight 0.6), `relax` `cutin_relax=0.5`, `gain` `cutin_relax=0.5` + `cutin_gain=1`, `coast` "
+               "`relax` + `cutin_coast`, `all` `gain` + `coast`. `cutin_anticipate` needs the heading of a neighbouring-lane "
+               "vehicle, which the synthetic obstacle has only after it starts to slew, so it is not in this family.\n")
+    rows = []
+    for cls, arms in d["summary"].items():
+        for arm, x in arms.items():
+            rows.append([cls, arm, x["cells"], x["collisions"], f"{x['comfort_pass']:.3f}", f"{x['decel_mean']:.2f}",
+                         f"{x['decel_p95']:.2f}", f"{x['jerk_mean']:.2f}", x["gentler_than_control"], x["harsher_than_control"],
+                         x["new_collisions_vs_control"]])
+    out.append(table(["Cut-in speed class", "Arm", "Cells", "Collisions", "Comfort pass", "Peak decel mean (m/s^2)",
+                      "Peak decel p95 (m/s^2)", "Peak jerk mean (m/s^3)", "Cells gentler than control",
+                      "Cells harsher than control", "New collisions vs control"], rows,
+                     ["---", "---"] + ["---:"] * 9) + "\n")
+    changed = [c for c in d["cells"] if c["relax"]["decel"] < c["control"]["decel"] - 0.05]
+    collided = [c for c in d["cells"] if c["control"]["collided"]]
+    out.append(f"`cutin_relax` changes {len(changed)} of {len(d['cells'])} cells, all with a gap of "
+               f"{min(c['gap'] for c in changed):g}-{max(c['gap'] for c in changed):g} m, i.e. a cut-in inside the "
+               "6.5 m margin, and in every one it removes the braking; the minimum gap kept in those cells is "
+               f"{min(c['relax']['min_gap'] for c in changed):g} m against {min(c['control']['min_gap'] for c in changed):g} m "
+               f"for the control. The {len(collided)} collisions (a {min(c['gap'] for c in collided):g} m cut-in by a slower "
+               "vehicle) are the same in every arm. The proportional `gain` rule only acts when the cut-in vehicle is faster "
+               "(at equal speed its margin stays 6.5 m), and `coast` adds nothing here because the relaxed corridor already "
+               "removes the braking.\n")
 
 
 def main():

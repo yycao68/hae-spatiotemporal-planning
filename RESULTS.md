@@ -693,3 +693,47 @@ Source: `mini_option_screens.json`, built by `sim/nuplan_official/mini_option_sc
 | --- | --- | --- | --- | --- |
 | `brake_inversion=6` | hetr -> inv6 | -0.49 [-1.73, +0.60]; road +1, at-fault +0/-0, no-progress +0 | -0.92 [-2.87, +0.98]; road +0, at-fault +1/-3, no-progress +3 | +0.38 [-1.38, +2.20]; road +0, at-fault +0/-3, no-progress +1 |
 | `brake_inversion=8` | hetr -> inv8 | -0.47 [-1.69, +0.60]; road +1, at-fault +0/-0, no-progress +0 | -1.01 [-2.96, +0.90]; road +0, at-fault +1/-3, no-progress +3 | -0.24 [-2.23, +1.74]; road +0, at-fault +2/-3, no-progress +1 |
+
+### Cut-in margin, lift-off and anticipation (all base `het`)
+
+| Option | Base -> arm | Pilot + pilotx, 157 NR scenarios | Eval, 216 NR scenarios | Eval, 216 R scenarios |
+| --- | --- | --- | --- | --- |
+| `cutin_relax=0.5` | het -> cr05 | +0.01 [-0.00, +0.03]; road +0, at-fault +0/-0, no-progress +0 | +0.00 [+0.00, +0.01]; road +0, at-fault +0/-0, no-progress +0 | +0.46 [+0.00, +1.58]; road +0, at-fault +0/-1, no-progress +0 |
+| `cutin_relax=1.0` | het -> cr10 | +0.01 [-0.00, +0.02]; road +0, at-fault +0/-0, no-progress +0 | +0.00 [+0.00, +0.01]; road +0, at-fault +0/-0, no-progress +0 | +0.00 [+0.00, +0.00]; road +0, at-fault +0/-0, no-progress +0 |
+| `cutin_relax=0.5` + `cutin_gain=1` | het -> cg10 | -0.29 [-1.00, +0.02]; road +0, at-fault +1/-0, no-progress +0 | +0.01 [+0.00, +0.02]; road +0, at-fault +0/-0, no-progress +0 | +0.47 [+0.00, +1.26]; road +0, at-fault +0/-1, no-progress +0 |
+| `cutin_relax=0.5` + `cutin_gain=2` | het -> cg20 | -0.29 [-0.99, +0.03]; road +0, at-fault +1/-0, no-progress +0 | +0.01 [+0.00, +0.02]; road +0, at-fault +0/-0, no-progress +0 | +0.15 [+0.00, +0.48]; road +0, at-fault +0/-0, no-progress +0 |
+| `cutin_relax=0.5` + `cutin_coast` | het -> cc05 | +0.01 [-0.00, +0.02]; road +0, at-fault +0/-0, no-progress +0 | -0.29 [-0.92, +0.01]; road +0, at-fault +0/-0, no-progress +1 | +0.26 [+0.00, +0.89]; road +0, at-fault +0/-1, no-progress +0 |
+| `cutin_relax=0.5` + `cutin_coast` + `cutin_anticipate=12` | het -> ca12 | +0.01 [-0.00, +0.02]; road +0, at-fault +0/-0, no-progress +0 | -0.29 [-0.92, +0.01]; road +0, at-fault +0/-0, no-progress +1 | +0.26 [-0.00, +0.89]; road +0, at-fault +0/-1, no-progress +0 |
+
+### Cut-in family with faster cut-in vehicles (synthetic)
+
+Source: `cutin_family.json`, built by `sim/cutin_family.py`. Cut-in family with FASTER cut-in vehicles: does the cut-in margin / lift-off rule reduce harsh braking? Grid: 11 centre gaps (5-28 m; contact at 4.5 m, margin 6.5 m) x 5 relative speeds dv = ego - cut-in speed (-6 to +2 m/s) x 3 cut-in times x 4 ego speeds = 660 cells, 8 s each, lane change not allowed. Comfort pass = peak deceleration <= 4.05 m/s^2, peak acceleration <= 2.4 m/s^2 and peak jerk <= 4.13 m/s^3. Arms: `plain` default limits, `control` comfort limits (a_max 2.2, j_max 3.8, a_min -3.8, jerk weight 0.6), `relax` `cutin_relax=0.5`, `gain` `cutin_relax=0.5` + `cutin_gain=1`, `coast` `relax` + `cutin_coast`, `all` `gain` + `coast`. `cutin_anticipate` needs the heading of a neighbouring-lane vehicle, which the synthetic obstacle has only after it starts to slew, so it is not in this family.
+
+| Cut-in speed class | Arm | Cells | Collisions | Comfort pass | Peak decel mean (m/s^2) | Peak decel p95 (m/s^2) | Peak jerk mean (m/s^3) | Cells gentler than control | Cells harsher than control | New collisions vs control |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| faster (dv <= -2) | plain | 396 | 0 | 0.929 | 0.19 | 1.60 | 0.57 | 0 | 0 | 0 |
+| faster (dv <= -2) | control | 396 | 0 | 0.929 | 0.19 | 1.60 | 0.57 | 0 | 0 | 0 |
+| faster (dv <= -2) | relax | 396 | 0 | 1.000 | 0.00 | 0.00 | 0.00 | 28 | 0 | 0 |
+| faster (dv <= -2) | gain | 396 | 0 | 1.000 | 0.00 | 0.00 | 0.00 | 28 | 0 | 0 |
+| faster (dv <= -2) | coast | 396 | 0 | 1.000 | 0.00 | 0.00 | 0.00 | 28 | 0 | 0 |
+| faster (dv <= -2) | all | 396 | 0 | 1.000 | 0.00 | 0.00 | 0.00 | 28 | 0 | 0 |
+| equal (dv = 0) | plain | 132 | 0 | 0.727 | 1.57 | 8.00 | 2.11 | 2 | 1 | 0 |
+| equal (dv = 0) | control | 132 | 0 | 0.758 | 1.58 | 8.00 | 2.06 | 0 | 0 | 0 |
+| equal (dv = 0) | relax | 132 | 0 | 1.000 | 0.01 | 0.05 | 0.04 | 36 | 0 | 0 |
+| equal (dv = 0) | gain | 132 | 0 | 0.758 | 1.58 | 8.00 | 2.06 | 0 | 0 | 0 |
+| equal (dv = 0) | coast | 132 | 0 | 1.000 | 0.01 | 0.05 | 0.04 | 36 | 0 | 0 |
+| equal (dv = 0) | all | 132 | 0 | 0.758 | 1.58 | 8.00 | 2.06 | 0 | 0 | 0 |
+| slower (dv = 2) | plain | 132 | 12 | 0.273 | 3.69 | 8.00 | 5.05 | 0 | 60 | 0 |
+| slower (dv = 2) | control | 132 | 12 | 0.636 | 3.51 | 8.00 | 4.29 | 0 | 0 | 0 |
+| slower (dv = 2) | relax | 132 | 12 | 0.636 | 3.51 | 8.00 | 4.29 | 0 | 0 | 0 |
+| slower (dv = 2) | gain | 132 | 12 | 0.636 | 3.51 | 8.00 | 4.29 | 0 | 0 | 0 |
+| slower (dv = 2) | coast | 132 | 12 | 0.636 | 3.51 | 8.00 | 4.29 | 0 | 0 | 0 |
+| slower (dv = 2) | all | 132 | 12 | 0.636 | 3.51 | 8.00 | 4.29 | 0 | 0 | 0 |
+| all | plain | 660 | 12 | 0.758 | 1.17 | 8.00 | 1.77 | 2 | 61 | 0 |
+| all | control | 660 | 12 | 0.836 | 1.13 | 8.00 | 1.61 | 0 | 0 | 0 |
+| all | relax | 660 | 12 | 0.927 | 0.70 | 8.00 | 0.87 | 64 | 0 | 0 |
+| all | gain | 660 | 12 | 0.879 | 1.02 | 8.00 | 1.27 | 28 | 0 | 0 |
+| all | coast | 660 | 12 | 0.927 | 0.70 | 8.00 | 0.87 | 64 | 0 | 0 |
+| all | all | 660 | 12 | 0.879 | 1.02 | 8.00 | 1.27 | 28 | 0 | 0 |
+
+`cutin_relax` changes 64 of 660 cells, all with a gap of 5-6 m, i.e. a cut-in inside the 6.5 m margin, and in every one it removes the braking; the minimum gap kept in those cells is 5 m against 5.008 m for the control. The 12 collisions (a 5 m cut-in by a slower vehicle) are the same in every arm. The proportional `gain` rule only acts when the cut-in vehicle is faster (at equal speed its margin stays 6.5 m), and `coast` adds nothing here because the relaxed corridor already removes the braking.
