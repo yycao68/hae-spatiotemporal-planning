@@ -329,6 +329,22 @@ def interplan(out):
                      + [[n + " (published)", v, "-"] for n, v in i["published"]]) + "\n")
     out.append("The bypass changed one parked-vehicle case for HAE-sync (0 to 95.6) and introduced no new at-fault or "
                "drivable-area failures; it stays off by default.\n")
+    full = load("nuplan_official", "interplan_full.json")
+    out.append("### Full interPlan benchmark (335 scenarios)\n")
+    out.append(f"Source: `interplan_full.json`, built by `sim/nuplan_official/interplan_full.py` from the verified overnight run "
+               f"at `{full['revision'][:7]}` (summary.json and the official aggregator tables). {full['design']} Counts are scenarios "
+               "that fail drivable-area compliance, have an at-fault collision or fail `ego_is_making_progress`.\n")
+    rows = [[a["label"], f"{a['cls']:.1f}", a["road_failures"], a["at_fault_cases"], a["no_progress"], f"{a['progress']:.3f}"]
+            for a in full["arms"].values()]
+    out.append(table(["Planner", "Score", "Road failures", "At-fault cases", "No progress", "Mean route progress"], rows,
+                     ["---"] + ["---:"] * 5) + "\n")
+    rows = [[" minus ".join(full["arms"][x]["label"] for x in k.split(" minus ")), f"{v['delta_cls']:+.2f} [{v['ci95'][0]:+.2f}, {v['ci95'][1]:+.2f}]",
+             v["changed"]] for k, v in full["pairs"].items()]
+    out.append(table(["Paired difference", "Score change (95 % interval)", "Scenarios changed"], rows,
+                     ["---", "---:", "---:"]) + "\n")
+    out.append("HAE-sync has fewer at-fault scenarios than PDM-Closed (2 against 7) but far more drivable-area failures "
+               "(121 against 12); the score gap is mainly road compliance. These are the baseline settings, not the best "
+               "profile, and the best profile has not been run on interPlan.\n")
 
 
 def experiments(out):

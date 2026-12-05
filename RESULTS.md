@@ -101,6 +101,32 @@ Runs at `interplan-2026-11-30` on the nuPlan test databases (`sim/nuplan_officia
 
 The bypass changed one parked-vehicle case for HAE-sync (0 to 95.6) and introduced no new at-fault or drivable-area failures; it stays off by default.
 
+### Full interPlan benchmark (335 scenarios)
+
+Source: `interplan_full.json`, built by `sim/nuplan_official/interplan_full.py` from the verified overnight run at `131f39c` (summary.json and the official aggregator tables). interPlan `benchmark_scenarios`: 335 modified scenarios from 14 base scenarios (not 335 independent drives), test logs, reactive agents, the default planner settings of the revision below (the `*_baseline` settings), static bypass off except in the two `_bypass` arms. Intervals resample whole logs (5000 draws, seed 0). Counts are scenarios that fail drivable-area compliance, have an at-fault collision or fail `ego_is_making_progress`.
+
+| Planner | Score | Road failures | At-fault cases | No progress | Mean route progress |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HAE-Sync | 36.5 | 121 | 2 | 35 | 0.564 |
+| HAE-Async | 36.7 | 121 | 2 | 38 | 0.558 |
+| No HAE | 34.0 | 124 | 17 | 31 | 0.582 |
+| SSC | 42.4 | 97 | 6 | 33 | 0.565 |
+| IDM | 47.1 | 75 | 14 | 38 | 0.568 |
+| PDM-Closed | 69.6 | 12 | 7 | 21 | 0.621 |
+| HAE-Sync, static bypass | 36.8 | 121 | 2 | 35 | 0.566 |
+| SSC, static bypass | 42.6 | 97 | 6 | 33 | 0.565 |
+
+| Paired difference | Score change (95 % interval) | Scenarios changed |
+| --- | ---: | ---: |
+| HAE-Sync minus PDM-Closed | -33.06 [-42.72, -19.46] | 280 |
+| HAE-Sync minus SSC | -5.91 [-8.88, -0.50] | 171 |
+| HAE-Sync minus No HAE | +2.48 [+0.85, +5.84] | 72 |
+| HAE-Sync minus HAE-Async | -0.17 [-0.62, +0.01] | 76 |
+| HAE-Sync, static bypass minus HAE-Sync | +0.29 [+0.00, +1.12] | 1 |
+| SSC, static bypass minus SSC | +0.16 [+0.00, +0.60] | 12 |
+
+HAE-sync has fewer at-fault scenarios than PDM-Closed (2 against 7) but far more drivable-area failures (121 against 12); the score gap is mainly road compliance. These are the baseline settings, not the best profile, and the best profile has not been run on interPlan.
+
 ## 8. Opt-in experiments (off by default)
 
 These ran on the official mini cohort (interPlan for the bypass) and are not part of the default planners. The acceleration and corner-reset trials fixed their decision rule and a held-out log split before the runs. None was adopted. The options evaluated afterwards, some of which form the best profile, are in sections 10 and 11.

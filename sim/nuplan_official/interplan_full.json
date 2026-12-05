@@ -1,0 +1,325 @@
+{
+ "design": "interPlan `benchmark_scenarios`: 335 modified scenarios from 14 base scenarios (not 335 independent drives), test logs, reactive agents, the default planner settings of the revision below (the `*_baseline` settings), static bypass off except in the two `_bypass` arms. Intervals resample whole logs (5000 draws, seed 0).",
+ "revision": "131f39cfb3eea30b9d7f6c7d053863b98d12a5f3",
+ "cohort": "benchmark_scenarios",
+ "arms": {
+  "hae": {
+   "label": "HAE-Sync",
+   "n": 335,
+   "cls": 36.51499732299372,
+   "road_failures": 121,
+   "at_fault_cases": 2,
+   "no_progress": 35,
+   "comfort": 0.5373134328358209,
+   "ttc": 0.9462686567164179,
+   "progress": 0.5640473944659816
+  },
+  "async_hae": {
+   "label": "HAE-Async",
+   "n": 335,
+   "cls": 36.681306813712894,
+   "road_failures": 121,
+   "at_fault_cases": 2,
+   "no_progress": 38,
+   "comfort": 0.5402985074626866,
+   "ttc": 0.9462686567164179,
+   "progress": 0.5576253707521294
+  },
+  "no_hae": {
+   "label": "No HAE",
+   "n": 335,
+   "cls": 34.03559932648862,
+   "road_failures": 124,
+   "at_fault_cases": 17,
+   "no_progress": 31,
+   "comfort": 0.591044776119403,
+   "ttc": 0.9373134328358209,
+   "progress": 0.5818748637782071
+  },
+  "ssc": {
+   "label": "SSC",
+   "n": 335,
+   "cls": 42.427990766877286,
+   "road_failures": 97,
+   "at_fault_cases": 6,
+   "no_progress": 33,
+   "comfort": 0.4626865671641791,
+   "ttc": 0.9791044776119403,
+   "progress": 0.5645848252384638
+  },
+  "idm": {
+   "label": "IDM",
+   "n": 335,
+   "cls": 47.145161805753105,
+   "road_failures": 75,
+   "at_fault_cases": 14,
+   "no_progress": 38,
+   "comfort": 0.8865671641791045,
+   "ttc": 0.9402985074626866,
+   "progress": 0.5678370887750699
+  },
+  "pdm_closed": {
+   "label": "PDM-Closed",
+   "n": 335,
+   "cls": 69.57685562662428,
+   "road_failures": 12,
+   "at_fault_cases": 7,
+   "no_progress": 21,
+   "comfort": 0.8776119402985074,
+   "ttc": 0.9761194029850746,
+   "progress": 0.6214670103752629
+  },
+  "hae_bypass": {
+   "label": "HAE-Sync, static bypass",
+   "n": 335,
+   "cls": 36.80036156470536,
+   "road_failures": 121,
+   "at_fault_cases": 2,
+   "no_progress": 35,
+   "comfort": 0.5373134328358209,
+   "ttc": 0.9462686567164179,
+   "progress": 0.565704613540236
+  },
+  "ssc_bypass": {
+   "label": "SSC, static bypass",
+   "n": 335,
+   "cls": 42.587235155829624,
+   "road_failures": 97,
+   "at_fault_cases": 6,
+   "no_progress": 33,
+   "comfort": 0.4626865671641791,
+   "ttc": 0.9791044776119403,
+   "progress": 0.5653514963189452
+  }
+ },
+ "pairs": {
+  "hae minus pdm_closed": {
+   "n": 335,
+   "delta_cls": -33.06185830363056,
+   "ci95": [
+    -42.71695496691153,
+    -19.463154726468776
+   ],
+   "changed": 280,
+   "road_failures": [
+    12,
+    121
+   ],
+   "new_road": 109,
+   "lost_road": 0,
+   "at_fault_cases": [
+    7,
+    2
+   ],
+   "new_at_fault": 1,
+   "lost_at_fault": 6,
+   "no_progress": [
+    21,
+    35
+   ],
+   "new_no_progress": 14,
+   "comfort": [
+    0.8776119402985074,
+    0.5373134328358209
+   ],
+   "ttc": [
+    0.9761194029850746,
+    0.9462686567164179
+   ],
+   "progress": [
+    0.6214670103752629,
+    0.5640473944659816
+   ]
+  },
+  "hae minus ssc": {
+   "n": 335,
+   "delta_cls": -5.912993443883572,
+   "ci95": [
+    -8.877994107573903,
+    -0.5018177799795991
+   ],
+   "changed": 171,
+   "road_failures": [
+    97,
+    121
+   ],
+   "new_road": 24,
+   "lost_road": 0,
+   "at_fault_cases": [
+    6,
+    2
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 4,
+   "no_progress": [
+    33,
+    35
+   ],
+   "new_no_progress": 3,
+   "comfort": [
+    0.4626865671641791,
+    0.5373134328358209
+   ],
+   "ttc": [
+    0.9791044776119403,
+    0.9462686567164179
+   ],
+   "progress": [
+    0.5645848252384638,
+    0.5640473944659816
+   ]
+  },
+  "hae minus no_hae": {
+   "n": 335,
+   "delta_cls": 2.479397996505096,
+   "ci95": [
+    0.8535815799034757,
+    5.844405328378503
+   ],
+   "changed": 72,
+   "road_failures": [
+    124,
+    121
+   ],
+   "new_road": 0,
+   "lost_road": 3,
+   "at_fault_cases": [
+    17,
+    2
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 15,
+   "no_progress": [
+    31,
+    35
+   ],
+   "new_no_progress": 4,
+   "comfort": [
+    0.591044776119403,
+    0.5373134328358209
+   ],
+   "ttc": [
+    0.9373134328358209,
+    0.9462686567164179
+   ],
+   "progress": [
+    0.5818748637782071,
+    0.5640473944659816
+   ]
+  },
+  "hae minus async_hae": {
+   "n": 335,
+   "delta_cls": -0.16630949071917672,
+   "ci95": [
+    -0.618061664185302,
+    0.005854108972465173
+   ],
+   "changed": 76,
+   "road_failures": [
+    121,
+    121
+   ],
+   "new_road": 0,
+   "lost_road": 0,
+   "at_fault_cases": [
+    2,
+    2
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 0,
+   "no_progress": [
+    38,
+    35
+   ],
+   "new_no_progress": 3,
+   "comfort": [
+    0.5402985074626866,
+    0.5373134328358209
+   ],
+   "ttc": [
+    0.9462686567164179,
+    0.9462686567164179
+   ],
+   "progress": [
+    0.5576253707521294,
+    0.5640473944659816
+   ]
+  },
+  "hae_bypass minus hae": {
+   "n": 335,
+   "delta_cls": 0.2853642417116419,
+   "ci95": [
+    0.0,
+    1.1202775895320314
+   ],
+   "changed": 1,
+   "road_failures": [
+    121,
+    121
+   ],
+   "new_road": 0,
+   "lost_road": 0,
+   "at_fault_cases": [
+    2,
+    2
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 0,
+   "no_progress": [
+    35,
+    35
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.5373134328358209,
+    0.5373134328358209
+   ],
+   "ttc": [
+    0.9462686567164179,
+    0.9462686567164179
+   ],
+   "progress": [
+    0.5640473944659816,
+    0.565704613540236
+   ]
+  },
+  "ssc_bypass minus ssc": {
+   "n": 335,
+   "delta_cls": 0.15924438895233406,
+   "ci95": [
+    0.0,
+    0.604802128338834
+   ],
+   "changed": 12,
+   "road_failures": [
+    97,
+    97
+   ],
+   "new_road": 0,
+   "lost_road": 0,
+   "at_fault_cases": [
+    6,
+    6
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 0,
+   "no_progress": [
+    33,
+    33
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.4626865671641791,
+    0.4626865671641791
+   ],
+   "ttc": [
+    0.9791044776119403,
+    0.9791044776119403
+   ],
+   "progress": [
+    0.5645848252384638,
+    0.5653514963189452
+   ]
+  }
+ }
+}
