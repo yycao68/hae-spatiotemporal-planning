@@ -2019,5 +2019,44 @@ class ReplayHelpers(unittest.TestCase):
         self.assertTrue(margin_violation(dict(min_gap=np.inf, min_ttc=TTC_MIN - 1e-3)))
 
 
+class MiniOptionScreens(unittest.TestCase):
+    """nuplan_official.mini_option_screens: paired pooled comparison of two arms."""
+
+    @staticmethod
+    def write(directory, split, arm, scores, road):
+        import json
+        cases = {f"t{i}": dict(score=sc, road=rd, faults=0, making=1, progress=0.9, comfort=1, ttc=1, log=f"log{i % 2}")
+                 for i, (sc, rd) in enumerate(zip(scores, road))}
+        with open(os.path.join(directory, f"{split}_nr_{arm}.json"), "w") as handle:
+            json.dump(dict(cases=cases), handle)
+
+    def test_delta_and_new_road_failure(self):
+        import json
+        from tempfile import TemporaryDirectory
+        from nuplan_official import mini_option_screens as M
+        with TemporaryDirectory() as directory:
+            self.write(directory, "pilot", "base", [0.5, 0.5, 0.5, 0.5], [1, 1, 0, 1])
+            self.write(directory, "pilot", "arm", [0.7, 0.5, 0.5, 0.3], [1, 1, 1, 0])
+            result = M.study("demo", directory, "base", ["arm"])
+            x = result["arms"]["arm"]["pilot_nr"]
+            self.assertEqual(x["n"], 4)
+            self.assertAlmostEqual(x["delta_cls"], 0.0)
+            self.assertEqual(x["road_failures"], [1, 1])
+            self.assertEqual((x["new_road"], x["changed_cases"]), (1, 2))
+            self.assertNotIn("eval_nr", result["arms"]["arm"])
+            json.dumps(result)
+
+    def test_missing_arm_and_mismatched_cases_raise(self):
+        from tempfile import TemporaryDirectory
+        from nuplan_official import mini_option_screens as M
+        with TemporaryDirectory() as directory:
+            self.write(directory, "pilot", "base", [0.5, 0.5], [1, 1])
+            with self.assertRaises(FileNotFoundError):
+                M.study("demo", directory, "base", ["absent"])
+            self.write(directory, "pilot", "arm", [0.5, 0.5, 0.5], [1, 1, 1])
+            with self.assertRaises(ValueError):
+                M.study("demo", directory, "base", ["arm"])
+
+
 if __name__ == "__main__":
     unittest.main()

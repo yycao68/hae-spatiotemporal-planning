@@ -1,0 +1,2974 @@
+{
+ "design": "Pooled paired comparisons on Val14-disjoint official-mini development splits (pilot + pilotx non-reactive, eval non-reactive, eval reactive); CLS in points out of 100; intervals resample whole logs (5000 draws, seed 0).",
+ "studies": [
+  {
+   "name": "turn_limit",
+   "source_run": "hae-turnmini-20261203.3pw4yujL",
+   "manifest_sha256": "e41a33f7370311477058a1dffe2bf4616690b33d4a59a32a64f593c12866ed39",
+   "base": "sh50",
+   "arms": {
+    "tl": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 0.41196663451330245,
+      "ci95": [
+       -1.8914707659902539,
+       3.1118145294837345
+      ],
+      "changed_cases": 24,
+      "road_failures": [
+       10,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       4,
+       3
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 1,
+      "no_progress": [
+       0,
+       1
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.005327455673140191,
+      "comfort": [
+       0.8853503184713376,
+       0.9171974522292994
+      ],
+      "ttc": [
+       0.9044585987261147,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 1.688778802447053,
+      "ci95": [
+       -0.3943823033689282,
+       4.342561952114912
+      ],
+      "changed_cases": 28,
+      "road_failures": [
+       12,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       9,
+       8
+      ],
+      "new_at_fault": 2,
+      "lost_at_fault": 3,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.019197617524070343,
+      "comfort": [
+       0.7962962962962963,
+       0.8379629629629629
+      ],
+      "ttc": [
+       0.8657407407407407,
+       0.875
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.42391924226156885,
+      "ci95": [
+       -2.2439495037025576,
+       1.244074159688788
+      ],
+      "changed_cases": 30,
+      "road_failures": [
+       9,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 1,
+      "no_progress": [
+       1,
+       1
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.01591675269597348,
+      "comfort": [
+       0.8194444444444444,
+       0.8564814814814815
+      ],
+      "ttc": [
+       0.9074074074074074,
+       0.9259259259259259
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "turn_limit_v2",
+   "source_run": "hae-turnmini2-20261203.RNxScGvl",
+   "manifest_sha256": "018f723369fe8a4ff659fa08130caf2b508ad28f8f18c432b5c4471db27f126e",
+   "base": "sh50",
+   "arms": {
+    "tl": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 0.41196663451330245,
+      "ci95": [
+       -1.8914707659902539,
+       3.1118145294837345
+      ],
+      "changed_cases": 24,
+      "road_failures": [
+       10,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       4,
+       3
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 1,
+      "no_progress": [
+       0,
+       1
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.005327455673140191,
+      "comfort": [
+       0.8853503184713376,
+       0.9171974522292994
+      ],
+      "ttc": [
+       0.9044585987261147,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 1.688778802447053,
+      "ci95": [
+       -0.3943823033689282,
+       4.342561952114912
+      ],
+      "changed_cases": 28,
+      "road_failures": [
+       12,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       9,
+       8
+      ],
+      "new_at_fault": 2,
+      "lost_at_fault": 3,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.019197617524070343,
+      "comfort": [
+       0.7962962962962963,
+       0.8379629629629629
+      ],
+      "ttc": [
+       0.8657407407407407,
+       0.875
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.42391924226156885,
+      "ci95": [
+       -2.2439495037025576,
+       1.244074159688788
+      ],
+      "changed_cases": 30,
+      "road_failures": [
+       9,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 1,
+      "no_progress": [
+       1,
+       1
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.01591675269597348,
+      "comfort": [
+       0.8194444444444444,
+       0.8564814814814815
+      ],
+      "ttc": [
+       0.9074074074074074,
+       0.9259259259259259
+      ]
+     }
+    },
+    "tl2": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -0.002508707094504176,
+      "ci95": [
+       -2.1780828100182754,
+       2.863967257511966
+      ],
+      "changed_cases": 23,
+      "road_failures": [
+       10,
+       8
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       4,
+       2
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 2,
+      "no_progress": [
+       0,
+       1
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.003227285489453613,
+      "comfort": [
+       0.8853503184713376,
+       0.9171974522292994
+      ],
+      "ttc": [
+       0.9044585987261147,
+       0.89171974522293
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 1.1091434303519332,
+      "ci95": [
+       -1.6091591888706474,
+       4.237362311400207
+      ],
+      "changed_cases": 26,
+      "road_failures": [
+       12,
+       8
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       9,
+       8
+      ],
+      "new_at_fault": 2,
+      "lost_at_fault": 3,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.017824661946850506,
+      "comfort": [
+       0.7962962962962963,
+       0.8333333333333334
+      ],
+      "ttc": [
+       0.8657407407407407,
+       0.8657407407407407
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.39341261248930165,
+      "ci95": [
+       -2.261600718732876,
+       1.353642497195731
+      ],
+      "changed_cases": 30,
+      "road_failures": [
+       9,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 1,
+      "no_progress": [
+       1,
+       1
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.01437630260492928,
+      "comfort": [
+       0.8194444444444444,
+       0.8425925925925926
+      ],
+      "ttc": [
+       0.9074074074074074,
+       0.9259259259259259
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "heading_extent_ramp",
+   "source_run": "hae-rampmini-20261203.GA99RKIz",
+   "manifest_sha256": "2035d97fdf2f5cfa31f2d7ad420592fdca8f65836de5bb0195b0df5a955e1783",
+   "base": "sh50",
+   "arms": {
+    "he": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -0.8341681847912681,
+      "ci95": [
+       -3.359242629583856,
+       0.8600929399872824
+      ],
+      "changed_cases": 17,
+      "road_failures": [
+       10,
+       8
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       4,
+       4
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 1,
+      "no_progress": [
+       0,
+       1
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.005688553914237504,
+      "comfort": [
+       0.8853503184713376,
+       0.8662420382165605
+      ],
+      "ttc": [
+       0.9044585987261147,
+       0.9044585987261147
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.22488921299063838,
+      "ci95": [
+       -0.006475286584191755,
+       0.6319767780624017
+      ],
+      "changed_cases": 13,
+      "road_failures": [
+       12,
+       11
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       9,
+       8
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 1,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.008790996836093967,
+      "comfort": [
+       0.7962962962962963,
+       0.7962962962962963
+      ],
+      "ttc": [
+       0.8657407407407407,
+       0.875
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.17457102313753886,
+      "ci95": [
+       0.0007160463742096297,
+       0.5524052078033206
+      ],
+      "changed_cases": 12,
+      "road_failures": [
+       9,
+       9
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       1,
+       2
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.0005066387501272418,
+      "comfort": [
+       0.8194444444444444,
+       0.8194444444444444
+      ],
+      "ttc": [
+       0.9074074074074074,
+       0.9259259259259259
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "heading_with_turn_limit",
+   "source_run": "hae-hetmini-20261203.3CpK9l1g",
+   "manifest_sha256": "e41a33f7370311477058a1dffe2bf4616690b33d4a59a32a64f593c12866ed39",
+   "base": "sh50",
+   "arms": {
+    "tl": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 0.41196663451330245,
+      "ci95": [
+       -1.8914707659902539,
+       3.1118145294837345
+      ],
+      "changed_cases": 24,
+      "road_failures": [
+       10,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       4,
+       3
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 1,
+      "no_progress": [
+       0,
+       1
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.005327455673140191,
+      "comfort": [
+       0.8853503184713376,
+       0.9171974522292994
+      ],
+      "ttc": [
+       0.9044585987261147,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 1.688778802447053,
+      "ci95": [
+       -0.3943823033689282,
+       4.342561952114912
+      ],
+      "changed_cases": 28,
+      "road_failures": [
+       12,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       9,
+       8
+      ],
+      "new_at_fault": 2,
+      "lost_at_fault": 3,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.019197617524070343,
+      "comfort": [
+       0.7962962962962963,
+       0.8379629629629629
+      ],
+      "ttc": [
+       0.8657407407407407,
+       0.875
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.42391924226156885,
+      "ci95": [
+       -2.2439495037025576,
+       1.244074159688788
+      ],
+      "changed_cases": 30,
+      "road_failures": [
+       9,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 1,
+      "no_progress": [
+       1,
+       1
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.01591675269597348,
+      "comfort": [
+       0.8194444444444444,
+       0.8564814814814815
+      ],
+      "ttc": [
+       0.9074074074074074,
+       0.9259259259259259
+      ]
+     }
+    },
+    "het": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 0.5185223243345795,
+      "ci95": [
+       -3.1976251999026495,
+       4.3029142685850585
+      ],
+      "changed_cases": 30,
+      "road_failures": [
+       10,
+       5
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       4,
+       1
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 3,
+      "no_progress": [
+       0,
+       2
+      ],
+      "new_no_progress": 2,
+      "progress_delta": -0.010603642324326756,
+      "comfort": [
+       0.8853503184713376,
+       0.8980891719745223
+      ],
+      "ttc": [
+       0.9044585987261147,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 1.1438663848419592,
+      "ci95": [
+       -1.106860339018161,
+       3.586338235369079
+      ],
+      "changed_cases": 38,
+      "road_failures": [
+       12,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       9,
+       8
+      ],
+      "new_at_fault": 3,
+      "lost_at_fault": 4,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.024975568743774712,
+      "comfort": [
+       0.7962962962962963,
+       0.8333333333333334
+      ],
+      "ttc": [
+       0.8657407407407407,
+       0.8796296296296297
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.02725830738628457,
+      "ci95": [
+       -1.741109883847471,
+       1.562192685929321
+      ],
+      "changed_cases": 35,
+      "road_failures": [
+       9,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 1,
+      "no_progress": [
+       1,
+       2
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.01780072154114931,
+      "comfort": [
+       0.8194444444444444,
+       0.8472222222222222
+      ],
+      "ttc": [
+       0.9074074074074074,
+       0.9259259259259259
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "heading_with_turn_limit_vs_turn_limit",
+   "source_run": "hae-hetmini-20261203.3CpK9l1g",
+   "manifest_sha256": "e41a33f7370311477058a1dffe2bf4616690b33d4a59a32a64f593c12866ed39",
+   "base": "tl",
+   "arms": {
+    "het": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 0.10655568982127686,
+      "ci95": [
+       -1.4838605816852364,
+       1.7062718993669632
+      ],
+      "changed_cases": 18,
+      "road_failures": [
+       7,
+       5
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       3,
+       1
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 2,
+      "no_progress": [
+       1,
+       2
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.005276186651186565,
+      "comfort": [
+       0.9171974522292994,
+       0.8980891719745223
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.5449124176050938,
+      "ci95": [
+       -1.5919403160148125,
+       0.11579514059172596
+      ],
+      "changed_cases": 18,
+      "road_failures": [
+       6,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       8,
+       8
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 1,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.005777951219704369,
+      "comfort": [
+       0.8379629629629629,
+       0.8333333333333334
+      ],
+      "ttc": [
+       0.875,
+       0.8796296296296297
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.4511775496478535,
+      "ci95": [
+       0.00021598089381076805,
+       1.4088104249777544
+      ],
+      "changed_cases": 13,
+      "road_failures": [
+       7,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       1,
+       2
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.0018839688451758319,
+      "comfort": [
+       0.8564814814814815,
+       0.8472222222222222
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9259259259259259
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "shift_heading_and_curve_speed",
+   "source_run": "hae-curvmini-20261203.hI7QHSDU",
+   "manifest_sha256": "e581b5aed91f11a523e334f8bf4261a44ccb17c0b3477671eeb47380fd9f7180",
+   "base": "sh50",
+   "arms": {
+    "cv20": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 0.3232497774507606,
+      "ci95": [
+       -0.1022600685890942,
+       1.177811209297305
+      ],
+      "changed_cases": 14,
+      "road_failures": [
+       10,
+       9
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       4,
+       4
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       0,
+       0
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.0009791316469015543,
+      "comfort": [
+       0.8853503184713376,
+       0.8726114649681529
+      ],
+      "ttc": [
+       0.9044585987261147,
+       0.9044585987261147
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.5126170821333322,
+      "ci95": [
+       -1.9663932020404788,
+       0.6112883886005476
+      ],
+      "changed_cases": 21,
+      "road_failures": [
+       12,
+       12
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       9,
+       11
+      ],
+      "new_at_fault": 2,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.001871207305074174,
+      "comfort": [
+       0.7962962962962963,
+       0.8148148148148148
+      ],
+      "ttc": [
+       0.8657407407407407,
+       0.8611111111111112
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.1456289466686854,
+      "ci95": [
+       -0.30625510807506967,
+       0.6545053398513211
+      ],
+      "changed_cases": 27,
+      "road_failures": [
+       9,
+       9
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       1,
+       1
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.004344349879195297,
+      "comfort": [
+       0.8194444444444444,
+       0.8379629629629629
+      ],
+      "ttc": [
+       0.9074074074074074,
+       0.9212962962962963
+      ]
+     }
+    },
+    "shh": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 0.11660653702424277,
+      "ci95": [
+       -1.6578579426667697,
+       1.5300122288914602
+      ],
+      "changed_cases": 27,
+      "road_failures": [
+       10,
+       8
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       4,
+       4
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 1,
+      "no_progress": [
+       0,
+       1
+      ],
+      "new_no_progress": 1,
+      "progress_delta": 0.0030565086557760024,
+      "comfort": [
+       0.8853503184713376,
+       0.89171974522293
+      ],
+      "ttc": [
+       0.9044585987261147,
+       0.9044585987261147
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.4489366176636104,
+      "ci95": [
+       -1.4634749301082854,
+       -3.361345686845892e-05
+      ],
+      "changed_cases": 15,
+      "road_failures": [
+       12,
+       11
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       9,
+       11
+      ],
+      "new_at_fault": 2,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.008625983320155961,
+      "comfort": [
+       0.7962962962962963,
+       0.7916666666666666
+      ],
+      "ttc": [
+       0.8657407407407407,
+       0.8657407407407407
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.0392134656103026,
+      "ci95": [
+       -1.0292194603554103,
+       1.2370733823781523
+      ],
+      "changed_cases": 22,
+      "road_failures": [
+       9,
+       9
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 1,
+      "no_progress": [
+       1,
+       1
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 0.0012422701315868423,
+      "comfort": [
+       0.8194444444444444,
+       0.8194444444444444
+      ],
+      "ttc": [
+       0.9074074074074074,
+       0.9074074074074074
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "safe_distances",
+   "source_run": "hae-sdmini-20261204.O7zBVOz6",
+   "manifest_sha256": "d63fe8ddd4c9bd81b57a74dcdde564b965d3ebfca4ec4c19c2ee0de2e5c72540",
+   "base": "het",
+   "arms": {
+    "sd": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -1.1654651215550584,
+      "ci95": [
+       -2.7249527689324506,
+       0.44584770545720653
+      ],
+      "changed_cases": 86,
+      "road_failures": [
+       5,
+       6
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       1,
+       3
+      ],
+      "new_at_fault": 2,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.010253148502464948,
+      "comfort": [
+       0.8980891719745223,
+       0.9044585987261147
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.89171974522293
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.7573451664207658,
+      "ci95": [
+       -0.6726002292435701,
+       2.365958112353461
+      ],
+      "changed_cases": 100,
+      "road_failures": [
+       7,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       8,
+       9
+      ],
+      "new_at_fault": 2,
+      "lost_at_fault": 1,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.006707730074722695,
+      "comfort": [
+       0.8333333333333334,
+       0.8333333333333334
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8981481481481481
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -1.0199929890898272,
+      "ci95": [
+       -2.308361538254048,
+       -0.011527036867897536
+      ],
+      "changed_cases": 91,
+      "road_failures": [
+       6,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       5,
+       6
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       3
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.014130081999017663,
+      "comfort": [
+       0.8472222222222222,
+       0.8379629629629629
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9351851851851852
+      ]
+     }
+    },
+    "sdl": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -0.8153836564060503,
+      "ci95": [
+       -1.7991172152049906,
+       0.006792371876845278
+      ],
+      "changed_cases": 48,
+      "road_failures": [
+       5,
+       7
+      ],
+      "new_road": 2,
+      "at_fault_cases": [
+       1,
+       2
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       1
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 0.0001412877626492115,
+      "comfort": [
+       0.8980891719745223,
+       0.8853503184713376
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8789808917197452
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.434939640142894,
+      "ci95": [
+       -0.5661740798899991,
+       1.8004894871104884
+      ],
+      "changed_cases": 56,
+      "road_failures": [
+       7,
+       9
+      ],
+      "new_road": 2,
+      "at_fault_cases": [
+       8,
+       7
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 2,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 0.0012946997773057856,
+      "comfort": [
+       0.8333333333333334,
+       0.8379629629629629
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8796296296296297
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.20274159956400975,
+      "ci95": [
+       -0.00023442378683072293,
+       0.5509744665265647
+      ],
+      "changed_cases": 32,
+      "road_failures": [
+       6,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.00011989516516786036,
+      "comfort": [
+       0.8472222222222222,
+       0.8518518518518519
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9351851851851852
+      ]
+     }
+    },
+    "sdlon": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -0.3777442524508994,
+      "ci95": [
+       -1.8434378525534183,
+       0.9736530639058489
+      ],
+      "changed_cases": 78,
+      "road_failures": [
+       5,
+       6
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       1,
+       2
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.009681369732261746,
+      "comfort": [
+       0.8980891719745223,
+       0.910828025477707
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8980891719745223
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.5380312845697228,
+      "ci95": [
+       -1.124263766455807,
+       2.2623363106600443
+      ],
+      "changed_cases": 87,
+      "road_failures": [
+       7,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       8,
+       8
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 1,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.0062552568829638,
+      "comfort": [
+       0.8333333333333334,
+       0.8287037037037037
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8935185185185185
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -1.1347495741313922,
+      "ci95": [
+       -2.4108003387470878,
+       -0.1841010737247376
+      ],
+      "changed_cases": 81,
+      "road_failures": [
+       6,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       5,
+       6
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       3
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.013956857230215336,
+      "comfort": [
+       0.8472222222222222,
+       0.8287037037037037
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9351851851851852
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "lateral_dynamics",
+   "source_run": "hae-latmini-20261204.30x2MXPZ",
+   "manifest_sha256": "9f205a7320f76b20cf31fcb6f78ab1305261434ace5fb1cae420a7a82ea18b5d",
+   "base": "het",
+   "arms": {
+    "wld": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 0.0004969725939733765,
+      "ci95": [
+       -0.007200993240183375,
+       0.008246003824041703
+      ],
+      "changed_cases": 83,
+      "road_failures": [
+       5,
+       5
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       1,
+       1
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 6.435602750631819e-05,
+      "comfort": [
+       0.8980891719745223,
+       0.8980891719745223
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.4959563253293036,
+      "ci95": [
+       -0.002492899036572587,
+       1.2716855485878167
+      ],
+      "changed_cases": 88,
+      "road_failures": [
+       7,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       8,
+       8
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 0.0001918593567518112,
+      "comfort": [
+       0.8333333333333334,
+       0.8333333333333334
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8842592592592593
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.16000129295263352,
+      "ci95": [
+       -0.002271884662837079,
+       0.4872719706369699
+      ],
+      "changed_cases": 100,
+      "road_failures": [
+       6,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.00042263025344413396,
+      "comfort": [
+       0.8472222222222222,
+       0.8472222222222222
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9305555555555556
+      ]
+     }
+    },
+    "wld10": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 0.2856169394441993,
+      "ci95": [
+       -1.2824348149681282,
+       1.9940846591485577
+      ],
+      "changed_cases": 84,
+      "road_failures": [
+       5,
+       5
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       1,
+       2
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.0006218607475368954,
+      "comfort": [
+       0.8980891719745223,
+       0.8980891719745223
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 1.1112851704010527,
+      "ci95": [
+       0.17752233725113434,
+       2.284391532262973
+      ],
+      "changed_cases": 91,
+      "road_failures": [
+       7,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       8,
+       7
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 1,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 0.000530914362092183,
+      "comfort": [
+       0.8333333333333334,
+       0.8518518518518519
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8935185185185185
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.2145706170694036,
+      "ci95": [
+       -0.7658346106449347,
+       0.18187484627231404
+      ],
+      "changed_cases": 100,
+      "road_failures": [
+       6,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.0013087390618669037,
+      "comfort": [
+       0.8472222222222222,
+       0.8611111111111112
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9166666666666666
+      ]
+     }
+    },
+    "wld30": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 0.3671490654393611,
+      "ci95": [
+       -1.1994447798422607,
+       2.0518952148949907
+      ],
+      "changed_cases": 88,
+      "road_failures": [
+       5,
+       5
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       1,
+       2
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.00021583041520800705,
+      "comfort": [
+       0.8980891719745223,
+       0.8980891719745223
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 1.8217138727794606,
+      "ci95": [
+       0.6053780436266557,
+       3.507373284683173
+      ],
+      "changed_cases": 93,
+      "road_failures": [
+       7,
+       6
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       8,
+       7
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 1,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 0.002914955421069454,
+      "comfort": [
+       0.8333333333333334,
+       0.8703703703703703
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8935185185185185
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.23661456072737538,
+      "ci95": [
+       -1.9725439010331578,
+       1.3311889029281736
+      ],
+      "changed_cases": 103,
+      "road_failures": [
+       6,
+       6
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       5,
+       6
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.0005625456528375317,
+      "comfort": [
+       0.8472222222222222,
+       0.8657407407407407
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9166666666666666
+      ]
+     }
+    },
+    "wld100": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 0.5574694205198149,
+      "ci95": [
+       -1.1412331123337012,
+       2.3310797657998275
+      ],
+      "changed_cases": 87,
+      "road_failures": [
+       5,
+       5
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       1,
+       1
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 0.001188281524667989,
+      "comfort": [
+       0.8980891719745223,
+       0.8980891719745223
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.89171974522293
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 1.5773316463993152,
+      "ci95": [
+       0.06774860717548799,
+       3.5418083933309275
+      ],
+      "changed_cases": 94,
+      "road_failures": [
+       7,
+       7
+      ],
+      "new_road": 2,
+      "at_fault_cases": [
+       8,
+       8
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 0.004812914429379256,
+      "comfort": [
+       0.8333333333333334,
+       0.8564814814814815
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.9120370370370371
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.2890359001000333,
+      "ci95": [
+       -1.9383563287804144,
+       1.2897069153400187
+      ],
+      "changed_cases": 106,
+      "road_failures": [
+       6,
+       6
+      ],
+      "new_road": 2,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       3
+      ],
+      "new_no_progress": 1,
+      "progress_delta": 0.0013280005703656395,
+      "comfort": [
+       0.8472222222222222,
+       0.8611111111111112
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9212962962962963
+      ]
+     }
+    },
+    "wld300": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 1.1642787182307663,
+      "ci95": [
+       -0.8188705591092317,
+       3.6683456427279926
+      ],
+      "changed_cases": 88,
+      "road_failures": [
+       5,
+       4
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       1,
+       2
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.00019995007437612067,
+      "comfort": [
+       0.8980891719745223,
+       0.8980891719745223
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8980891719745223
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.43628366586332107,
+      "ci95": [
+       -1.7073145251444126,
+       2.6300505244198336
+      ],
+      "changed_cases": 98,
+      "road_failures": [
+       7,
+       9
+      ],
+      "new_road": 4,
+      "at_fault_cases": [
+       8,
+       10
+      ],
+      "new_at_fault": 2,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 0.005581916839632051,
+      "comfort": [
+       0.8333333333333334,
+       0.8657407407407407
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.9120370370370371
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.7218494769233286,
+      "ci95": [
+       -2.4308820058576766,
+       0.9579962021804262
+      ],
+      "changed_cases": 105,
+      "road_failures": [
+       6,
+       7
+      ],
+      "new_road": 3,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 1,
+      "progress_delta": 0.0005186087065167655,
+      "comfort": [
+       0.8472222222222222,
+       0.8611111111111112
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9120370370370371
+      ]
+     }
+    },
+    "crow": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -4.799283656846866,
+      "ci95": [
+       -8.77695619237736,
+       -1.9268277070996536
+      ],
+      "changed_cases": 33,
+      "road_failures": [
+       5,
+       10
+      ],
+      "new_road": 5,
+      "at_fault_cases": [
+       1,
+       6
+      ],
+      "new_at_fault": 5,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       5
+      ],
+      "new_no_progress": 3,
+      "progress_delta": -0.025348496745812743,
+      "comfort": [
+       0.8980891719745223,
+       0.8726114649681529
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8598726114649682
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -1.0303295222506303,
+      "ci95": [
+       -2.2871495563183184,
+       -0.18909232750394642
+      ],
+      "changed_cases": 31,
+      "road_failures": [
+       7,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       8,
+       9
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       4
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.011464631317495422,
+      "comfort": [
+       0.8333333333333334,
+       0.8287037037037037
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8611111111111112
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.03084492877351442,
+      "ci95": [
+       -2.243132070428522,
+       1.9049479913827794
+      ],
+      "changed_cases": 33,
+      "road_failures": [
+       6,
+       6
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 1,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.0064324026261380896,
+      "comfort": [
+       0.8472222222222222,
+       0.8425925925925926
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9259259259259259
+      ]
+     }
+    },
+    "alm": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 2.920998140704229e-05,
+      "ci95": [
+       0.0,
+       9.688662846983746e-05
+      ],
+      "changed_cases": 1,
+      "road_failures": [
+       5,
+       5
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       1,
+       1
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 9.347194050990382e-07,
+      "comfort": [
+       0.8980891719745223,
+       0.8980891719745223
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.00029402888567509056,
+      "ci95": [
+       0.0,
+       0.0010158502183415044
+      ],
+      "changed_cases": 2,
+      "road_failures": [
+       7,
+       7
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       8,
+       8
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 4.2511174025428033e-08,
+      "comfort": [
+       0.8333333333333334,
+       0.8333333333333334
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8796296296296297
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.0,
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "changed_cases": 0,
+      "road_failures": [
+       6,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 0.0,
+      "comfort": [
+       0.8472222222222222,
+       0.8472222222222222
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9259259259259259
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "predicted_heading_margins",
+   "source_run": "hae-ffmini-20261204.usDIbFJT",
+   "manifest_sha256": "d0ff2c333883671eb79ee517a03ed56623ca21b0d8e9a184f20205bc75229b40",
+   "base": "het",
+   "arms": {
+    "hetr": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -0.007379760711210616,
+      "ci95": [
+       -0.027570550077639512,
+       0.0036470898795905628
+      ],
+      "changed_cases": 4,
+      "road_failures": [
+       5,
+       5
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       1,
+       1
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 4.598864870819508e-05,
+      "comfort": [
+       0.8980891719745223,
+       0.8980891719745223
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.1143485275799071,
+      "ci95": [
+       0.000736607253650311,
+       0.27987554874517084
+      ],
+      "changed_cases": 14,
+      "road_failures": [
+       7,
+       7
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       8,
+       8
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -5.419201795930917e-05,
+      "comfort": [
+       0.8333333333333334,
+       0.8425925925925926
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8796296296296297
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.4623837568411225,
+      "ci95": [
+       -1.5811079810592874,
+       0.005676832298794601
+      ],
+      "changed_cases": 10,
+      "road_failures": [
+       6,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       6
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 1.806534112325231e-05,
+      "comfort": [
+       0.8472222222222222,
+       0.8472222222222222
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9212962962962963
+      ]
+     }
+    },
+    "ffh": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -0.0755542368079786,
+      "ci95": [
+       -0.2635854652673565,
+       0.01979062380233333
+      ],
+      "changed_cases": 13,
+      "road_failures": [
+       5,
+       5
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       1,
+       1
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 0.0001947998372419102,
+      "comfort": [
+       0.8980891719745223,
+       0.89171974522293
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.2686131022683,
+      "ci95": [
+       -0.870381266056761,
+       5.1525171694071584e-05
+      ],
+      "changed_cases": 8,
+      "road_failures": [
+       7,
+       7
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       8,
+       9
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.0032264608487369006,
+      "comfort": [
+       0.8333333333333334,
+       0.8333333333333334
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8796296296296297
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.0755129198946676,
+      "ci95": [
+       -1.3544122803221141,
+       1.0339544838603865
+      ],
+      "changed_cases": 8,
+      "road_failures": [
+       6,
+       5
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       6
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.004393149788863737,
+      "comfort": [
+       0.8472222222222222,
+       0.8379629629629629
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9212962962962963
+      ]
+     }
+    },
+    "ffs": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -0.505674333382987,
+      "ci95": [
+       -1.4015828428577448,
+       0.014363629654674989
+      ],
+      "changed_cases": 30,
+      "road_failures": [
+       5,
+       7
+      ],
+      "new_road": 2,
+      "at_fault_cases": [
+       1,
+       3
+      ],
+      "new_at_fault": 2,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       1
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.0013924270967017316,
+      "comfort": [
+       0.8980891719745223,
+       0.8980891719745223
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -1.0022231087560538,
+      "ci95": [
+       -3.227389086980808,
+       0.8357740652412213
+      ],
+      "changed_cases": 28,
+      "road_failures": [
+       7,
+       7
+      ],
+      "new_road": 2,
+      "at_fault_cases": [
+       8,
+       12
+      ],
+      "new_at_fault": 4,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       4
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.007780398650438003,
+      "comfort": [
+       0.8333333333333334,
+       0.8333333333333334
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.875
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.8526371335382029,
+      "ci95": [
+       -2.2968277423385692,
+       0.0224936492897169
+      ],
+      "changed_cases": 27,
+      "road_failures": [
+       6,
+       7
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       5,
+       6
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.008641966346937813,
+      "comfort": [
+       0.8472222222222222,
+       0.8287037037037037
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9259259259259259
+      ]
+     }
+    },
+    "shh": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -0.44094748119845384,
+      "ci95": [
+       -1.333633261907143,
+       -0.00044777330711526437
+      ],
+      "changed_cases": 26,
+      "road_failures": [
+       5,
+       6
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       1,
+       1
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.003379224677379722,
+      "comfort": [
+       0.8980891719745223,
+       0.9044585987261147
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.89171974522293
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.5504285498604944,
+      "ci95": [
+       -2.366804182405632,
+       0.7579566168820704
+      ],
+      "changed_cases": 23,
+      "road_failures": [
+       7,
+       8
+      ],
+      "new_road": 2,
+      "at_fault_cases": [
+       8,
+       9
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.005198124956415029,
+      "comfort": [
+       0.8333333333333334,
+       0.8425925925925926
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.875
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.5760744536610197,
+      "ci95": [
+       -1.6449682919411472,
+       0.09831986077478122
+      ],
+      "changed_cases": 21,
+      "road_failures": [
+       6,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       6
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       3
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.0053855902920426635,
+      "comfort": [
+       0.8472222222222222,
+       0.8379629629629629
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9259259259259259
+      ]
+     }
+    },
+    "cfh": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": 0.004910177117710244,
+      "ci95": [
+       -0.007193619415481085,
+       0.020062402474102764
+      ],
+      "changed_cases": 7,
+      "road_failures": [
+       5,
+       5
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       1,
+       1
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 0.00031196268169819685,
+      "comfort": [
+       0.8980891719745223,
+       0.8980891719745223
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.0004825423042415881,
+      "ci95": [
+       -0.004049644585426727,
+       0.0033739191727438175
+      ],
+      "changed_cases": 5,
+      "road_failures": [
+       7,
+       7
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       8,
+       8
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       3
+      ],
+      "new_no_progress": 0,
+      "progress_delta": 2.4671467832027005e-06,
+      "comfort": [
+       0.8333333333333334,
+       0.8333333333333334
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8796296296296297
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.3901748774874494,
+      "ci95": [
+       4.170069809796948e-06,
+       1.2057425801519626
+      ],
+      "changed_cases": 4,
+      "road_failures": [
+       6,
+       5
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       5
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.0015214905431844006,
+      "comfort": [
+       0.8472222222222222,
+       0.8425925925925926
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9259259259259259
+      ]
+     }
+    },
+    "cfs": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -0.06364265460123165,
+      "ci95": [
+       -0.22046467347425017,
+       0.0412049863472565
+      ],
+      "changed_cases": 25,
+      "road_failures": [
+       5,
+       6
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       1,
+       2
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       1
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.00018347265800577883,
+      "comfort": [
+       0.8980891719745223,
+       0.9044585987261147
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.8853503184713376
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.5417613444450874,
+      "ci95": [
+       -2.5218123230538616,
+       1.3812882638677169
+      ],
+      "changed_cases": 24,
+      "road_failures": [
+       7,
+       7
+      ],
+      "new_road": 2,
+      "at_fault_cases": [
+       8,
+       10
+      ],
+      "new_at_fault": 2,
+      "lost_at_fault": 0,
+      "no_progress": [
+       3,
+       4
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.00596799173260798,
+      "comfort": [
+       0.8333333333333334,
+       0.8287037037037037
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.875
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.28829436583247314,
+      "ci95": [
+       -0.9112751850982074,
+       -0.0004963137303545515
+      ],
+      "changed_cases": 22,
+      "road_failures": [
+       6,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       5,
+       6
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       2
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.0053406827900950304,
+      "comfort": [
+       0.8472222222222222,
+       0.8333333333333334
+      ],
+      "ttc": [
+       0.9259259259259259,
+       0.9259259259259259
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "brake_inversion",
+   "source_run": "hae-ffmini-20261204.usDIbFJT",
+   "manifest_sha256": "d0ff2c333883671eb79ee517a03ed56623ca21b0d8e9a184f20205bc75229b40",
+   "base": "hetr",
+   "arms": {
+    "inv6": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -0.4886884823756086,
+      "ci95": [
+       -1.7271765735631974,
+       0.5960102166090459
+      ],
+      "changed_cases": 26,
+      "road_failures": [
+       5,
+       6
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       1,
+       1
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       1
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.004198897646684241,
+      "comfort": [
+       0.8980891719745223,
+       0.8726114649681529
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.89171974522293
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.9189482745871359,
+      "ci95": [
+       -2.8664668448408337,
+       0.9839193612836281
+      ],
+      "changed_cases": 30,
+      "road_failures": [
+       7,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       8,
+       6
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 3,
+      "no_progress": [
+       3,
+       6
+      ],
+      "new_no_progress": 3,
+      "progress_delta": -0.004499496346645926,
+      "comfort": [
+       0.8425925925925926,
+       0.7962962962962963
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8796296296296297
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": 0.38351763243607834,
+      "ci95": [
+       -1.3807380437733336,
+       2.199652287924257
+      ],
+      "changed_cases": 29,
+      "road_failures": [
+       6,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       6,
+       3
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 3,
+      "no_progress": [
+       2,
+       3
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.00559191693908645,
+      "comfort": [
+       0.8472222222222222,
+       0.8101851851851852
+      ],
+      "ttc": [
+       0.9212962962962963,
+       0.9444444444444444
+      ]
+     }
+    },
+    "inv8": {
+     "pilot_nr": {
+      "n": 157,
+      "logs": 14,
+      "delta_cls": -0.47337175678949817,
+      "ci95": [
+       -1.6871908040704404,
+       0.5971609612354757
+      ],
+      "changed_cases": 26,
+      "road_failures": [
+       5,
+       6
+      ],
+      "new_road": 1,
+      "at_fault_cases": [
+       1,
+       1
+      ],
+      "new_at_fault": 0,
+      "lost_at_fault": 0,
+      "no_progress": [
+       2,
+       1
+      ],
+      "new_no_progress": 0,
+      "progress_delta": -0.003692784318673703,
+      "comfort": [
+       0.8980891719745223,
+       0.8726114649681529
+      ],
+      "ttc": [
+       0.8853503184713376,
+       0.89171974522293
+      ]
+     },
+     "eval_nr": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -1.0054417184270465,
+      "ci95": [
+       -2.960841530920988,
+       0.9034603069772484
+      ],
+      "changed_cases": 32,
+      "road_failures": [
+       7,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       8,
+       6
+      ],
+      "new_at_fault": 1,
+      "lost_at_fault": 3,
+      "no_progress": [
+       3,
+       6
+      ],
+      "new_no_progress": 3,
+      "progress_delta": -0.005644639731040346,
+      "comfort": [
+       0.8425925925925926,
+       0.7824074074074074
+      ],
+      "ttc": [
+       0.8796296296296297,
+       0.8796296296296297
+      ]
+     },
+     "eval_r": {
+      "n": 216,
+      "logs": 30,
+      "delta_cls": -0.24376764922815225,
+      "ci95": [
+       -2.226648358443579,
+       1.742001370235718
+      ],
+      "changed_cases": 30,
+      "road_failures": [
+       6,
+       6
+      ],
+      "new_road": 0,
+      "at_fault_cases": [
+       6,
+       5
+      ],
+      "new_at_fault": 2,
+      "lost_at_fault": 3,
+      "no_progress": [
+       2,
+       3
+      ],
+      "new_no_progress": 1,
+      "progress_delta": -0.00564194623643699,
+      "comfort": [
+       0.8472222222222222,
+       0.8055555555555556
+      ],
+      "ttc": [
+       0.9212962962962963,
+       0.9398148148148148
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

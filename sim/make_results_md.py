@@ -335,7 +335,7 @@ def experiments(out):
     out.append("## 8. Opt-in experiments (off by default)\n")
     out.append("These ran on the official mini cohort (interPlan for the bypass) and are not part of the default planners. "
                "The acceleration and corner-reset trials fixed their decision rule and a held-out log split before the runs. "
-               "None was adopted.\n")
+               "None was adopted. The options evaluated afterwards, some of which form the best profile, are in sections 10 and 11.\n")
     out.append(table(["Experiment", "Switch", "Outcome"], [
         ["Nominal acceleration cap 2.4 m/s^2 and/or rising speed reference", "`comfort_a_max`, `comfort_ref_rise`",
          "Cap only: +0.9 / +0.4 CLS points on 17 held-out logs, intervals include zero, held-out at-fault scenarios 7 -> 9 (NR) "
@@ -439,6 +439,275 @@ def cpp(out):
                "at every launch, and closed-loop results identical to the OSQP ladder.\n")
 
 
+def ci(delta, interval, digits=2):
+    return f"{delta:+.{digits}f} [{interval[0]:+.{digits}f}, {interval[1]:+.{digits}f}]"
+
+
+def both(nr, r):
+    return f"{nr} / {r}"
+
+
+# paired PDM-Closed minus baseline HAE-Sync intervals of the 2026-12-01 Val14 review (its run directory is not part of
+# this repository; val14_best_profile.json holds per-scenario scores but no log IDs to resample)
+VAL14_BASELINE_PAIRS = [("PDM-Closed - HAE-Sync (baseline)", "+18.90 [+16.59, +21.34]", "+18.15 [+16.00, +20.35]"),
+                        ("HAE-Async - HAE-Sync (baseline)", "-0.15 [-0.89, +0.61]", "-0.10 [-0.95, +0.72]")]
+VAL14_NAMES = {"PDM-Closed (earlier)": "PDM-Closed", "HAE-Sync default (earlier)": "HAE-Sync, baseline",
+               "HAE-Async default": "HAE-Async, baseline", "HAE-Sync best": "HAE-Sync, best profile",
+               "HAE-Async best": "HAE-Async, best profile", "No HAE best": "No HAE, best profile"}
+VAL14_METRICS = [("road", "drivable area"), ("making", "making progress"), ("ttc", "TTC"), ("comfort", "comfort"),
+                 ("speed", "speed limit"), ("direction", "direction"), ("nofault", "no-at-fault"), ("progress", "route progress")]
+
+
+def val14(out):
+    comfort = load("nuplan_official", "comfort_val14.json")
+    shift = load("nuplan_official", "lateral_shift_val14.json")
+    turn = load("nuplan_official", "turn_limit_val14.json")
+    best = load("nuplan_official", "val14_best_profile.json")
+    modes = ("nr", "r")
+    out.append("## 10. Full Val14 (1,118 scenarios)\n")
+    out.append("tuPlan Garage's `val14_split`: 1,118 fixed scenario IDs from the nuPlan validation logs, 14 scenario types, "
+               "official devkit simulation with the LQR tracker (`sim/nuplan_official/run_official.sh`, `SPLIT=val14`), CLS "
+               "out of 100, non-reactive (NR) and reactive (R) agents. Every run covers the same IDs. Intervals resample "
+               "whole logs (5000 draws). Sources: `comfort_val14.json`, `lateral_shift_val14.json`, `turn_limit_val14.json` "
+               "and `val14_best_profile.json` in `sim/nuplan_official/`.\n")
+    out.append("**Caveat.** Val14 was examined nine times while the settings below were developed (the lateral-shift run is "
+               "the second look, `turn_limit` the seventh, `heading_extent` + `turn_limit` the eighth, the all-planner rerun the "
+               "ninth), so none of the rows is an independent holdout. The settings were fixed on the mini logs and on "
+               "Singapore training drives first (section 11); the heading-margin row was run although its mini result against "
+               "`turn_limit` was neutral.\n")
+    out.append("### HAE-Sync with cumulative opt-in settings\n")
+    base = {m: best["modes"][m]["planners"]["HAE-Sync default (earlier)"] for m in modes}
+    pdm = {m: best["modes"][m]["planners"]["PDM-Closed (earlier)"] for m in modes}
+    rows = [["Baseline", both(*(f"{base[m]['cls']:.2f}" for m in modes)), "-",
+             both(*(base[m]["road_failures"] for m in modes)), both(*(base[m]["at_fault_cases"] for m in modes)),
+             both(*(f"{pdm[m]['cls'] - base[m]['cls']:.2f}" for m in modes))]]
+
+    def step(label, cls, delta, road, fault):
+        rows.append([label, both(*(f"{cls[m]:.2f}" for m in modes)), " / ".join(ci(*delta[m]) for m in modes),
+                     both(*(road[m] for m in modes)), both(*(fault[m] for m in modes)),
+                     both(*(f"{pdm[m]['cls'] - cls[m]:.2f}" for m in modes))])
+
+    cm, sm, tm = comfort["modes"], shift["modes"], turn["modes"]
+    step("+ comfort limits", {m: cm[m]["comfort_cls"] for m in modes}, {m: (cm[m]["delta"], cm[m]["delta_ci95"]) for m in modes},
+         {m: cm[m]["road_failures"][1] for m in modes}, {m: cm[m]["at_fault_cases"][1] for m in modes})
+    step("+ lateral shift", {m: sm[m]["shift_cls"] for m in modes}, {m: (sm[m]["delta"], sm[m]["delta_ci95"]) for m in modes},
+         {m: sm[m]["road_failures"][1] for m in modes}, {m: tm[m]["shift50"]["at_fault_cases"] for m in modes})
+    step("+ `turn_limit`", {m: tm[m]["tl50"]["cls"] for m in modes},
+         {m: (tm[m]["tl50"]["delta_vs_shift50"], tm[m]["tl50"]["delta_vs_shift50_ci95"]) for m in modes},
+         {m: tm[m]["tl50"]["road_failures"] for m in modes}, {m: tm[m]["tl50"]["at_fault_cases"] for m in modes})
+    step("+ `heading_extent` (best profile)", {m: tm[m]["het50"]["cls"] for m in modes},
+         {m: (tm[m]["het50_vs_tl50"]["delta"], tm[m]["het50_vs_tl50"]["ci95"]) for m in modes},
+         {m: tm[m]["het50"]["road_failures"] for m in modes}, {m: tm[m]["het50"]["at_fault_cases"] for m in modes})
+    out.append(table(["HAE-Sync setting", "CLS NR / R", "Change from the row above, NR / R (95 % interval)",
+                      "Road failures NR / R", "At-fault scenarios NR / R", "Gap to PDM-Closed NR / R"], rows) + "\n")
+    cb = shift["callback_replan_ms_p50_p99_n_logs"]
+    out.append(f"The best profile is `{', '.join(best['profile'])}`. It is the default of `hae_planner`, "
+               "`async_hae_planner` and `no_hae_planner`; the `*_baseline` configs hold the earlier settings. Replanning "
+               f"callback of the lateral-shift run ({cb['nr'][2]:,} callbacks per mode): p50 / p99 {cb['nr'][0]:.1f} / "
+               f"{cb['nr'][1]:.0f} ms NR, {cb['r'][0]:.1f} / {cb['r'][1]:.0f} ms R. Baseline and comfort runs: "
+               + "; ".join(f"{k.replace('control', 'baseline').replace('_nr', ' NR').replace('_r', ' R')} {v[0]:.1f} / {v[1]:.0f} ms"
+                           for k, v in comfort["callback_ms_p50_p99"].items())
+               + ".\n")
+    out.append("### All schedules and the ablation, baseline and best profile\n")
+    rows = []
+    for key in VAL14_NAMES:
+        p = {m: best["modes"][m]["planners"][key] for m in modes}
+        rows.append([VAL14_NAMES[key], both(*(f"{p[m]['cls']:.2f}" for m in modes)),
+                     both(*(p[m]["road_failures"] for m in modes)), both(*(p[m]["at_fault_cases"] for m in modes)),
+                     both(*(p[m]["no_progress"] for m in modes)), both(*(f"{p[m]['gap_to_pdm']:.2f}" for m in modes))])
+    out.append(table(["Planner", "CLS NR / R", "Road failures NR / R", "At-fault scenarios NR / R",
+                      "No-progress scenarios NR / R", "Gap to PDM-Closed NR / R"], rows) + "\n")
+    for m, label in (("nr", "non-reactive"), ("r", "reactive")):
+        rows = [[VAL14_NAMES[k]] + [f"{best['modes'][m]['planners'][k]['metrics'][name]:.3f}" for name, _ in VAL14_METRICS]
+                for k in VAL14_NAMES]
+        out.append(f"Metric means ({label} agents):\n")
+        out.append(table(["Planner"] + [text for _, text in VAL14_METRICS], rows) + "\n")
+    out.append("Paired differences in CLS points (95 % interval):\n")
+    pairs = {m: best["modes"][m]["pairs"] for m in modes}
+    rows = [list(r) for r in VAL14_BASELINE_PAIRS]
+    rows += [[n.replace("default", "baseline"), ci(pairs["nr"][n]["delta"], pairs["nr"][n]["ci95"]),
+              ci(pairs["r"][n]["delta"], pairs["r"][n]["ci95"])] for n in pairs["nr"]]
+    out.append(table(["Difference", "NR", "R"], rows, ["---", "---:", "---:"]) + "\n")
+    out.append("With the best profile the recovery levels make no measurable difference in non-reactive traffic and help in "
+               "reactive traffic (fewer at-fault scenarios) at the cost of more no-progress scenarios; the two schedules are "
+               "not separable. Tuning and confirmation of the lateral shift (mini logs, then 96 Singapore drives):\n")
+    tune = shift["tuning_and_confirmation"]
+    sg, pooled = tune["singapore_96_pooled"], tune["mini_tuning_pooled_157_nr"]
+    trip = lambda t: f"{t[0]:+.2f} [{t[1]:+.2f}, {t[2]:+.2f}]"
+    rows = [["`shift_tracking=0.25`", trip(pooled["sh25"]), f"{sg['sh25']['nr']:+.2f} / {sg['sh25']['r']:+.2f}"],
+            ["`shift_tracking=0.5` (chosen before confirmation)", trip(pooled["sh50"]),
+             f"{trip(sg['sh50']['nr'])} / {trip(sg['sh50']['r'])}"],
+            ["`shift_tracking=0.75`", trip(pooled["sh75"]), "-"]]
+    out.append(table(["Setting", "Mini tuning, 157 NR scenarios", "Singapore, 96 drives NR / R"], rows,
+                     ["---", "---:", "---:"]) + "\n")
+
+
+def option_rows(out, heading, text, studies, labels):
+    """One table per option group: CLS change per pooled view, with new road / at-fault / no-progress counts."""
+    out.append(f"### {heading}\n")
+    if text:
+        out.append(text + "\n")
+    views = ("pilot_nr", "eval_nr", "eval_r")
+    rows, seen = [], set()
+    for study_ in studies:
+        for arm, v in study_["arms"].items():
+            if (study_["base"], arm) in seen:
+                continue
+            seen.add((study_["base"], arm))
+            cells = []
+            for view in views:
+                x = v.get(view)
+                cells.append("-" if x is None else f"{ci(x['delta_cls'], x['ci95'])}; road +{x['new_road']}, "
+                             f"at-fault +{x['new_at_fault']}/-{x['lost_at_fault']}, no-progress +{x['new_no_progress']}")
+            rows.append([labels.get(arm, arm), f"{study_['base']} -> {arm}"] + cells)
+    out.append(table(["Option", "Base -> arm", "Pilot + pilotx, 157 NR scenarios", "Eval, 216 NR scenarios",
+                      "Eval, 216 R scenarios"], rows, ["---"] * 5) + "\n")
+
+
+MINI_LABELS = {
+    "tl": "`turn_limit`", "tl2": "`turn_limit`, 1.5 m look-back (reverted)", "he": "`heading_extent` with speed ramp",
+    "het": "`heading_extent` + `turn_limit`", "cv20": "`curve_a_lat=2.0`", "shh": "`shift_heading`",
+    "sd": "safe distances: front 1 s, rear 1 s, lateral 0.3 m + 0.03 s", "sdl": "lateral safe distance only",
+    "sdlon": "front / rear safe distance only", "wld": "`comfort_w_ld=1`", "wld10": "`comfort_w_ld=10`",
+    "wld30": "`comfort_w_ld=30`", "wld100": "`comfort_w_ld=100`", "wld300": "`comfort_w_ld=300`",
+    "crow": "`drivable_rows` + `rows_yaw=0.17`", "alm": "`adjacent_tol=0.5`", "hetr": "rerun after the rest-speed change",
+    "ffh": "`yaw_ff=0.45`", "ffs": "`yaw_ff=0.45` + `shift_heading`", "cfh": "`curv_ff=0.4`",
+    "cfs": "`curv_ff=0.4` + `shift_heading`", "inv6": "`brake_inversion=6`", "inv8": "`brake_inversion=8`"}
+
+
+def development(out):
+    out.append("## 11. Development studies behind the Val14 profile (mini, Singapore, interPlan)\n")
+    out.append("All of these are development evidence: they chose or rejected the options of section 10 before the Val14 "
+               "runs, or screened further options afterwards. Cohorts are disjoint from Val14 unless stated. Each study's "
+               "decision is as recorded in its archive; defaults changed only through section 10.\n")
+    al = load("nuplan_official", "aligned_profile_development.json")
+    out.append("### nuPlan-aligned comfort limits, drivable-area rows and a TTC margin\n")
+    out.append(f"Source: `aligned_profile_development.json` (`{al['source_run']}`). {al['design']} Evaluation split: 216 "
+               "scenarios. Arms: `comfort` (acceleration 2.2 / jerk 3.8 / braking -3.8, yaw-rate cap 0.85, jerk weight 0.6), "
+               "`road` (`drivable_rows`), `ttc` (`ttc_tau=1`), `all` (the three).\n")
+    rows = []
+    for stage, label in (("eval_nr", "NR"), ("eval_r", "R")):
+        for arm in ("control", "comfort", "road", "ttc", "all"):
+            a = al["stages"][stage].get(arm)
+            if a is None:
+                continue
+            rows.append([label, arm, f"{a['score_100']:.2f}",
+                         "-" if arm == "control" else ci(a["delta_vs_control"], a["delta_ci95"]),
+                         f"{a['road_failures']} (+{a['new_road']}/-{a['lost_road']})",
+                         f"{a['fault_cases']} (+{a['new_fault_cases']}/-{a['lost_fault_cases']})",
+                         f"{a['comfort_rate']:.3f}", f"{a['ttc_rate']:.3f}"])
+    out.append(table(["Mode", "Arm", "CLS", "Change (95 % interval)", "Road failures (new / lost)",
+                      "At-fault scenarios (new / lost)", "Comfort rate", "TTC rate"], rows,
+                     ["---", "---"] + ["---:"] * 6) + "\n")
+    out.append(f"{al['comfort_choice']}\n")
+    sgc = load("nuplan_official", "comfort_singapore_check.json")
+    out.append("### Comfort profile on Singapore training drives\n")
+    out.append("Source: `comfort_singapore_check.json`. 96 drives from three cohorts of official Singapore training logs "
+               "(none in Val14, mini or interPlan); comfort profile against default HAE-Sync.\n")
+    rows = []
+    for mode, label in (("nr", "NR"), ("r", "R")):
+        for cohort in ("new", "prop", "rel", "pooled"):
+            x = sgc["modes"][mode][cohort]
+            rows.append([label, cohort, x["n"], ci(x["delta"], x["delta_ci95"]), both(*x["road_failures"]),
+                         both(*x["fault_cases"]), both(*(f"{v:.2f}" for v in x["comfort_rate"])),
+                         f"{x['progress_delta']:+.4f}"])
+    out.append(table(["Mode", "Cohort", "Drives", "CLS change (95 % interval)", "Road failures before / after",
+                      "At-fault cases before / after", "Comfort rate before / after", "Mean progress change"], rows,
+                     ["---", "---"] + ["---:"] * 6) + "\n")
+    te = load("nuplan_official", "turn_entry_development.json")
+    out.append("### Turn-entry study (55 mini scenarios, 27 logs disjoint from Val14)\n")
+    out.append(f"Source: `turn_entry_development.json` (frozen runs {', '.join(f'`{r}`' for r in te['frozen_runs'])}); "
+               f"{te['n_scored_simulations']} scored simulations. Arms: `turn_speed` (two-second footprint forecast choosing "
+               "lower speeds in the same corridor), `comfort` (nominal / L1 limits tightened), `rear_axle` (exploratory "
+               f"rear-axle heading variant). Decision: {te['decision'].replace('_', ' ')}.\n")
+    rows = []
+    for mode, label in (("nr", "NR"), ("r", "R")):
+        for arm in ("control", "turn_speed", "comfort", "rear_axle", "pdm"):
+            a = te["modes"][mode]["arms"][arm]
+            c = te["modes"][mode]["contrasts"].get(arm)
+            rows.append([label, arm, f"{a['score_100']:.2f}",
+                         "-" if c is None else ci(c["delta_points"], c["ci95_log_bootstrap"]), a["road"], a["fault_cases"],
+                         f"{a['progress']:.4f}", f"{a['comfort']:.3f}",
+                         "-" if c is None else f"{len(c['road_rescues'])} / {len(c['new_road'])} / {len(c['new_fault_cases'])}"])
+    out.append(table(["Mode", "Arm", "CLS", "Change (95 % interval)", "Road failures", "At-fault cases", "Mean progress",
+                      "Comfort rate", "Road rescues / new road / new at-fault"], rows,
+                     ["---", "---"] + ["---:"] * 7) + "\n")
+    fl, fr = load("nuplan_official", "footprint_lateral_pilot.json"), load("nuplan_official", "footprint_review_validation.json")
+    out.append("### Four-corner footprint selector on interPlan variants\n")
+    out.append("Sources: `footprint_pilot.json`, `footprint_lateral_pilot.json`, `footprint_review_validation.json`. 20 "
+               "development variants of 10 base scenarios (non-reactive), then 91 variants of four further bases; "
+               "`mixed_speed` also lowers speed, `lateral_only` shifts only. Decision of the review: "
+               f"{fr['decision'].replace('_', ' ')}.\n")
+    rows = []
+    for arm, a in fl["arms"].items():
+        rows.append(["20 development variants", arm, f"{a['score_100']:.2f}", a["road_failures"], a["fault_cases"],
+                     f"{a['progress']:.4f}", a["no_progress"], a["adopted"],
+                     f"{a['callback_replan_ms_p50']:.1f} / {a['callback_replan_ms_p99']:.1f}"])
+    for arm, a in fr["base_disjoint"]["arms"].items():
+        rows.append(["91 variants of four further bases", arm, f"{a['score_100']:.2f}", a["road_failures"], a["fault_cases"],
+                     f"{a['progress']:.4f}", a["no_progress"], a["adopted"],
+                     f"{a['replan_ms_p50']:.1f} / {a['replan_ms_p99']:.1f}"])
+    out.append(table(["Cohort", "Arm", "Score", "Road failures", "At-fault cases", "Mean progress", "No-progress",
+                      "Adopted replans", "Replan p50 / p99 (ms)"], rows,
+                     ["---", "---"] + ["---:"] * 7) + "\n")
+    out.append("### Singapore proposal, return and release studies\n")
+    out.append("Sources: `singapore_proposal_development.json`, `singapore_guarded_followup.json`, "
+               "`singapore_release_development.json`. 28 development drives (7 types x 4) of fresh Singapore training logs per "
+               "study, scored arms per traffic mode; a separate 14-drive reserve was scored once for the frozen candidate "
+               "and is consumed. Intervals are 5000 paired drive resamples and descriptive only. The change is against "
+               "default HAE-Sync in the same mode.\n")
+
+    def outcome_rows(label, outcomes):
+        rows_ = []
+        for mode, mlabel in (("nr", "NR"), ("r", "R")):
+            o = outcomes[mode]
+            for arm, a in o["arms"].items():
+                c = o["contrasts"].get(arm)
+                rows_.append([label, mlabel, arm, f"{a['score_100']:.2f}",
+                              "-" if c is None else ci(c["delta_points"], c["paired_95"]), a["road"], a["fault_cases"],
+                              a["no_progress"], f"{a['progress']:.4f}",
+                              "-" if c is None else f"{len(c['rescued_road'])} / {len(c['new_road'])}",
+                              "-" if c is None else ("yes" if c["qualifies"] else "no")])
+        return rows_
+
+    prop = load("nuplan_official", "singapore_proposal_development.json")
+    guard = load("nuplan_official", "singapore_guarded_followup.json")
+    rel = load("nuplan_official", "singapore_release_development.json")
+    rows = outcome_rows("Proposals (28 drives)", prop["outcomes"])
+    for stage, label in (("return_development", "Return room (28 drives)"),
+                         ("return_reserve", "Return room, reserve (14 drives)")):
+        rows += outcome_rows(label, guard["stages"][stage]["outcomes"])
+    rows += outcome_rows("Yield release (28 drives)", rel["outcomes"])
+    out.append(table(["Study", "Mode", "Arm", "CLS", "Change (95 % interval)", "Road failures", "At-fault cases",
+                      "No-progress", "Mean progress", "Road rescues / new", "Passes gates"], rows,
+                     ["---", "---", "---"] + ["---:"] * 8) + "\n")
+    out.append(f"Decisions: proposals {prop['decision'].replace('_', ' ')}; return room "
+               f"{guard['stages']['return_reserve']['decision'].replace('_', ' ')} on the reserve; yield release "
+               f"{rel['decision'].replace('_', ' ')}. The single-drive diagnostics of the same studies "
+               "(`singapore_release_replay.json`, `singapore_release_sweep_intervals.json`, "
+               "`singapore_release_offset_approach.json`, `singapore_one_command_fork.json`, "
+               "`singapore_offset_shadow_screen.json`, `singapore_lane_change_replan_audit.json`, "
+               "`singapore_continuation_shadow.json`) are archived next to them.\n")
+    ms = load("nuplan_official", "mini_option_screens.json")
+    by_name = {s["name"]: s for s in ms["studies"]}
+    out.append("### Further option screens on the mini development splits\n")
+    out.append("Source: `mini_option_screens.json`, built by `sim/nuplan_official/mini_option_screens.py` from the per-case "
+               f"results of the development runs (run directories and manifest hashes are in the file). {ms['design']} The base "
+               "arm is the profile in force when the option was screened: `sh50` is comfort + lateral shift, `tl` adds "
+               "`turn_limit`, `het` is the best profile. Cells give the CLS change with its interval and the counts of new "
+               "road failures, new / lost at-fault scenarios and new no-progress scenarios. Only the turn-limit and "
+               "heading-margin rows led to the Val14 runs of section 10; none of the other options was adopted.\n")
+    groups = [("Turn limit and heading margin", ["turn_limit", "turn_limit_v2", "heading_extent_ramp", "heading_with_turn_limit",
+                                                   "heading_with_turn_limit_vs_turn_limit"]),
+              ("Shift heading margin and curve speed", ["shift_heading_and_curve_speed"]),
+              ("Safe front / rear / left / right distances", ["safe_distances"]),
+              ("Lateral dynamics: lateral-speed cost, yaw-aware rows, adjacent lane", ["lateral_dynamics"]),
+              ("Predicted heading margins", ["predicted_heading_margins"]),
+              ("Brake inversion", ["brake_inversion"])]
+    for title, names_ in groups:
+        option_rows(out, title, "", [by_name[n] for n in names_], MINI_LABELS)
+
+
 def main():
     out = ["# Detailed results\n",
            "Generated by `sim/make_results_md.py` from the archived result files; do not edit by hand. The manuscript reports a "
@@ -448,7 +717,9 @@ def main():
            "Sections 1-6 come from one batch on one host (source revision `6c575d3`), except the official PDM-Closed and "
            "IDMPlanner runs, which come from an earlier run of the same protocol; a complete rerun on `99d2fd6`, these two "
            "planners included, reproduced every non-timing number, and the golden regression of the current defaults "
-           "matches it. Sections 7 and 8 were run separately on another host. Timings vary with the host and its load.\n",
+           "matches it. Sections 7 and 8 were run separately on another host. Sections 10 and 11 come from later nuPlan runs "
+           "(December 2026, runs named in each archive) and describe the best profile that is now the default of the "
+           "`hae_planner` configs; sections 1-9 were produced with the `*_baseline` settings. Timings vary with the host and its load.\n",
            "Names: **HAE** is the four-level recovery ladder. **HAE-sync** is the coupled QP with the ladder run inside "
            "the control loop (`CoupledSingleStageHAE`, key `hae`, nuPlan planner `hae_planner`); **HAE-async** runs the same "
            "ladder off the loop (`CoupledAsyncHAE`, `async_hae`, `async_hae_planner`); **Coupled, no HAE** is the same QP "
@@ -457,8 +728,9 @@ def main():
            "both.\n",
            "Contents: 1 designed scenarios - 2 larger sample and comfort - 3 asynchronous schedule, adversarial events and the "
            "L4 certificate - 4 robustness map, threshold sensitivity, bicycle replay - 5 nuPlan replay - 6 official nuPlan "
-           "simulation - 7 interPlan - 8 opt-in experiments - 9 C++ implementation.\n"]
-    for section in (synthetic, larger_sample, asynchronous, robustness, replay, official, interplan, experiments, cpp):
+           "simulation - 7 interPlan - 8 opt-in experiments - 9 C++ implementation - 10 full Val14 - 11 development studies.\n"]
+    for section in (synthetic, larger_sample, asynchronous, robustness, replay, official, interplan, experiments, cpp,
+                    val14, development):
         section(out)
     with open(os.path.join(ROOT, "RESULTS.md"), "w") as f:
         f.write("\n".join(out))

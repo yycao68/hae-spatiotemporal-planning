@@ -151,6 +151,10 @@ configs below); add `scenario_filter.limit_total_scenarios=10` for a quick check
 
 ### Results (all 1,118 scenarios, official CLS out of 100, non-reactive / reactive)
 
+The complete tables (metric means, paired intervals, per-planner counts) are generated into
+[RESULTS.md, section 10](../RESULTS.md#10-full-val14-1118-scenarios); the development studies behind the settings
+are in [section 11](../RESULTS.md#11-development-studies-behind-the-val14-profile-mini-singapore-interplan).
+
 With the baseline settings, PDM-Closed leads HAE-Sync by 18.90 / 18.15 points (paired log-bootstrap 95 % intervals
 [16.59, 21.34] and [16.00, 20.35]); HAE-Async minus HAE-Sync is -0.15 [-0.89, 0.61] / -0.10 [-0.95, 0.72]. Road
 compliance is the largest contributor to the gap in both modes. The opt-in settings of the next table were developed
@@ -210,6 +214,7 @@ output directory for every run.
 | Safe front / rear / left / right distances | `front_tau`, `rear_tau`, `lat_gap`, `lat_tau` | same |
 | Lateral-speed cost, yaw-aware drivable rows, adjacent-lane tolerance | `comfort_w_ld`, `drivable_rows` + `rows_yaw`, `adjacent_tol` | same |
 | Predicted yaw error in the heading margins; L4 / fallback braking shaped for the LQR tracker | `yaw_ff`, `curv_ff`; `brake_inversion` | same |
+| Pooled paired comparison of option arms on mini development splits (archive builder) | - | `python -m nuplan_official.mini_option_screens --out <json> --study NAME=DIR:BASE:ARM1,ARM2` |
 | Per-cycle OSQP iteration budget of HAE-async's primary loop (hard cycle-time bound) | `nuplan_replay.py --cycle-iters <n>`; `CoupledAsyncHAE.CYCLE_ITERS = n` | [sim/latency](../sim/latency/README.md#per-cycle-iteration-budget-opt-in) |
 
 Run the modules with the devkit Python and `sim/` on `PYTHONPATH`
