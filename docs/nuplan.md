@@ -195,11 +195,11 @@ Val14-disjoint mini logs first. The best profile (`comfort_a_max=2.2`, `comfort_
 `yaw_rate_max=0.85`, `comfort_w_j=0.6`, `lateral_shift=true`, `shift_tracking=0.5`, `heading_extent=true`,
 `turn_limit=true`) is now the default of `hae_planner`, `async_hae_planner` and `no_hae_planner`; the previous settings
 are kept as `hae_planner_baseline`, `async_hae_planner_baseline` and `no_hae_planner_baseline`, and every result in
-[RESULTS.md](../RESULTS.md) was produced with those. The Python constructors keep their old defaults.
+[RESULTS.md](../RESULTS.md) was produced with those (the Val14 option rows with the listed options switched on). The Python constructors keep their old defaults.
 
 ## Opt-in experiments
 
-The experiments below are off in the `*_baseline` configs, which reproduce every result in RESULTS.md; the first group of
+The experiments below are off in the `*_baseline` configs; the first group of
 options of the table is on in the best profile of the [Val14 section](#val14). Outcomes are
 summarized in [RESULTS.md, section 8](../RESULTS.md#8-opt-in-experiments-off-by-default). Each trial script
 freezes its configuration, source digest, scenario IDs and log split in a manifest before running; use a new

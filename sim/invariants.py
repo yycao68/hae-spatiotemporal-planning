@@ -96,7 +96,7 @@ class StepMonitor:
         self.first = {}
         self.strict = os.environ.get("HAE_STRICT", "") == "1"
         # farthest station reached: reverse_drift = rolled back more than
-        # REVERSE_DRIFT behind it. Summing every backward step (1331b12) flagged a
+        # REVERSE_DRIFT behind it. Summing every backward step (db124b4) flagged a
         # +-2.5 mm standstill jitter with ~0 net motion (fifteenth gate check)
         self.s_peak = None
 

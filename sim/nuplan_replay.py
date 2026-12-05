@@ -797,7 +797,7 @@ def lead_clearance(ref, s_e, l_e, ego_heading, s_o, l_o, agent_heading, agent):
     Station / offset are Frenet coordinates (both in the planner frame), so the
     test follows a curved road; each box's extents are taken relative to the road
     direction at its own station (sl_extent), so a rotated vehicle (a bus across
-    the lane) gets its true along-road length. Before 2026-11-26 (c215ecc) the
+    the lane) gets its true along-road length. Before 2026-11-26 (8dd44f2) the
     offset was projected on the straight road tangent at the ego: on an R = 50 m
     turn a car 14 m ahead in the ego lane sat ~2 m off that tangent and was not
     counted as a lead."""
@@ -904,7 +904,7 @@ def replay(planner, scn, meta):
     # only for planners that compile on their first solve (FIRST_SOLVE_COMPILES:
     # the CVXPY AxisQP decoupled baseline). For the others it is a real, often the
     # hardest, cycle; dropping it for every planner biased their tails low
-    # (d915a93 fixed only the synthetic harness).
+    # (d007608 fixed only the synthetic harness).
     skip = 1 if getattr(planner, "FIRST_SOLVE_COMPILES", False) else 0
     for cycle_index in range(n):
         Xp, Lp = X_lon.copy(), X_lat.copy()

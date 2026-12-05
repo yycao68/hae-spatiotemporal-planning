@@ -65,7 +65,7 @@ def main():
         status = episode_statuses()
         tot = sum(status.values())
         # 'previous' = every replay of the previous plan, incl. replays of the
-        # fallback stop ('fallback_previous_stop' since b967e55, which fell into
+        # fallback stop ('fallback_previous_stop' since 9298954, which fell into
         # neither bucket: B / E printed 0 % instead of 48 %);
         # the replayed stops are also reported on their own
         r["fallback_previous_pct"] = 100.0 * (status["fallback_previous"] + status["fallback_previous_stop"]) / tot

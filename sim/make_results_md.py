@@ -80,7 +80,7 @@ ADVERSARIAL = [  # adversarial.py stdout, same run as the archived tables (timin
     ("G2: blocker revealed at 0.4 s, outside the safe set", "20.2 m, outside", "0.9", "0.80", "L4", "no (5.53 m)", "no (5.53 m)"),
 ]
 REACH = dict(v0=16.7, nominal=25.45, worst=28.27, gstar=34.77)   # reachability.py
-INTERPLAN = dict(rev="d028fb9", hae_off=34.63, hae_on=35.82, ssc_off=33.15, ssc_on=33.73,
+INTERPLAN = dict(rev="interplan-2026-11-30", hae_off=34.63, hae_on=35.82, ssc_off=33.15, ssc_on=33.73,
                  published=[("PDM-Closed", 42), ("IDM", 31), ("IDM + MOBIL", 31), ("DTPP", 25), ("PDM-Open", 25),
                             ("GameFormer", 11), ("GC-PGP", 10), ("Urban Driver, open-loop reimpl.", 4)])
 
@@ -795,8 +795,8 @@ def main():
            "subset of these numbers under its page limit. All results are simulation: a point-mass / kinematic-bicycle model "
            "and a single-process Python prototype (with a C++ implementation of HAE-async, section 9), so timings validate the "
            "algorithm on a laptop, not a deployment.\n",
-           "Sections 1-6 come from one batch on one host (source revision `6c575d3`), except the official PDM-Closed and "
-           "IDMPlanner runs, which come from an earlier run of the same protocol; a complete rerun on `99d2fd6`, these two "
+           "Sections 1-6 come from one batch on one host (source revision `runs-2026-11-29`), except the official PDM-Closed and "
+           "IDMPlanner runs, which come from an earlier run of the same protocol; a complete rerun on `rerun-2026-11-29`, these two "
            "planners included, reproduced every non-timing number, and the golden regression of the current defaults "
            "matches it. Sections 7 and 8 were run separately on another host. Sections 10 and 11 come from later nuPlan runs "
            "(December 2026, runs named in each archive) and describe the best profile that is now the default of the "

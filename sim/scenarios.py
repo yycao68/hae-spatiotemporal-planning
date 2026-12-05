@@ -235,7 +235,7 @@ def ob_state(scn, ob, t):
     Each entry keeps the obstacle object itself and is used only for that same
     object, so a reused id (Python recycles the addresses of freed predictions)
     can never return another agent's state; nuPlan's view() also clears the cache
-    whenever it replaces the obstacle list. Before 2026-11-26 (175bc18) the key was
+    whenever it replaces the obstacle list. Before 2026-11-26 (51dda2e) the key was
     (id(ob), t) only and view() returns the same scenario object every cycle, so
     stale or wrong agents' states were returned on nuPlan."""
     cache = scn.__dict__.setdefault("_state_cache", {})
@@ -552,7 +552,7 @@ def build_homotopy(scn: Scenario, ego_s: float, t0: float, l_target: float,
         # as far as it really is); the same rule for a follower would put the
         # station it reaches only later -- far ahead -- in front of the ego. Not
         # s_lb.min(), which dropped the bound when one step had no follower, and
-        # not the min over constrained steps (3f8b311), which for a follower that
+        # not the min over constrained steps (a661395), which for a follower that
         # enters the lane test only late put its station at that late step -- far
         # ahead of the ego -- in front of the ego from step 0
         lb = swept_lb
