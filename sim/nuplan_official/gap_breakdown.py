@@ -1,11 +1,12 @@
 """Where a planner loses CLS against a reference planner (e.g. PDM-Closed) on the same scenarios.
 
   python -m nuplan_official.gap_breakdown --run EXP_DIR --reference EXP_DIR [--exclude TOKENS_FILE] \
-      [--logs] [--out gap.json]
+      [--bases BASES_FILE] [--logs] [--out gap.json]
 
 An EXP_DIR is either `<root>/exp/<run name>` holding exactly one `<job>/<timestamp>/` run, or that timestamp directory
 itself (for a run name with several). Both runs must cover the same scenarios (after --exclude, a file of scenario
-tokens to leave out, e.g. the Val14 tokens for a Val14-disjoint mini set).
+tokens to leave out, e.g. the Val14 tokens for a Val14-disjoint mini set). For interPlan, --bases keeps only the
+scenarios of those base scenarios (e.g. interplan_dev_bases.txt), so the hold-out bases are never looked at.
 
 Reported, with points on the 100-point CLS scale:
 * the gap and how it is spread: scenarios the reference wins by more than 50 points, by 5-50, and the run's own wins;
@@ -38,6 +39,16 @@ COMFORT = ["ego_lon_acceleration", "ego_lat_acceleration", "ego_jerk", "ego_lon_
 FAILURE = {"collision": "no_ego_at_fault_collisions", "road": "drivable_area_compliance",
            "no_progress": "ego_is_making_progress"}
 ROAD_TOLERANCE = 0.3    # m, as the devkit's drivable-area metric
+
+
+def read_bases(path: str) -> list:
+    """Base-scenario tokens of a file: the first word of each line, '#' starts a comment."""
+    tokens = []
+    for line in open(path):
+        line = line.split("#", 1)[0].strip()
+        if line:
+            tokens.append(line.split()[0])
+    return tokens
 
 
 def run_base(path: str) -> str:
@@ -118,7 +129,7 @@ def log_details(base: str, run: pd.DataFrame) -> dict:
     comfort, road = [], []
     for path in glob.glob(os.path.join(base, "simulation_log", "**", "*.msgpack.xz"), recursive=True):
         log = SimulationLog.load_data(Path(path))
-        token = log.scenario.token
+        token = log.scenario.scenario_name          # the aggregator's key (interPlan: <base token>-<modifier>)
         if token not in run.index or token not in comfort_bad | road_bad:
             continue
         stats = getattr(log.planner, "stats", None) or {}
@@ -163,9 +174,12 @@ def log_details(base: str, run: pd.DataFrame) -> dict:
                 road_in_nominal_cycles=sum(1 for r in road if r.get("max_level_2s") == 0))
 
 
-def breakdown(run_dir: str, ref_dir: str, exclude=(), logs=False) -> dict:
+def breakdown(run_dir: str, ref_dir: str, exclude=(), logs=False, bases=None) -> dict:
     base, ref_base = run_base(run_dir), run_base(ref_dir)
     run, ref = load(base), load(ref_base)
+    if bases:
+        from .val14_paired import restrict
+        run = restrict(run, bases)
     keep = run.index.difference(pd.Index(list(exclude)))
     if not keep.isin(ref.index).all():
         raise ValueError("the reference run does not cover the run's scenarios")
@@ -221,11 +235,15 @@ def main(argv=None) -> None:
     parser.add_argument("--run", required=True)
     parser.add_argument("--reference", required=True)
     parser.add_argument("--exclude", help="file of scenario tokens to leave out (whitespace separated)")
+    parser.add_argument("--bases", help="interPlan: file of base-scenario tokens to keep (e.g. interplan_dev_bases.txt)")
     parser.add_argument("--logs", action="store_true", help="also read the simulation logs (slow)")
     parser.add_argument("--out")
     args = parser.parse_args(argv)
     exclude = open(args.exclude).read().split() if args.exclude else ()
-    result = breakdown(args.run, args.reference, exclude, args.logs)
+    bases = read_bases(args.bases) if args.bases else None
+    result = breakdown(args.run, args.reference, exclude, args.logs, bases)
+    if bases:
+        result["bases"] = bases
     print(report(result))
     if args.out:
         with open(args.out, "w") as handle:
