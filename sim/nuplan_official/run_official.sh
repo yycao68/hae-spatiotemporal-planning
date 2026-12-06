@@ -48,6 +48,9 @@ case "${AEB_TRACKER:-0}:$PLANNER" in
       set -- 'ego_controller.tracker._target_=nuplan_official.brake_intent.AEBReleaseTracker' "$@"
     fi ;;
 esac
+# SIM_LOG=0 (opt-in, score-only runs): no simulation_log callback; about 15 % less time per scenario and about 80 % less
+# disk (measured on eight mini scenarios), but nuBoard and the per-step forensic scripts need the logs.
+[ "${SIM_LOG:-1}" = 0 ] && set -- '~callback.simulation_log_callback' "$@"
 exec "$PY" "$DEVKIT/nuplan/planning/script/run_simulation.py" \
   +simulation="$CHALLENGE" planner="$PLANNER" \
   "${SCENARIOS[@]}" \

@@ -110,6 +110,10 @@ the newest complete run per planner and mode and checks the 435 scenario IDs. A 
 - **Where the score is lost against PDM-Closed:** `~/nuplan-env/bin/python sim/nuplan_official/diagnose_vs_pdm.py
   <our run> <PDM-Closed run>` recomputes each scenario's CLS from its metrics and reports, per metric, the CLS our
   planner would gain with PDM-Closed's value, comfort failures by component and multiplier failures by scenario type.
+- **Faster score-only runs:** `SIM_LOG=0 sim/nuplan_official/run_official.sh ...` drops the simulation-log callback: about 15 %
+  less time per scenario and about 80 % less disk (eight mini scenarios, one process). In a profile of four mini scenarios the
+  planner took about 40 % of the (profiled) time, `propagate` 23 %, the end-of-run callbacks 18 %, initialization 13 % and
+  `get_planner_input` 7 %; unprofiled the planner is about a quarter of the Val14 wall time and about 3 % on interPlan.
 - **Viewer:** `sim/nuplan_official/nuboard.sh off_hae_planner_nr off_idm_planner_nr` opens nuBoard at
   http://localhost:5006 with the map, agents, the planned trajectory and the metrics frame by frame.
 - **Reading the scores:** the no-at-fault metric gives partial credit (one at-fault collision with a static
