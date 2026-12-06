@@ -2270,5 +2270,78 @@ class AlignedProfile(unittest.TestCase):
             self.assertAlmostEqual(p._v_curve(0.), expected)
 
 
+
+@unittest.skipUnless(HAVE_DEVKIT, "needs the nuPlan devkit and tuplan_garage")
+class ScoredPlanner(unittest.TestCase):
+    def test_only_nominal_cycles_are_eligible(self):
+        from nuplan_official.scored_planner import nominal_cycle
+        ok = dict(status='optimal', escape_level=0)
+        self.assertTrue(nominal_cycle(ok, False, 5.))
+        for info, l1, speed in ((dict(ok, escape_level=2), False, 5.), (dict(ok, aeb=True), False, 5.),
+                                (dict(ok, brake_intent='l4_stop'), False, 5.), (dict(ok, status='infeasible'), False, 5.),
+                                (ok, True, 5.), (ok, False, .5)):
+            self.assertFalse(nominal_cycle(info, l1, speed))
+
+    def test_switches_only_to_an_alternative_that_removes_a_problem(self):
+        from nuplan_official.scored_planner import choose, flagged
+        self.assertFalse(flagged(1., 1.))
+        self.assertTrue(flagged(0., 1.) and flagged(.5, 1.) and flagged(1., 0.))
+        self.assertEqual(choose([1., 1.], [1., 1.], [.90, .99]), 0)          # a higher score alone keeps HAE's plan
+        self.assertEqual(choose([0., 1., 1.], [1., 1., 1.], [0., .9, .95]), 2)  # leaves the road: best of the fixes
+        self.assertEqual(choose([1., 1.], [0., 1.], [.5, .7]), 1)            # TTC infraction removed
+        self.assertEqual(choose([0., 0.], [1., 1.], [0., 0.]), 0)            # nothing better: keep HAE's plan
+        self.assertEqual(choose([1., .5], [0., 1.], [.5, .5]), 0)            # a hard failure is worse than a TTC one
+        with self.assertRaises(ValueError):
+            choose([1., float('nan')], [1., 1.], [1., 1.])
+        self.assertEqual(choose([0., 1., 1.], [1., 1., 1.], [0., .95, .90], preferred=2), 2)  # keep the alternative followed
+        self.assertEqual(choose([0., 1., .5], [1., 1., 1.], [0., .8, .9], preferred=2), 1)   # unless it no longer fixes it as well
+
+    def test_waits_for_a_persistent_flag_and_keeps_the_alternative_it_follows(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from nuplan_official import scored_planner as S
+        p = S.ScoredHAEPlanner()
+        p.stats = {'scoring': dict(checked=0, flagged=0, waited=0, switched=0, candidates=0, errors=0, ms=[], switches=[])}
+        p._flag_run, p._following = 0, None
+        p._score_observation = SimpleNamespace(update=lambda *args: None)
+        p._map_api, p._map_radius, p._route_lane_dict = None, 50., {}
+        alternatives = [(1., .35, 'plus', 'plus'), (1., -.35, 'minus', 'minus')]
+        p._candidates = lambda *args: iter(alternatives)
+        script = iter([
+            ([0.], [1.], [0.]),                                    # 1: flagged once: wait
+            ([0.], [1.], [0.]), ([0., 1., 1.], [1., 1., 1.], [0., .90, .95]),   # 2: flagged again: best fix (minus)
+            ([0.], [1.], [0.]), ([0., 1., 1.], [1., 1., 1.], [0., .96, .95]),   # 3: plus scores higher: keep minus
+            ([1.], [1.], [1.]),                                    # 4: not flagged: HAE's plan, commitment ends
+        ])
+        p._score = lambda ego, plans, area: tuple(np.array(x) for x in next(script))
+        current = SimpleNamespace(history=SimpleNamespace(current_state=(None, None)), traffic_light_data=[])
+        view = SimpleNamespace(desired_speed=10.)
+        with mock.patch.object(S, 'get_drivable_area_map', return_value=None):
+            chosen = [p._select(current, view, np.zeros(3), np.zeros(3), k, 'hae', 'hae', {})[0] for k in range(4)]
+        self.assertEqual(chosen, ['hae', 'minus', 'minus', 'hae'])
+        self.assertEqual((p.stats['scoring']['waited'], p.stats['scoring']['switched'], p._following), (1, 2, None))
+
+    def test_config_is_the_tuned_profile_and_survives_pickling(self):
+        import yaml
+        from nuplan_official.scored_planner import ScoredHAEPlanner
+        config = Path(wrapper.__file__).parent / 'config/simulation/planner'
+        tuned = yaml.safe_load((config / 'hae_planner.yaml').read_text())['hae_planner']
+        scored = yaml.safe_load((config / 'scored_hae_planner.yaml').read_text())['scored_hae_planner']
+        self.assertEqual({k: v for k, v in scored.items() if k not in ('_target_', 'offsets', 'fractions', 'persistence', 'commit')},
+                         {k: v for k, v in tuned.items() if k != '_target_'})
+        planner = ScoredHAEPlanner(**{k: v for k, v in scored.items() if not k.startswith('_')})
+        restored = pickle.loads(pickle.dumps(planner))
+        self.assertEqual((restored._offsets, restored._fractions, restored._qp_limits),
+                         (planner._offsets, planner._fractions, planner._qp_limits))
+        self.assertEqual(restored.name(), 'ScoredHAEPlanner[hae]')
+        with self.assertRaises(ValueError):
+            ScoredHAEPlanner(variant='async_hae')
+        with self.assertRaises(ValueError):
+            ScoredHAEPlanner(fractions=(1.2,))
+        with self.assertRaises(ValueError):
+            ScoredHAEPlanner(persistence=0)
+        self.assertEqual((restored._persistence, restored._commit), (2, True))
+
+
 if __name__ == "__main__":
     unittest.main()
