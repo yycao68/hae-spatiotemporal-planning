@@ -3,7 +3,9 @@
   "change": "route_end_stop=true (default of hae_planner since b074c94) vs route_end_stop=false",
   "revision": "752a4c48e966d8cb2134ef44f344b4023208d4da",
   "interplan": "hae-re-default-20261205/exp/re_ip (frozen source) vs scored_final/exp/final_ip_hae, same machine",
-  "mini_nr": "hae-ipdev mini_re_nr (source_re) vs hae-bestmini off_hae_planner_nr"
+  "mini_nr": "hae-ipdev mini_re_nr (source_re) vs hae-bestmini off_hae_planner_nr",
+  "val14": "hae-re-default-20261205/exp/re_val14_{nr,r} (frozen source) vs scored_final/exp/final_val14_{nr,r}_hae, same machine",
+  "mini_r": "hae-re-default-20261205/mini/exp/mini_re_r vs hae-bestmini off_hae_planner_r"
  },
  "arms": {},
  "pairs": {
@@ -157,6 +159,120 @@
    "progress": [
     0.4922792089193347,
     0.4559597771450335
+   ]
+  },
+  "val14_nr": {
+   "n": 1118,
+   "delta_cls": -0.06735514885386852,
+   "ci95": [
+    -0.2709981176286831,
+    0.08859968456719695
+   ],
+   "changed": 24,
+   "road_failures": [
+    57,
+    57
+   ],
+   "new_road": 0,
+   "lost_road": 0,
+   "at_fault_cases": [
+    75,
+    77
+   ],
+   "new_at_fault": 2,
+   "lost_at_fault": 0,
+   "no_progress": [
+    31,
+    31
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.8506261180679785,
+    0.851520572450805
+   ],
+   "ttc": [
+    0.8568872987477638,
+    0.8559928443649374
+   ],
+   "progress": [
+    0.8716320424427442,
+    0.8700294034984252
+   ]
+  },
+  "val14_r": {
+   "n": 1118,
+   "delta_cls": -0.011496706861173094,
+   "ci95": [
+    -0.19290421616599043,
+    0.2311160161401457
+   ],
+   "changed": 23,
+   "road_failures": [
+    53,
+    52
+   ],
+   "new_road": 0,
+   "lost_road": 1,
+   "at_fault_cases": [
+    45,
+    45
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 0,
+   "no_progress": [
+    36,
+    36
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.8559928443649374,
+    0.855098389982111
+   ],
+   "ttc": [
+    0.8783542039355993,
+    0.8774597495527728
+   ],
+   "progress": [
+    0.8768067472140512,
+    0.8747740584311606
+   ]
+  },
+  "mini_r": {
+   "n": 435,
+   "delta_cls": 0.07187844723063928,
+   "ci95": [
+    3.282866820267025e-09,
+    0.2309535056763551
+   ],
+   "changed": 4,
+   "road_failures": [
+    12,
+    12
+   ],
+   "new_road": 0,
+   "lost_road": 0,
+   "at_fault_cases": [
+    10,
+    10
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 0,
+   "no_progress": [
+    5,
+    5
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.8735632183908046,
+    0.8735632183908046
+   ],
+   "ttc": [
+    0.9218390804597701,
+    0.9241379310344827
+   ],
+   "progress": [
+    0.9154918020831129,
+    0.9149318336200843
    ]
   }
  }
