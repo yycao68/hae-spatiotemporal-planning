@@ -268,8 +268,23 @@ Development on the 434 Val14-disjoint official-mini scenarios against tuned HAE-
 CLS +1.10 [-0.40, +2.83] non-reactive and +1.17 [-0.01, +2.53] reactive; road failures 14 -> 11 and 12 -> 10;
 at-fault scenarios 10 -> 8 and 10 -> 6; progress unchanged; comfort 0.876 -> 0.857 (non-reactive). The selection step
 costs a median 20-21 ms per replan; cycles that search all alternatives reach 211-242 ms at p99 (1-2 % of cycles over
-200 ms; simulated time stands still during planning). The setting (version 3) is frozen for one test on Val14 and on
-the interPlan hold-out bases, reported whatever the outcome.
+200 ms; simulated time stands still during planning).
+
+**Final test (pre-registered 2026-12-05).** The setting (version 3, commit `0b6b0da`) is frozen and tested once, with
+the val databases, against tuned HAE-Sync run on the same commit and machine; the result is reported whatever it is:
+
+```bash
+sim/nuplan_official/run_scored_final.sh     # Val14 NR and R, interPlan 335, both arms; -> nuplan_official/scored_final.json
+```
+
+* Val14 (the twelfth look at it): candidate scoring is said to *improve* HAE-Sync only if the lower end of the 95 %
+  log-resampled interval of the CLS change is above zero in both traffic modes; at-fault cases must not increase in
+  either mode. Otherwise the result is reported as no established difference.
+* interPlan: judged on the 4 hold-out bases only, by the adoption rule above (no new drivable-area failure, no new
+  at-fault case, mean score not lower); the development bases are reported alongside.
+
+`scored_final.json` holds the pairs, the interPlan breakdowns and these three checks (`verdict`). Whatever the outcome,
+`scored_hae_planner` stays an opt-in configuration; the paper's planner is unchanged.
 
 ## Opt-in experiments
 
