@@ -250,6 +250,27 @@ Val14-disjoint mini logs first. The tuned profile (`comfort_a_max=2.2`, `comfort
 (called untuned; this profile is called tuned) are kept as `hae_planner_baseline`, `async_hae_planner_baseline` and `no_hae_planner_baseline`, and every result in
 [RESULTS.md](../RESULTS.md) was produced with those (the Val14 option rows with the listed options switched on). The Python constructors keep their old defaults.
 
+## Candidate scoring (`scored_hae_planner`, opt-in, under evaluation)
+
+`nuplan_official/scored_planner.py` keeps HAE-Sync (tuned profile) as the generator and the recovery layer and adds a
+PDM-style selection step in nominal cycles. HAE's plan is forward-simulated with tuPlan Garage's PDMSimulator (LQR
+tracker + kinematic bicycle, 4 s) and scored with its PDMScorer. If the scorer flags it (a hard multiplier below 1 or a
+TTC infraction) on two consecutive checks, alternatives of the same lane topology (lateral target +-0.35 / +-0.75 m,
+speed x1 / 0.8 / 0.6, solved on a private QP with the same limits, no backstop, 500 iterations) are scored with it and
+one replaces it only if it removes the problem; among equally good fixes the alternative already followed is kept.
+Recovery cycles are never changed.
+
+```bash
+sim/nuplan_official/run_official.sh scored_hae_planner closed_loop_nonreactive_agents <name> worker=ray_distributed
+```
+
+Development on the 434 Val14-disjoint official-mini scenarios against tuned HAE-Sync (`hae_planner`), same machine:
+CLS +1.10 [-0.40, +2.83] non-reactive and +1.17 [-0.01, +2.53] reactive; road failures 14 -> 11 and 12 -> 10;
+at-fault scenarios 10 -> 8 and 10 -> 6; progress unchanged; comfort 0.876 -> 0.857 (non-reactive). The selection step
+costs a median 20-21 ms per replan; cycles that search all alternatives reach 211-242 ms at p99 (1-2 % of cycles over
+200 ms; simulated time stands still during planning). The setting (version 3) is frozen for one test on Val14 and on
+the interPlan hold-out bases, reported whatever the outcome.
+
 ## Opt-in experiments
 
 The experiments below are off in the `*_baseline` configs; the first group of

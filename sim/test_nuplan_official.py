@@ -2313,11 +2313,11 @@ class ScoredPlanner(unittest.TestCase):
         p._score_observation = SimpleNamespace(update=lambda *args: None)
         p._map_api, p._map_radius, p._route_lane_dict = None, 50., {}
         alternatives = [(1., .35, 'plus', 'plus'), (1., -.35, 'minus', 'minus')]
-        p._candidates = lambda *args: iter(alternatives)
+        p._candidates = lambda *args, only=None: iter([a for a in alternatives if only is None or only(*a[:2])])
         script = iter([
             ([0.], [1.], [0.]),                                    # 1: flagged once: wait
             ([0.], [1.], [0.]), ([0., 1., 1.], [1., 1., 1.], [0., .90, .95]),   # 2: flagged again: best fix (minus)
-            ([0.], [1.], [0.]), ([0., 1., 1.], [1., 1., 1.], [0., .96, .95]),   # 3: plus scores higher: keep minus
+            ([0.], [1.], [0.]), ([0., 1.], [1., 1.], [0., .95]),             # 3: the followed alternative alone is clean: kept
             ([1.], [1.], [1.]),                                    # 4: not flagged: HAE's plan, commitment ends
         ])
         p._score = lambda ego, plans, area: tuple(np.array(x) for x in next(script))
@@ -2327,6 +2327,23 @@ class ScoredPlanner(unittest.TestCase):
             chosen = [p._select(current, view, np.zeros(3), np.zeros(3), k, 'hae', 'hae', {})[0] for k in range(4)]
         self.assertEqual(chosen, ['hae', 'minus', 'minus', 'hae'])
         self.assertEqual((p.stats['scoring']['waited'], p.stats['scoring']['switched'], p._following), (1, 2, None))
+        self.assertEqual(p.stats['scoring']['kept'], 1)
+
+    def test_fast_state_array_matches_the_trajectory_interpolation(self):
+        from nuplan_official.scored_planner import ScoredHAEPlanner
+        p = ScoredHAEPlanner()
+        p._model = TripleIntegrator(N=40, dt=wrapper.DT_PLAN)
+        p._ref = nr.RefLine(np.array([[0., 0.], [400., 0.]]), 0., 0.)
+        p._kappa = np.zeros(len(p._ref.s))
+        p._sgn = 1.0
+        t = wrapper.DT_PLAN * np.arange(1, 41)
+        lon = np.column_stack([12. * t, np.full(40, 12.), np.zeros(40)])
+        shape = np.clip(t / 4., 0., 1.)                 # a 3.5 m lane change over 4 s
+        lat = np.column_stack([3.5 * (3 * shape**2 - 2 * shape**3), 3.5 * 6 * shape * (1 - shape) / 4. * (t < 4.), np.zeros(40)])
+        start = ego(v=12.)
+        fast, reference = p._state_array(start, lon, lat), p._state_array_reference(start, lon, lat)
+        self.assertEqual(fast.shape, reference.shape)
+        np.testing.assert_allclose(fast, reference, atol=1e-6)
 
     def test_config_is_the_tuned_profile_and_survives_pickling(self):
         import yaml

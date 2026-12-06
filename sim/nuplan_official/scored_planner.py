@@ -10,13 +10,16 @@ recovery layer and adds that selection step:
   kinematic bicycle, 4 s at 0.1 s) and scored with its PDMScorer. If it passes the hard multipliers (no at-fault
   collision, drivable area, driving direction) and has no TTC infraction, it is kept -- the cheap path of most cycles;
 * search, only when the check flags a problem: alternatives of the same lane topology -- the nominal QP re-solved on a
-  private solver with the lateral target shifted by `offsets` and the desired speed scaled by `fractions` -- are
+  private solver with the lateral target shifted by `offsets` and the desired speed scaled by `fractions`, without the
+  exact backstop and with HAE-Async's 500-iteration cap, so an alternative that does not converge is skipped -- are
   simulated and scored together with HAE's plan, and the best alternative replaces it only if it removes the problem:
   ranked by the product of the hard multipliers, then the TTC metric, then the total score (progress is normalized
   among the candidates scored together); HAE's plan wins every tie;
 * persistence: the search starts only after HAE's plan has been flagged on `persistence` consecutive checks (default 2:
   a single flag from the 4 s constant-velocity forecast is often a false alarm), unless an alternative is already
   being followed;
+* fast path: while an alternative is being followed and still removes the problem completely, it alone is solved and
+  kept (the full search would keep it, see commitment);
 * commitment (`commit`): among candidates that remove the problem equally well, the alternative chosen on the previous
   cycle is kept, so the plan does not hop between alternatives; a cycle whose HAE plan is not flagged, or a recovery
   cycle, ends the commitment;
@@ -38,7 +41,7 @@ from tuplan_garage.planning.simulation.planner.pdm_planner.observation.pdm_obser
 from tuplan_garage.planning.simulation.planner.pdm_planner.scoring.pdm_scorer import PDMScorer
 from tuplan_garage.planning.simulation.planner.pdm_planner.simulation.pdm_simulator import PDMSimulator
 from tuplan_garage.planning.simulation.planner.pdm_planner.utils.pdm_array_representation import ego_states_to_state_array
-from tuplan_garage.planning.simulation.planner.pdm_planner.utils.pdm_enums import WeightedMetricIndex
+from tuplan_garage.planning.simulation.planner.pdm_planner.utils.pdm_enums import StateIndex, WeightedMetricIndex
 from tuplan_garage.planning.simulation.planner.pdm_planner.utils.pdm_path import PDMPath
 
 from planner_variants import PlannerVariant
@@ -48,6 +51,7 @@ PROPOSAL_SAMPLING = TrajectorySampling(num_poses=40, interval_length=0.1)   # PD
 OFFSETS = (-0.75, -0.35, 0.35, 0.75)        # [m] lateral target shifts of the alternatives
 FRACTIONS = (1.0, 0.8, 0.6)                 # desired-speed scales of the alternatives
 SCORE_TIE = 1e-6
+ALT_ITERS = 500                             # OSQP iteration cap of the alternatives (as HAE-Async's primary)
 MIN_SPEED = 1.0                             # [m/s] below this HAE's plan is kept (as in the footprint trials)
 
 
@@ -149,7 +153,21 @@ class ScoredHAEPlanner(HAENuPlanPlanner):
         if self._flag_run < self._persistence and self._following is None:
             scoring['waited'] += 1
             return lon, lat
+        if self._commit and self._following is not None:
+            # fast path: the alternative being followed alone. If it removes the problem completely (no hard failure,
+            # no TTC infraction), no candidate can rank strictly higher on those two criteria, so the full search
+            # would keep it (commitment): skip the other alternatives. The hard and TTC metrics are per candidate.
+            following = self._following
+            kept = plans + list(self._candidates(view, X_lon, X_lat, t_now, info.get('homotopy'),
+                                                 only=lambda f, o: (f, o) == following))
+            if len(kept) == 2:
+                k_hard, k_ttc, _ = self._score(ego, kept, area)
+                if not flagged(k_hard[1], k_ttc[1]):
+                    scoring['kept'] = scoring.get('kept', 0) + 1
+                    return self._switch(kept, 1, k_hard, k_ttc, t_now)
+        tic = perf_counter()
         plans += list(self._candidates(view, X_lon, X_lat, t_now, info.get('homotopy')))
+        scoring.setdefault('solve_ms', []).append((perf_counter() - tic) * 1e3)
         if len(plans) == 1:
             self._following = None
             return lon, lat
@@ -161,8 +179,12 @@ class ScoredHAEPlanner(HAENuPlanPlanner):
         if best == 0:
             self._following = None
             return lon, lat
+        return self._switch(plans, best, hard, ttc, t_now)
+
+    def _switch(self, plans, best, hard, ttc, t_now):
         fraction, offset, best_lon, best_lat = plans[best]
         self._following = (fraction, offset)
+        scoring = self.stats['scoring']
         scoring['switched'] += 1
         scoring['switches'].append(dict(t=float(t_now), fraction=fraction, offset_m=offset,
                                         hard=float(hard[best]), ttc=float(ttc[best]),
@@ -171,15 +193,20 @@ class ScoredHAEPlanner(HAENuPlanPlanner):
 
     def _score(self, ego, plans, area):
         """(hard-multiplier product, TTC metric, total score) of each plan, from one PDMScorer call."""
+        tic = perf_counter()
         states = np.stack([self._state_array(ego, p_lon, p_lat) for _, _, p_lon, p_lat in plans])
+        toc = perf_counter()
         simulated = self._score_simulator.simulate_proposals(states, ego)
+        tac = perf_counter()
         scores = self._scorer.score_proposals(simulated, ego, self._score_observation, self._score_centerline,
                                               self._route_lane_dict, area, self._map_api)
+        timing = self.stats['scoring'].setdefault('score_ms', {})
+        timing.setdefault(len(plans), []).append(((toc - tic) * 1e3, (tac - toc) * 1e3, (perf_counter() - tac) * 1e3))
         hard = self._scorer._multi_metrics.prod(axis=0)
         ttc = self._scorer._weighted_metrics[WeightedMetricIndex.TTC]
         return np.asarray(hard, float), np.asarray(ttc, float), np.asarray(scores, float)
 
-    def _candidates(self, view, X_lon, X_lat, t_now, homotopy):
+    def _candidates(self, view, X_lon, X_lat, t_now, homotopy, only=None):
         """Alternatives of HAE's lane topology from the nominal QP on a private solver: (fraction, offset, lon, lat).
 
         The private planner is the adapter's own nominal class with the same limits (`_planner_class`), so the
@@ -192,6 +219,9 @@ class ScoredHAEPlanner(HAENuPlanPlanner):
             return
         if self._alternative is None:
             self._alternative = _planner_class(PlannerVariant.NO_HAE.value, self._qp_limits)(self._model)
+            nominal = getattr(self._alternative, 'qp_comfort', self._alternative.qp)
+            if hasattr(nominal, 'set_max_iter'):
+                nominal.set_max_iter(ALT_ITERS)    # private solver: an alternative that does not converge is skipped
         set_centripetal(self._alternative, view, X_lon)
         qp = getattr(self._alternative, 'qp_comfort', self._alternative.qp)
         a_min = (self._qp_limits or {}).get('a_min')
@@ -205,14 +235,37 @@ class ScoredHAEPlanner(HAENuPlanPlanner):
                 for offset in (0.,) + self._offsets:
                     if fraction == 1. and offset == 0.:
                         continue                    # HAE's own plan is candidate 0
+                    if only is not None and not only(fraction, offset):
+                        continue
                     _, states, status = solve_footprint_consistent(qp, build, entry, lane + offset,
-                                                                   fraction * view.desired_speed, **floor)
+                                                                   fraction * view.desired_speed, backstop=False, **floor)
                     if states is not None and status == 'optimal' and np.isfinite(states).all():
                         yield fraction, offset, states[:3, 1:].T.copy(), states[3:, 1:].T.copy()
             return
 
     def _state_array(self, ego, lon, lat):
-        """A plan as PDM's state array over the proposal horizon, starting at the current ego state."""
+        """A plan as PDM's state array over the proposal horizon, starting at the current ego state.
+
+        The trajectory's own samples are converted once and every column is interpolated linearly to the 0.1 s
+        proposal times (headings unwrapped first), as InterpolatedTrajectory does sample by sample; this replaces 40
+        get_state_at_time calls per plan (`_state_array_reference`, kept for the test)."""
+        trajectory = self._to_trajectory(ego, lon, lat)
+        samples = trajectory.get_sampled_trajectory()
+        times = np.array([state.time_point.time_us for state in samples], float)
+        rows = ego_states_to_state_array(samples)
+        rows[:, StateIndex.HEADING] = np.unwrap(rows[:, StateIndex.HEADING])
+        start, step = ego.time_point.time_us, PROPOSAL_SAMPLING.interval_length * 1e6
+        query = np.minimum(start + step * np.arange(1, PROPOSAL_SAMPLING.num_poses + 1), times[-1])
+        out = np.empty((PROPOSAL_SAMPLING.num_poses + 1, rows.shape[1]))
+        out[0] = ego_states_to_state_array([ego])[0]
+        for column in range(rows.shape[1]):
+            out[1:, column] = np.interp(query, times, rows[:, column])
+        heading = out[1:, StateIndex.HEADING]
+        out[1:, StateIndex.HEADING] = np.arctan2(np.sin(heading), np.cos(heading))
+        return out
+
+    def _state_array_reference(self, ego, lon, lat):
+        """The direct form of `_state_array`: get_state_at_time at every proposal time."""
         trajectory = self._to_trajectory(ego, lon, lat)
         start, end = ego.time_point.time_us, trajectory.end_time.time_us
         step = int(PROPOSAL_SAMPLING.interval_length * 1e6)
