@@ -172,6 +172,32 @@ It is adopted only if, on the hold-out bases, it adds no drivable-area failure a
 the mean score; the hold-out result is reported either way. The tuned HAE-Sync has no drivable-area failure and no
 at-fault case on the hold-out bases (score 57.2), so the hold-out test mainly guards against regressions.
 
+
+### Where HAE-Sync loses on interPlan, and the development loop (2026-12-05)
+
+From `interplan_tuned.json` (tuned defaults, all 335 scenarios) and the candidate-scoring test (`scored_final.json`).
+On the 10 development bases tuned HAE-Sync scores 49.8 against PDM-Closed's 70.9: 54 against 12 road failures and 40
+against 18 no-progress scenarios, but 2 against 7 at-fault cases. The failures follow the map, not the traffic: the
+three other-agent modifiers give identical counts, and the left / right navigation goals (lane changes) hold 45 of the
+54 road failures. One base, `18089089fbd655a5`, fails road compliance in 18 of its 27 variants (PDM-Closed: none),
+about 4.8 points of the benchmark mean; `9e7581ef72155c9f` adds 6 road failures and 11 no-progress scenarios. Candidate
+scoring took the development bases from 49.8 to 54.7 (road 54 -> 49, no-progress 40 -> 31), mostly on these two bases
+(18089089: road 18 -> 12; 9e7581ef: no-progress 11 -> 2, but road 6 -> 9); `6dd20642`, `a457677a` and `c710330e` did
+not change (6, 6 and 9 road failures).
+
+The development loop runs on the M5 (interPlan needs the test databases); every comparison it writes is restricted to
+the development bases:
+
+```bash
+PDM_RUN=<root>/exp/<pdm interPlan run> sim/nuplan_official/run_interplan_dev.sh
+# default arms: scored_hae_planner and hae_planner, each with and without stitch_blend=0.5; set ARMS / PAIRS for others
+# -> sim/nuplan_official/interplan_dev/ipdev_pairs.json (paired CLS on the development bases, per-base breakdown) and,
+#    with PDM_RUN, ipdev_<arm>_gap.{json,txt} (gap_breakdown --bases ... --logs: road departures against the ego's
+#    offset and heading error, comfort failures against recovery)
+```
+
+A change is then confirmed once on the hold-out bases by the rule above.
+
 ## Val14
 
 Val14 is tuPlan Garage's `val14_split`: 1,118 fixed scenario tokens from the nuPlan **val** logs (14 types, up to 100

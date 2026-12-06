@@ -2342,6 +2342,14 @@ class GapBreakdown(unittest.TestCase):
         arm = self.frame({0: {"drivable_area_compliance": 0.}, 1: {"ego_is_comfortable": 0., "no_ego_at_fault_collisions": .5}})
         np.testing.assert_allclose(G.cls(arm).values, [0., .5 * 14 / 16, 1.])
 
+    def test_bases_file_ignores_comments(self):
+        import tempfile
+        from nuplan_official import gap_breakdown as G
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as handle:
+            handle.write("# interPlan development bases\n# (pilots)\naaaa\n\nbbbb  # note\n")
+        self.assertEqual(G.read_bases(handle.name), ["aaaa", "bbbb"])
+        self.assertEqual(len(G.read_bases(str(Path(G.__file__).parent / "interplan_dev_bases.txt"))), 10)
+
     def test_metric_share_is_the_change_from_taking_the_reference_value(self):
         from nuplan_official import gap_breakdown as G
         run = self.frame({0: {"drivable_area_compliance": 0.}, 1: {"time_to_collision_within_bound": 0.}})
