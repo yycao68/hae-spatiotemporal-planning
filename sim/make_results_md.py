@@ -536,7 +536,9 @@ def val14(out):
                       "Road failures NR / R", "At-fault scenarios NR / R", "Gap to PDM-Closed NR / R"], rows) + "\n")
     cb = shift["callback_replan_ms_p50_p99_n_logs"]
     out.append(f"The tuned profile is `{', '.join(best['profile'])}`. It is the default of `hae_planner`, "
-               "`async_hae_planner` and `no_hae_planner`; the `*_baseline` configs hold the untuned settings. Replanning "
+               "`async_hae_planner` and `no_hae_planner`; the `*_baseline` configs hold the untuned settings. `route_end_stop`, "
+               "added later to the tuned `hae_planner` and `scored_hae_planner` defaults only, is not part of any result in this "
+               "document (docs/nuplan.md, Val14). Replanning "
                f"callback of the lateral-shift run ({cb['nr'][2]:,} callbacks per mode): p50 / p99 {cb['nr'][0]:.1f} / "
                f"{cb['nr'][1]:.0f} ms NR, {cb['r'][0]:.1f} / {cb['r'][1]:.0f} ms R. Untuned and comfort runs: "
                + "; ".join(f"{k.replace('control', 'untuned').replace('_nr', ' NR').replace('_r', ' R')} {v[0]:.1f} / {v[1]:.0f} ms"
@@ -877,7 +879,8 @@ def main():
            "planners included, reproduced every non-timing number, and the golden regression of the current defaults "
            "matches it. Sections 7 and 8 were run separately on another host. Sections 10 and 11 come from later nuPlan runs "
            "(December 2026, runs named in each archive) and describe the tuned profile that is now the default of the "
-           "`hae_planner` configs; sections 1-9 were produced with the untuned (`*_baseline`) settings. Timings vary with the host and its load.\n",
+           "`hae_planner` configs (without `route_end_stop`, which was added to the tuned HAE-sync defaults afterwards); "
+           "sections 1-9 were produced with the untuned (`*_baseline`) settings. Timings vary with the host and its load.\n",
            "Names: **HAE** is the four-level recovery ladder. **HAE-sync** is the coupled QP with the ladder run inside "
            "the control loop (`CoupledSingleStageHAE`, key `hae`, nuPlan planner `hae_planner`); **HAE-async** runs the same "
            "ladder off the loop (`CoupledAsyncHAE`, `async_hae`, `async_hae_planner`); **Coupled, no HAE** is the same QP "

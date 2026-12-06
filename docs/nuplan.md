@@ -196,7 +196,8 @@ PDM_RUN=<root>/exp/<pdm interPlan run> sim/nuplan_official/run_interplan_dev.sh
 #    offset and heading error, comfort failures against recovery)
 ```
 
-A change is then confirmed once on the hold-out bases by the rule above.
+A change is then confirmed once on the hold-out bases by the rule above. The default arms use the current
+`hae_planner` and `scored_hae_planner`, which now include `route_end_stop`; the figures above predate it.
 
 ## Val14
 
@@ -276,7 +277,9 @@ Val14-disjoint mini logs first. The tuned profile (`comfort_a_max=2.2`, `comfort
 `turn_limit=true`) is now the default of `hae_planner`, `async_hae_planner` and `no_hae_planner`; the previous settings
 (called untuned; this profile is called tuned) are kept as `hae_planner_baseline`, `async_hae_planner_baseline` and `no_hae_planner_baseline`, and the RESULTS.md rows
 not labelled tuned were produced with those (the Val14 option rows with the listed options switched on); the tuned rows of
-[RESULTS.md](../RESULTS.md) (sections 6 and 10) use the current defaults. The Python constructors keep their old defaults.
+[RESULTS.md](../RESULTS.md) (sections 6 and 10) use the tuned profile above. The Python constructors keep their old defaults.
+
+**`route_end_stop` (added to the tuned HAE-Sync defaults after these results).** Where the route's lanes end, the reference line is extended straight and the ego could drive on off the road; `route_end_stop=true` puts a stop line at the end of the route's lanes instead. It was developed on the interPlan development bases (244 scenarios: 49.83 -> 54.21, road failures 54 -> 39) and reported to pass the hold-out adoption rule and a mini non-reactive check (those numbers are not archived in the repository). It is on in `hae_planner` and `scored_hae_planner` only; `async_hae_planner`, `no_hae_planner` and the `*_baseline` configs keep it off. It has not been run on Val14 or on mini reactive. **Every tuned result in this document and in RESULTS.md was produced without it** (Val14 81.02 / 83.07, the tuned mini and interPlan runs, the candidate-scoring test); to reproduce them, add `planner.hae_planner.route_end_stop=false` (or `planner.scored_hae_planner.route_end_stop=false`). Comparisons between the tuned HAE-Sync and the tuned HAE-Async or No HAE need the same setting on both sides.
 
 ## Candidate scoring (`scored_hae_planner`, opt-in, under evaluation)
 
@@ -292,7 +295,8 @@ Recovery cycles are never changed.
 sim/nuplan_official/run_official.sh scored_hae_planner closed_loop_nonreactive_agents <name> worker=ray_distributed
 ```
 
-Development on the 434 Val14-disjoint official-mini scenarios against tuned HAE-Sync (`hae_planner`), same machine:
+Development on the 434 Val14-disjoint official-mini scenarios against tuned HAE-Sync (`hae_planner`, before
+`route_end_stop` was on by default), same machine:
 CLS +1.10 [-0.40, +2.83] non-reactive and +1.17 [-0.01, +2.53] reactive; road failures 14 -> 11 and 12 -> 10;
 at-fault scenarios 10 -> 8 and 10 -> 6; progress unchanged; comfort 0.876 -> 0.857 (non-reactive). The selection step
 costs a median 20-21 ms per replan; cycles that search all alternatives reach 211-242 ms at p99 (1-2 % of cycles over
