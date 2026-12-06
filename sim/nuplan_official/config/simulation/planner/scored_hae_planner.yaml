@@ -7,7 +7,7 @@ scored_hae_planner:
   map_radius: 50.0
   sharp_aeb: false
   static_bypass: false
-  route_end_stop: false   # a stop line at the end of the route's lanes (else the reference is extended straight and the ego can leave the road)
+  route_end_stop: true    # a stop line at the end of the route's lanes (else the reference is extended straight and the ego can leave the road)
   bypass_dwell: null   # s; a vehicle stopped this long in the lane counts as a blocker (needs static_bypass)
   bypass_standstill: false   # steeper departure and shorter run-in below 2.5 m/s, drop a detour after 12 rejected steps (needs static_bypass)
   bypass_oncoming: false   # the oncoming lane next to the route is permitted for the bypass (needs static_bypass)
