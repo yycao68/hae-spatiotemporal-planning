@@ -6,6 +6,7 @@
 #   sim/nuplan_official/run_scored_final.sh            # all runs, then the comparison
 #   STEPS=compare sim/nuplan_official/run_scored_final.sh   # only the comparison of finished runs
 #
+# IP_DATA_ROOT: the nuPlan data root of the interPlan runs when it differs from NUPLAN_DATA_ROOT (the Val14 databases).
 # Runs: $NUPLAN_EXP_ROOT/exp/<PREFIX>{val14_nr,val14_r,ip}_{hae,scored}; comparison: nuplan_official/scored_final.json.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -41,7 +42,7 @@ if [ "${STEPS:-all}" = all ]; then
   done
   for arm in hae scored; do
     planner=hae_planner; [ $arm = scored ] && planner=scored_hae_planner
-    run "${PREFIX}ip_${arm}" env SCENARIOS=benchmark_scenarios "$HERE/run_interplan.sh" "$planner" "${PREFIX}ip_${arm}" \
+    run "${PREFIX}ip_${arm}" env SCENARIOS=benchmark_scenarios NUPLAN_DATA_ROOT="${IP_DATA_ROOT:-${NUPLAN_DATA_ROOT:-$HOME/data/nuplan/data}}" "$HERE/run_interplan.sh" "$planner" "${PREFIX}ip_${arm}" \
       worker=ray_distributed worker.threads_per_node="$WORKERS" "~main_callback.metric_summary_callback"
   done
 fi
