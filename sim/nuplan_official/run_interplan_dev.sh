@@ -44,7 +44,7 @@ if [ "${STEPS:-all}" = all ]; then
     [ "$spec" != "$planner" ] && IFS=',' read -r -a overrides <<< "${spec#*,}"
     run "${PREFIX}${name}" env SCENARIOS=benchmark_scenarios \
       NUPLAN_DATA_ROOT="${IP_DATA_ROOT:-${NUPLAN_DATA_ROOT:-$HOME/data/nuplan/data}}" \
-      "$HERE/run_interplan.sh" "$planner" "${PREFIX}${name}" "${overrides[@]}" \
+      "$HERE/run_interplan.sh" "$planner" "${PREFIX}${name}" ${overrides[@]+"${overrides[@]}"} \
       worker=ray_distributed worker.threads_per_node="$WORKERS" "~main_callback.metric_summary_callback"
   done
 fi
