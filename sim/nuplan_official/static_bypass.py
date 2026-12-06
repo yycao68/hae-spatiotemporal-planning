@@ -272,25 +272,54 @@ def update_stationary(table, observation, time_us):
             table.pop(obj.track_token, None)
 
 
-def flowing_ahead(objects, ref, along, ego_width, token, span=25.):
-    """A moving vehicle in the lane ahead of a stopped one means the stopped one belongs to traffic, not to a blockage."""
+QUEUE_GAP = 12.        # [m] centre to centre: a vehicle this close ahead or behind in the lane belongs to the same group
+QUEUE_MIN = 3          # a group of this many stopped vehicles is a queue (an accident site rarely involves more than two)
+JUNCTION_GAP = 20.     # [m] a group whose front is this close before an intersection entry is waiting to enter
+FLOW_SPAN = 25.        # [m] a moving vehicle this far ahead of the group's front means the group belongs to traffic
+
+
+def in_traffic(objects, ref, along, ego_width, token, junctions=()):
+    """Whether a stopped vehicle at station `along` belongs to traffic rather than to a blockage.
+
+    Its group is the run of vehicles in its lane spaced at most QUEUE_GAP apart, followed forward and backward. The
+    vehicle is in traffic if the group reaches a moving vehicle ahead, has QUEUE_MIN or more stopped vehicles, has a
+    moving vehicle within FLOW_SPAN ahead of its front, or has its front within JUNCTION_GAP before an intersection entry
+    (a stop sign or a queue waiting to enter; red lights already suppress the bypass). Only a group that is none of these,
+    such as a broken-down car or an accident site in mid-block, is a blockage."""
+    band = ego_width / 2. + 1.5
+    lane = [(float(along), 0., True)]
     for other in objects:
         if other.track_token == token or other.tracked_object_type.name != 'VEHICLE':
             continue
         velocity = getattr(other, 'velocity', None)
-        if velocity is None or np.hypot(velocity.x, velocity.y) < .3:
-            continue
-        ahead, side, _ = ref.project(np.array([other.center.x, other.center.y]))
-        if along < ahead[0] <= along + span and abs(side[0]) < ego_width / 2. + 1.5:
-            return True
-    return False
+        speed = float(np.hypot(velocity.x, velocity.y)) if velocity is not None else 0.
+        station, side, _ = ref.project(np.array([other.center.x, other.center.y]))
+        if abs(side[0]) < band:
+            lane.append((float(station[0]), speed, False))
+    lane.sort(key=lambda item: (item[0], not item[2]))
+    me = next(i for i, item in enumerate(lane) if item[2])
+    size, front = 1, me
+    while front + 1 < len(lane) and lane[front + 1][0] - lane[front][0] <= QUEUE_GAP:
+        if lane[front + 1][1] >= .3:
+            return True                       # the group runs into moving traffic
+        front, size = front + 1, size + 1
+    back = me
+    while back > 0 and lane[back][0] - lane[back - 1][0] <= QUEUE_GAP and lane[back - 1][1] < .3:
+        back, size = back - 1, size + 1
+    if size >= QUEUE_MIN:
+        return True
+    front_station = lane[front][0]
+    if any(front_station < station <= front_station + FLOW_SPAN and speed >= .3 for station, speed, _ in lane):
+        return True
+    return any(front_station - 2. <= s <= front_station + JUNCTION_GAP for s in junctions)
 
 
-def observed_boxes(history, ref, station, ego_width, *, dwell=None, stationary=None, horizon=4.):
+def observed_boxes(history, ref, station, ego_width, *, dwell=None, stationary=None, horizon=4., junctions=()):
     """Use only current and previously observed boxes; a centered stopped lead is not evidence of parking.
 
     With `dwell` (seconds), a vehicle that has not moved for that long counts as a blocker wherever it stands in the lane,
-    unless moving traffic is ahead of it in the lane (a queue); `stationary` is the table kept by update_stationary."""
+    unless it belongs to traffic (in_traffic: a queue, flowing traffic ahead, or waiting before an intersection entry at
+    a station in `junctions`); `stationary` is the table kept by update_stationary."""
     observations = history.observations
     if not observations:
         return [], []
@@ -324,7 +353,8 @@ def observed_boxes(history, ref, station, ego_width, *, dwell=None, stationary=N
             entry = stationary.get(obj.track_token)
             parked = (entry is not None and stamps[-1] - entry[0] >= 1e6 * dwell
                       and np.hypot(entry[1] - center[0], entry[2] - center[1]) <= .15
-                      and not flowing_ahead(observations[-1].tracked_objects, ref, along[0], ego_width, obj.track_token))
+                      and not in_traffic(observations[-1].tracked_objects, ref, along[0], ego_width, obj.track_token,
+                                         junctions))
         if (cat in ('TRAFFIC_CONE', 'BARRIER', 'CZONE_SIGN') or parked) and station < along[0] <= station + LOOKAHEAD:
             blockers.append(box)
         else:

@@ -145,6 +145,35 @@ class WrapperPlanner(unittest.TestCase):
         self.assertEqual(blockers([stopped, actor('moving', 40., 5.)], 4.), 0)
         self.assertEqual(blockers([actor('stopped', 22., 0.)], 4., dwell=None), 0)
 
+    def test_bypass_dwell_passes_a_blockage_but_not_a_queue(self):
+        from types import SimpleNamespace
+        import shapely
+        from nuplan_official.static_bypass import observed_boxes, update_stationary
+        ref = self.planner()._ref
+
+        def car(token, x, speed=0.):
+            return SimpleNamespace(center=StateSE2(x, 0., 0.), velocity=StateVector2D(speed, 0.),
+                box=SimpleNamespace(geometry=shapely.box(x-2.4, -1., x+2.4, 1.)),
+                track_token=token, tracked_object_type=SimpleNamespace(name='VEHICLE'))
+
+        def blockers(objects, junctions=()):
+            table = {}
+            frames = [SimpleNamespace(tracked_objects=objects)]
+            for tick in range(51):                      # 5 s stationary
+                update_stationary(table, frames[0], 100_000 * tick)
+            history = SimpleNamespace(ego_states=[ego(t_us=4_800_000 + 100_000 * k) for k in range(3)], observations=frames * 3)
+            return len(observed_boxes(history, ref, 0., 2.3, dwell=3., stationary=table, junctions=junctions)[0])
+
+        queue = [car('a', 12.), car('b', 19.), car('c', 26.)]
+        self.assertEqual(blockers([car('a', 20.)]), 1)                        # a broken-down car in mid-block
+        self.assertEqual(blockers([car('a', 20.), car('b', 26.)]), 2)         # an accident site: two cars
+        self.assertEqual(blockers(queue), 0)                                  # three stopped cars: a queue
+        self.assertEqual(blockers(queue + [car('d', 40., 3.)]), 0)            # its front 14 m behind a moving car
+        self.assertEqual(blockers([car('a', 20.)], junctions=[30.]), 0)       # waiting 10 m before an intersection entry
+        self.assertEqual(blockers([car('a', 20.)], junctions=[60.]), 1)       # the entry is far away
+        side = SimpleNamespace(**{**vars(car('n', 26., 5.)), 'center': StateSE2(26., 3.5, 0.)})
+        self.assertEqual(blockers([car('a', 20.), side]), 1)                  # moving traffic in the next lane does not count
+
     def test_cpp_backend_is_only_for_hae_async(self):
         for variant in ("hae", "no_hae", "ssc"):
             with self.assertRaises(ValueError):

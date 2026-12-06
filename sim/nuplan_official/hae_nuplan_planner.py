@@ -48,6 +48,7 @@ from nuplan.planning.simulation.planner.abstract_planner import PlannerInitializ
 from nuplan.planning.simulation.trajectory.abstract_trajectory import AbstractTrajectory
 from nuplan.planning.simulation.trajectory.interpolated_trajectory import InterpolatedTrajectory
 
+from nuplan.common.maps.abstract_map_objects import LaneConnector
 from tuplan_garage.planning.simulation.planner.pdm_planner.abstract_pdm_planner import AbstractPDMPlanner
 from tuplan_garage.planning.simulation.planner.pdm_planner.observation.pdm_observation_utils import (
     get_drivable_area_map,
@@ -490,6 +491,11 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             self._bypass_end, self._bypass_check = None, -np.inf
             self._bypass_map_center = None
             self._stationary = {}
+            # intersection entries on the route (lane connectors), for the queue test of bypass_dwell; not _connector_s,
+            # which holds the start of every route lane
+            self._bypass_junctions = tuple(
+                float(self._ref.project(np.array([[ln.baseline_path.discrete_path[0].x, ln.baseline_path.discrete_path[0].y]]))[0][0])
+                for ln in route_plan if isinstance(ln, LaneConnector))
             self._bypass_rejects = 0
             self._bypass_why = self.stats['bypass_why'] = {}
             self.stats['bypass_entered'] = self.stats['bypass_step_rejected'] = 0
@@ -520,7 +526,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         length, width = ego.car_footprint.length, ego.car_footprint.width
         blockers, occupied = bypass.observed_boxes(current_input.history, self._base_ref, station, width,
                                                    dwell=self._bypass_dwell, stationary=self._stationary,
-                                                   horizon=8. if self._bypass_oncoming else 4.)
+                                                   horizon=8. if self._bypass_oncoming else 4., junctions=self._bypass_junctions)
         if not blockers or self._red_stops(current_input, station):
             return
         self.stats['bypass_blocked'] = self.stats.get('bypass_blocked', 0) + 1
