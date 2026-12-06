@@ -305,3 +305,29 @@ Source: `val14_cutin_relax.json` (`val14-cutin-20261205.BNyXM9`, source `6624322
 | Control (LQR) against archived tuned (AEBReleaseTracker) | -0.178 [-0.451, +0.043] / -0.147 [-0.438, +0.113] | 87 / 65 | 55 -> 57 / 51 -> 53 | 74 -> 75 (+2/-1) / 41 -> 45 (+4/-0) | 30 -> 31 / 36 -> 36 | 0.8497 -> 0.8506 / 0.8542 -> 0.8569 |
 
 CLS of the four runs: control 81.02 / 83.08, `cutin_relax` 81.07 / 83.12, archived tuned 81.19 / 83.23. `cutin_relax` changes about 3-4 % of the scenarios and its interval includes zero in both modes, so it stays off by default; the swap of tracker changes more scenarios and moves the mean by about -0.15 to -0.18 points, also within the interval.
+
+### Tuned defaults on the final code, devkit LQR tracker
+
+Source: `val14_tuned_final.json` (`val14-tuned-20261205.7rU4mm`, source `a8cf293 (public main)`), built by `sim/nuplan_official/val14_paired.py`. HAE-Sync, No HAE and HAE-Async with the tuned defaults (the tuned profile above), run once each per traffic mode on one frozen source and the devkit LQR tracker, the same tracker as PDM-Closed. The earlier rows used the project's `AEBReleaseTracker` on earlier code. This is the eleventh look at Val14 and not an independent holdout.
+
+| Planner | CLS NR / R | Road failures NR / R | At-fault scenarios NR / R | No-progress NR / R | Gap to PDM-Closed NR / R | Comfort rate NR / R |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| PDM-Closed | 92.84 / 92.13 | 4 / 6 | 23 / 26 | 10 / 10 | 0.00 / 0.00 | 0.951 / 0.947 |
+| HAE-Sync, untuned | 73.94 / 73.97 | 116 / 127 | 97 / 82 | 25 / 26 | 18.90 / 18.15 | 0.605 / 0.621 |
+| HAE-Async, untuned | 73.80 / 73.88 | 114 / 125 | 98 / 83 | 27 / 27 | 19.05 / 18.25 | 0.610 / 0.623 |
+| HAE-Sync, tuned | 81.02 / 83.07 | 57 / 53 | 75 / 45 | 31 / 36 | 11.83 / 9.06 | 0.851 / 0.856 |
+| HAE-Async, tuned | 80.92 / 82.71 | 51 / 49 | 79 / 47 | 33 / 38 | 11.93 / 9.41 | 0.850 / 0.852 |
+| No HAE, tuned | 81.46 / 81.95 | 50 / 59 | 86 / 77 | 20 / 17 | 11.39 / 10.18 | 0.931 / 0.937 |
+
+Paired differences in CLS points (whole-log bootstrap, 95 % interval):
+
+| Difference | NR | R |
+| --- | ---: | ---: |
+| HAE-Sync, tuned - untuned | +7.07 [+5.53, +8.67] | +9.09 [+7.55, +10.66] |
+| HAE-Async, tuned - untuned | +7.12 [+5.39, +8.86] | +8.84 [+7.00, +10.68] |
+| HAE-Sync, tuned - PDM-Closed | -11.83 [-13.93, -9.83] | -9.06 [-10.91, -7.27] |
+| HAE-Sync - No HAE (tuned) | -0.44 [-1.87, +0.96] | +1.12 [-0.15, +2.47] |
+| HAE-Async - HAE-Sync (tuned) | -0.10 [-0.97, +0.77] | -0.36 [-1.16, +0.47] |
+| HAE-Sync, final code (LQR) - earlier code (AEBReleaseTracker) | -0.18 [-0.45, +0.04] | -0.16 [-0.45, +0.10] |
+
+The tuned planners are well above the untuned ones and still below PDM-Closed in both modes; the three tuned planners are not separable in CLS. In reactive traffic the counts differ: HAE-Sync and HAE-Async have 45 and 47 at-fault scenarios against 77 for No HAE, and No HAE has fewer no-progress scenarios (17 against 36 and 38).

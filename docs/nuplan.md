@@ -222,6 +222,20 @@ the tuned profile with the LQR tracker scored 81.02 / 83.08 (-0.18 / -0.15 point
 [RESULTS.md, section 10](../RESULTS.md#10-full-val14-1118-scenarios)). `cutin_relax=0.5` changed +0.06 / +0.04 points on the same
 source (intervals include zero) and stays off.
 
+Final code, LQR tracker: the three tuned defaults were run once each per mode on one frozen source
+(`val14_tuned_final.json`, `val14-tuned-20261205`, source `a8cf293`; the eleventh look at Val14, not a holdout):
+
+| Planner (devkit LQR tracker) | NR CLS | R CLS | Road failures NR / R | At-fault scenarios NR / R | No-progress NR / R |
+|---|---:|---:|---:|---:|---:|
+| PDM-Closed | 92.84 | 92.13 | 4 / 6 | 23 / 26 | 10 / 10 |
+| HAE-Sync, tuned | 81.02 | 83.07 | 57 / 53 | 75 / 45 | 31 / 36 |
+| HAE-Async, tuned | 80.92 | 82.71 | 51 / 49 | 79 / 47 | 33 / 38 |
+| No HAE, tuned | 81.46 | 81.95 | 50 / 59 | 86 / 77 | 20 / 17 |
+
+Tuned HAE-Sync gains +7.07 [+5.53, +8.67] / +9.09 [+7.55, +10.66] over untuned and trails PDM-Closed by 11.83 / 9.06
+(intervals -13.93 to -9.83 and -10.91 to -7.27). HAE-Sync minus No HAE is -0.44 [-1.87, +0.96] / +1.12 [-0.15, +2.47] and
+HAE-Async minus HAE-Sync -0.10 [-0.97, +0.77] / -0.36 [-1.16, +0.47]: not separable in CLS.
+
 Caveat: Val14 was examined ten times while these settings were developed, so none of these rows is an independent
 holdout. The settings were chosen on the mini logs, on Singapore training drives and on a development split of
 Val14-disjoint mini logs first. The tuned profile (`comfort_a_max=2.2`, `comfort_j_max=3.8`, `comfort_a_min=-3.8`,

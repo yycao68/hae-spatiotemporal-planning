@@ -1,0 +1,649 @@
+{
+ "source": {
+  "run": "val14-tuned-20261205.7rU4mm",
+  "source_revision": "a8cf293 (public main)",
+  "tracker": "all arms of this block: devkit LQRTracker, one frozen source",
+  "arms": "hae_*, no_hae_*, async_*: tuned defaults (het50: comfort limits, lateral shift 0.5, turn_limit, heading_extent); *_untuned: val14-run-20261201.ly2ep1id; *_earlier: val14-all-20261204.pMjnFwIV and val14-asyncbest-20261204.1sBimhg1 (code 7419f36 / f70bdf8, AEBReleaseTracker); pdm_closed: val14-all-20261204.pMjnFwIV",
+  "caveat": "Val14 was examined eleven times; not an independent holdout."
+ },
+ "arms": {
+  "pdm_closed_nr": {
+   "n": 1118,
+   "cls": 92.84417526876916,
+   "road_failures": 4,
+   "at_fault_cases": 23,
+   "no_progress": 10,
+   "comfort": 0.9508050089445438,
+   "ttc": 0.9329159212880143,
+   "progress": 0.921432055026129
+  },
+  "hae_untuned_nr": {
+   "n": 1118,
+   "cls": 73.94389386736894,
+   "road_failures": 116,
+   "at_fault_cases": 97,
+   "no_progress": 25,
+   "comfort": 0.6046511627906976,
+   "ttc": 0.8282647584973166,
+   "progress": 0.9053944926158057
+  },
+  "async_untuned_nr": {
+   "n": 1118,
+   "cls": 73.79857874250246,
+   "road_failures": 114,
+   "at_fault_cases": 98,
+   "no_progress": 27,
+   "comfort": 0.6100178890876565,
+   "ttc": 0.8273703041144902,
+   "progress": 0.9017306131210406
+  },
+  "hae_tuned_nr": {
+   "n": 1118,
+   "cls": 81.01541324053018,
+   "road_failures": 57,
+   "at_fault_cases": 75,
+   "no_progress": 31,
+   "comfort": 0.8506261180679785,
+   "ttc": 0.8568872987477638,
+   "progress": 0.8716333241978905
+  },
+  "no_hae_tuned_nr": {
+   "n": 1118,
+   "cls": 81.45857773247491,
+   "road_failures": 50,
+   "at_fault_cases": 86,
+   "no_progress": 20,
+   "comfort": 0.9311270125223614,
+   "ttc": 0.8443649373881932,
+   "progress": 0.9012903244016498
+  },
+  "async_tuned_nr": {
+   "n": 1118,
+   "cls": 80.91598718127506,
+   "road_failures": 51,
+   "at_fault_cases": 79,
+   "no_progress": 33,
+   "comfort": 0.8497316636851521,
+   "ttc": 0.8497316636851521,
+   "progress": 0.8660014843095755
+  },
+  "hae_earlier_nr": {
+   "n": 1118,
+   "cls": 81.19301211866058,
+   "road_failures": 55,
+   "at_fault_cases": 74,
+   "no_progress": 30,
+   "comfort": 0.8497316636851521,
+   "ttc": 0.855098389982111,
+   "progress": 0.8715847043760585
+  },
+  "no_hae_earlier_nr": {
+   "n": 1118,
+   "cls": 81.32315523311283,
+   "road_failures": 50,
+   "at_fault_cases": 88,
+   "no_progress": 20,
+   "comfort": 0.9311270125223614,
+   "ttc": 0.8434704830053668,
+   "progress": 0.9012451373100921
+  },
+  "async_earlier_nr": {
+   "n": 1118,
+   "cls": 80.82080300830297,
+   "road_failures": 51,
+   "at_fault_cases": 83,
+   "no_progress": 32,
+   "comfort": 0.8470483005366727,
+   "ttc": 0.8470483005366727,
+   "progress": 0.8662011682676569
+  },
+  "pdm_closed_r": {
+   "n": 1118,
+   "cls": 92.12614864949943,
+   "road_failures": 6,
+   "at_fault_cases": 26,
+   "no_progress": 10,
+   "comfort": 0.947227191413238,
+   "ttc": 0.9382826475849732,
+   "progress": 0.9026318194004934
+  },
+  "hae_untuned_r": {
+   "n": 1118,
+   "cls": 73.97480816321801,
+   "road_failures": 127,
+   "at_fault_cases": 82,
+   "no_progress": 26,
+   "comfort": 0.6207513416815742,
+   "ttc": 0.8211091234347049,
+   "progress": 0.9085472560019902
+  },
+  "async_untuned_r": {
+   "n": 1118,
+   "cls": 73.87563421223045,
+   "road_failures": 125,
+   "at_fault_cases": 83,
+   "no_progress": 27,
+   "comfort": 0.6234347048300537,
+   "ttc": 0.8220035778175313,
+   "progress": 0.9079545398150185
+  },
+  "hae_tuned_r": {
+   "n": 1118,
+   "cls": 83.0694780407824,
+   "road_failures": 53,
+   "at_fault_cases": 45,
+   "no_progress": 36,
+   "comfort": 0.8559928443649374,
+   "ttc": 0.8783542039355993,
+   "progress": 0.8767914796915467
+  },
+  "no_hae_tuned_r": {
+   "n": 1118,
+   "cls": 81.94946124800488,
+   "road_failures": 59,
+   "at_fault_cases": 77,
+   "no_progress": 17,
+   "comfort": 0.9373881932021467,
+   "ttc": 0.8524150268336315,
+   "progress": 0.910169790137497
+  },
+  "async_tuned_r": {
+   "n": 1118,
+   "cls": 82.71155412163881,
+   "road_failures": 49,
+   "at_fault_cases": 47,
+   "no_progress": 38,
+   "comfort": 0.8524150268336315,
+   "ttc": 0.8729874776386404,
+   "progress": 0.8703497773528112
+  },
+  "hae_earlier_r": {
+   "n": 1118,
+   "cls": 83.22712144174996,
+   "road_failures": 51,
+   "at_fault_cases": 41,
+   "no_progress": 36,
+   "comfort": 0.8542039355992844,
+   "ttc": 0.8756708407871199,
+   "progress": 0.8766298250486081
+  },
+  "no_hae_earlier_r": {
+   "n": 1118,
+   "cls": 81.85058459385603,
+   "road_failures": 59,
+   "at_fault_cases": 78,
+   "no_progress": 17,
+   "comfort": 0.9382826475849732,
+   "ttc": 0.851520572450805,
+   "progress": 0.9105664043195737
+  },
+  "async_earlier_r": {
+   "n": 1118,
+   "cls": 82.7315062265066,
+   "road_failures": 49,
+   "at_fault_cases": 48,
+   "no_progress": 37,
+   "comfort": 0.8497316636851521,
+   "ttc": 0.872093023255814,
+   "progress": 0.870207898821258
+  }
+ },
+ "pairs": {
+  "hae_tuned_minus_untuned_nr": {
+   "n": 1118,
+   "delta_cls": 7.0715193731612125,
+   "ci95": [
+    5.534786963375575,
+    8.674329745151963
+   ],
+   "changed": 658,
+   "road_failures": [
+    116,
+    57
+   ],
+   "new_road": 7,
+   "lost_road": 66,
+   "at_fault_cases": [
+    97,
+    75
+   ],
+   "new_at_fault": 36,
+   "lost_at_fault": 58,
+   "no_progress": [
+    25,
+    31
+   ],
+   "new_no_progress": 8,
+   "comfort": [
+    0.6046511627906976,
+    0.8506261180679785
+   ],
+   "ttc": [
+    0.8282647584973166,
+    0.8568872987477638
+   ],
+   "progress": [
+    0.9053944926158057,
+    0.8716333241978905
+   ]
+  },
+  "async_tuned_minus_untuned_nr": {
+   "n": 1118,
+   "delta_cls": 7.117408438772601,
+   "ci95": [
+    5.388240343334553,
+    8.859318601812955
+   ],
+   "changed": 663,
+   "road_failures": [
+    114,
+    51
+   ],
+   "new_road": 8,
+   "lost_road": 71,
+   "at_fault_cases": [
+    98,
+    79
+   ],
+   "new_at_fault": 33,
+   "lost_at_fault": 52,
+   "no_progress": [
+    27,
+    33
+   ],
+   "new_no_progress": 13,
+   "comfort": [
+    0.6100178890876565,
+    0.8497316636851521
+   ],
+   "ttc": [
+    0.8273703041144902,
+    0.8497316636851521
+   ],
+   "progress": [
+    0.9017306131210406,
+    0.8660014843095755
+   ]
+  },
+  "hae_tuned_minus_pdm_nr": {
+   "n": 1118,
+   "delta_cls": -11.828762028238968,
+   "ci95": [
+    -13.9276794902544,
+    -9.830099001398876
+   ],
+   "changed": 772,
+   "road_failures": [
+    4,
+    57
+   ],
+   "new_road": 53,
+   "lost_road": 0,
+   "at_fault_cases": [
+    23,
+    75
+   ],
+   "new_at_fault": 66,
+   "lost_at_fault": 14,
+   "no_progress": [
+    10,
+    31
+   ],
+   "new_no_progress": 24,
+   "comfort": [
+    0.9508050089445438,
+    0.8506261180679785
+   ],
+   "ttc": [
+    0.9329159212880143,
+    0.8568872987477638
+   ],
+   "progress": [
+    0.921432055026129,
+    0.8716333241978905
+   ]
+  },
+  "hae_tuned_minus_no_hae_tuned_nr": {
+   "n": 1118,
+   "delta_cls": -0.44316449194472596,
+   "ci95": [
+    -1.869539303557096,
+    0.9564439973700144
+   ],
+   "changed": 345,
+   "road_failures": [
+    50,
+    57
+   ],
+   "new_road": 14,
+   "lost_road": 7,
+   "at_fault_cases": [
+    86,
+    75
+   ],
+   "new_at_fault": 30,
+   "lost_at_fault": 41,
+   "no_progress": [
+    20,
+    31
+   ],
+   "new_no_progress": 12,
+   "comfort": [
+    0.9311270125223614,
+    0.8506261180679785
+   ],
+   "ttc": [
+    0.8443649373881932,
+    0.8568872987477638
+   ],
+   "progress": [
+    0.9012903244016498,
+    0.8716333241978905
+   ]
+  },
+  "async_tuned_minus_hae_tuned_nr": {
+   "n": 1118,
+   "delta_cls": -0.09942605925512096,
+   "ci95": [
+    -0.9682116503130834,
+    0.7699116544200912
+   ],
+   "changed": 387,
+   "road_failures": [
+    57,
+    51
+   ],
+   "new_road": 8,
+   "lost_road": 14,
+   "at_fault_cases": [
+    75,
+    79
+   ],
+   "new_at_fault": 14,
+   "lost_at_fault": 10,
+   "no_progress": [
+    31,
+    33
+   ],
+   "new_no_progress": 4,
+   "comfort": [
+    0.8506261180679785,
+    0.8497316636851521
+   ],
+   "ttc": [
+    0.8568872987477638,
+    0.8497316636851521
+   ],
+   "progress": [
+    0.8716333241978905,
+    0.8660014843095755
+   ]
+  },
+  "hae_final_minus_earlier_nr": {
+   "n": 1118,
+   "delta_cls": -0.17759887813040914,
+   "ci95": [
+    -0.4503712804126743,
+    0.04355635292404375
+   ],
+   "changed": 86,
+   "road_failures": [
+    55,
+    57
+   ],
+   "new_road": 2,
+   "lost_road": 0,
+   "at_fault_cases": [
+    74,
+    75
+   ],
+   "new_at_fault": 2,
+   "lost_at_fault": 1,
+   "no_progress": [
+    30,
+    31
+   ],
+   "new_no_progress": 1,
+   "comfort": [
+    0.8497316636851521,
+    0.8506261180679785
+   ],
+   "ttc": [
+    0.855098389982111,
+    0.8568872987477638
+   ],
+   "progress": [
+    0.8715847043760585,
+    0.8716333241978905
+   ]
+  },
+  "hae_tuned_minus_untuned_r": {
+   "n": 1118,
+   "delta_cls": 9.094669877564364,
+   "ci95": [
+    7.547040115472163,
+    10.657712996401475
+   ],
+   "changed": 634,
+   "road_failures": [
+    127,
+    53
+   ],
+   "new_road": 5,
+   "lost_road": 79,
+   "at_fault_cases": [
+    82,
+    45
+   ],
+   "new_at_fault": 12,
+   "lost_at_fault": 49,
+   "no_progress": [
+    26,
+    36
+   ],
+   "new_no_progress": 12,
+   "comfort": [
+    0.6207513416815742,
+    0.8559928443649374
+   ],
+   "ttc": [
+    0.8211091234347049,
+    0.8783542039355993
+   ],
+   "progress": [
+    0.9085472560019902,
+    0.8767914796915467
+   ]
+  },
+  "async_tuned_minus_untuned_r": {
+   "n": 1118,
+   "delta_cls": 8.835919909408377,
+   "ci95": [
+    7.001500450426567,
+    10.678286609774075
+   ],
+   "changed": 648,
+   "road_failures": [
+    125,
+    49
+   ],
+   "new_road": 7,
+   "lost_road": 83,
+   "at_fault_cases": [
+    83,
+    47
+   ],
+   "new_at_fault": 19,
+   "lost_at_fault": 55,
+   "no_progress": [
+    27,
+    38
+   ],
+   "new_no_progress": 13,
+   "comfort": [
+    0.6234347048300537,
+    0.8524150268336315
+   ],
+   "ttc": [
+    0.8220035778175313,
+    0.8729874776386404
+   ],
+   "progress": [
+    0.9079545398150185,
+    0.8703497773528112
+   ]
+  },
+  "hae_tuned_minus_pdm_r": {
+   "n": 1118,
+   "delta_cls": -9.056670608717038,
+   "ci95": [
+    -10.914945592733181,
+    -7.272178278660068
+   ],
+   "changed": 707,
+   "road_failures": [
+    6,
+    53
+   ],
+   "new_road": 49,
+   "lost_road": 2,
+   "at_fault_cases": [
+    26,
+    45
+   ],
+   "new_at_fault": 35,
+   "lost_at_fault": 16,
+   "no_progress": [
+    10,
+    36
+   ],
+   "new_no_progress": 30,
+   "comfort": [
+    0.947227191413238,
+    0.8559928443649374
+   ],
+   "ttc": [
+    0.9382826475849732,
+    0.8783542039355993
+   ],
+   "progress": [
+    0.9026318194004934,
+    0.8767914796915467
+   ]
+  },
+  "hae_tuned_minus_no_hae_tuned_r": {
+   "n": 1118,
+   "delta_cls": 1.1200167927775047,
+   "ci95": [
+    -0.14929883424467694,
+    2.470990867106505
+   ],
+   "changed": 301,
+   "road_failures": [
+    59,
+    53
+   ],
+   "new_road": 10,
+   "lost_road": 16,
+   "at_fault_cases": [
+    77,
+    45
+   ],
+   "new_at_fault": 15,
+   "lost_at_fault": 47,
+   "no_progress": [
+    17,
+    36
+   ],
+   "new_no_progress": 19,
+   "comfort": [
+    0.9373881932021467,
+    0.8559928443649374
+   ],
+   "ttc": [
+    0.8524150268336315,
+    0.8783542039355993
+   ],
+   "progress": [
+    0.910169790137497,
+    0.8767914796915467
+   ]
+  },
+  "async_tuned_minus_hae_tuned_r": {
+   "n": 1118,
+   "delta_cls": -0.3579239191435613,
+   "ci95": [
+    -1.1622363514263958,
+    0.4718317200392551
+   ],
+   "changed": 377,
+   "road_failures": [
+    53,
+    49
+   ],
+   "new_road": 9,
+   "lost_road": 13,
+   "at_fault_cases": [
+    45,
+    47
+   ],
+   "new_at_fault": 10,
+   "lost_at_fault": 8,
+   "no_progress": [
+    36,
+    38
+   ],
+   "new_no_progress": 5,
+   "comfort": [
+    0.8559928443649374,
+    0.8524150268336315
+   ],
+   "ttc": [
+    0.8783542039355993,
+    0.8729874776386404
+   ],
+   "progress": [
+    0.8767914796915467,
+    0.8703497773528112
+   ]
+  },
+  "hae_final_minus_earlier_r": {
+   "n": 1118,
+   "delta_cls": -0.15764340096758708,
+   "ci95": [
+    -0.45027787773995626,
+    0.1034240898572317
+   ],
+   "changed": 64,
+   "road_failures": [
+    51,
+    53
+   ],
+   "new_road": 2,
+   "lost_road": 0,
+   "at_fault_cases": [
+    41,
+    45
+   ],
+   "new_at_fault": 4,
+   "lost_at_fault": 0,
+   "no_progress": [
+    36,
+    36
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.8542039355992844,
+    0.8559928443649374
+   ],
+   "ttc": [
+    0.8756708407871199,
+    0.8783542039355993
+   ],
+   "progress": [
+    0.8766298250486081,
+    0.8767914796915467
+   ]
+  }
+ }
+}

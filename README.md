@@ -50,7 +50,7 @@ Headline tables: **[RESULTS.md](RESULTS.md)**; earlier and development tables: [
 The 435-scenario scores above are on the Val14 scenario **types** taken from the mini logs. The full Val14 split
 (1,118 scenarios) is in [docs/nuplan.md](docs/nuplan.md#val14): untuned HAE-sync 73.94 / 73.97 CLS (non-reactive /
 reactive, out of 100) against PDM-Closed 92.84 / 92.13; the tuned profile (comfort limits, lateral shift,
-heading margin, turn limit; developed as opt-in settings, now the default of the `hae_planner` configs) reaches 81.19 / 83.23. The profile was
+heading margin, turn limit; developed as opt-in settings, now the default of the `hae_planner` configs) reaches 81.19 / 83.23 (earlier code and tracker); the tuned defaults on the final code with the devkit LQR tracker, as PDM-Closed, score 81.02 / 83.07 (HAE-sync), 80.92 / 82.71 (HAE-async) and 81.46 / 81.95 (no HAE). The profile was
 developed with repeated looks at Val14, so that is not an independent result. Tables: [RESULTS.md, section 10](RESULTS.md#10-full-val14-1118-scenarios) and the development studies in [section 11 of the archive](docs/results_archive.md).
 
 ## Repository layout

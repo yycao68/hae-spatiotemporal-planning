@@ -612,6 +612,42 @@ def val14_cutin(out):
                "-0.15 to -0.18 points, also within the interval.\n")
 
 
+def val14_final(out):
+    d = load("nuplan_official", "val14_tuned_final.json")
+    src, arms, pairs = d["source"], d["arms"], d["pairs"]
+    out.append("### Tuned defaults on the final code, devkit LQR tracker\n")
+    out.append(f"Source: `val14_tuned_final.json` (`{src['run']}`, source `{src['source_revision']}`), built by "
+               "`sim/nuplan_official/val14_paired.py`. HAE-Sync, No HAE and HAE-Async with the tuned defaults (the tuned profile "
+               "above), run once each per traffic mode on one frozen source and the devkit LQR tracker, the same tracker as "
+               "PDM-Closed. The earlier rows used the project's `AEBReleaseTracker` on earlier code. This is the eleventh look at "
+               "Val14 and not an independent holdout.\n")
+    rows = []
+    for label, key in (("PDM-Closed", "pdm_closed"), ("HAE-Sync, untuned", "hae_untuned"), ("HAE-Async, untuned", "async_untuned"),
+                       ("HAE-Sync, tuned", "hae_tuned"), ("HAE-Async, tuned", "async_tuned"), ("No HAE, tuned", "no_hae_tuned")):
+        a = {m: arms[f"{key}_{m}"] for m in ("nr", "r")}
+        pdm = {m: arms[f"pdm_closed_{m}"]["cls"] for m in ("nr", "r")}
+        rows.append([label, both(*(f"{a[m]['cls']:.2f}" for m in a)), both(*(a[m]["road_failures"] for m in a)),
+                     both(*(a[m]["at_fault_cases"] for m in a)), both(*(a[m]["no_progress"] for m in a)),
+                     both(*(f"{pdm[m] - a[m]['cls']:.2f}" for m in a)),
+                     both(*(f"{a[m]['comfort']:.3f}" for m in a))])
+    out.append(table(["Planner", "CLS NR / R", "Road failures NR / R", "At-fault scenarios NR / R", "No-progress NR / R",
+                      "Gap to PDM-Closed NR / R", "Comfort rate NR / R"], rows) + "\n")
+    names = [("hae_tuned_minus_untuned", "HAE-Sync, tuned - untuned"), ("async_tuned_minus_untuned", "HAE-Async, tuned - untuned"),
+             ("hae_tuned_minus_pdm", "HAE-Sync, tuned - PDM-Closed"), ("hae_tuned_minus_no_hae_tuned", "HAE-Sync - No HAE (tuned)"),
+             ("async_tuned_minus_hae_tuned", "HAE-Async - HAE-Sync (tuned)"),
+             ("hae_final_minus_earlier", "HAE-Sync, final code (LQR) - earlier code (AEBReleaseTracker)")]
+    rows = [[label, *(ci(pairs[f"{key}_{m}"]["delta_cls"], pairs[f"{key}_{m}"]["ci95"]) for m in ("nr", "r"))]
+            for key, label in names]
+    out.append("Paired differences in CLS points (whole-log bootstrap, 95 % interval):\n")
+    out.append(table(["Difference", "NR", "R"], rows, ["---", "---:", "---:"]) + "\n")
+    r = {k: arms[f"{k}_tuned_r"] for k in ("hae", "async", "no_hae")}
+    out.append("The tuned planners are well above the untuned ones and still below PDM-Closed in both modes; the three tuned "
+               "planners are not separable in CLS. In reactive traffic the counts differ: HAE-Sync and HAE-Async have "
+               f"{r['hae']['at_fault_cases']} and {r['async']['at_fault_cases']} at-fault scenarios against "
+               f"{r['no_hae']['at_fault_cases']} for No HAE, and No HAE has fewer no-progress scenarios "
+               f"({r['no_hae']['no_progress']} against {r['hae']['no_progress']} and {r['async']['no_progress']}).\n")
+
+
 def option_rows(out, heading, text, studies, labels):
     """One table per option group: CLS change per pooled view, with new road / at-fault / no-progress counts."""
     out.append(f"### {heading}\n")
@@ -825,7 +861,7 @@ def main():
     note = ("Sections 1-5 and 11 (designed scenarios, replay protocols, development studies) are in "
             "[docs/results_archive.md](docs/results_archive.md) under the same numbers.\n")
     out.insert(1, note)
-    for section in (official, interplan, experiments, cpp, val14, val14_cutin):
+    for section in (official, interplan, experiments, cpp, val14, val14_cutin, val14_final):
         section(out)
     archive = ["# Results archive\n",
                "Sections 1-5 and 11 of the detailed results, kept under their original numbers; the headline tables "
