@@ -42,7 +42,8 @@ NAMES = {"hae": "HAE-sync", "async_hae": "HAE-async", "no_hae": "Coupled, no HAE
 def pair_name(key):
     """'async_hae-no_hae' or 'hae_planner-pdm_closed_planner/nr' -> readable difference."""
     pair, _, mode = key.partition("/")
-    a, b = (NAMES[x.replace("_planner", "")] for x in pair.split("-"))
+    a, b = (NAMES[x.replace("_planner", "").removesuffix("_tuned")] + (", tuned" if x.endswith("_tuned") else "")
+            for x in pair.split("-"))
     return f"{a} - {b}" + (f" ({mode.upper()})" if mode else "")
 
 
@@ -64,8 +65,10 @@ REPLAY_SETTINGS = [("cv_log_d01.66", "CV, logged agents, d0 = 1.66 m (main)"), (
 REPLAY_PLANNERS = [("simple_planner", "SimplePlanner (devkit, adapted)"), ("idm_planner", "IDMPlanner (devkit, adapted)"),
                    ("decoupled", "Decoupled DP+PJ"), ("no_hae", "Coupled, no HAE"), ("hae", "HAE-sync"),
                    ("async_hae", "HAE-async"), ("ssc", "SSC (reimpl.)")]
-OFFICIAL = [("pdm_closed_planner", "PDM-Closed"), ("idm_planner", "IDMPlanner (devkit)"), ("no_hae_planner", "Coupled, no HAE"),
-            ("ssc_planner", "SSC (reimpl.)"), ("hae_planner", "HAE-sync"), ("async_hae_planner", "HAE-async"),
+OFFICIAL = [("pdm_closed_planner", "PDM-Closed"), ("idm_planner", "IDMPlanner (devkit)"), ("ssc_planner", "SSC (reimpl.)"),
+            ("no_hae_planner", "Coupled, no HAE, untuned"), ("hae_planner", "HAE-sync, untuned"),
+            ("async_hae_planner", "HAE-async, untuned"), ("no_hae_planner_tuned", "Coupled, no HAE, tuned"),
+            ("hae_planner_tuned", "HAE-sync, tuned"), ("async_hae_planner_tuned", "HAE-async, tuned"),
             ("hae_planner_c2.4_4.13_m4.05", "HAE-sync, nuPlan comfort limits"),
             ("no_hae_planner_c2.4_4.13_m4.05", "Coupled, no HAE, nuPlan comfort limits")]
 METRICS = [("no_ego_at_fault_collisions", "no-at-fault score"), ("drivable_area_compliance", "drivable area"),
@@ -280,7 +283,9 @@ def official(out):
     out.append("## 6. Official nuPlan closed-loop simulation (mini logs, Val14 scenario types)\n")
     out.append("435 scenarios of Val14's 14 scenario types from the nuPlan mini logs. This is not Val14 itself: only 12 of "
                "Val14's 1,118 scenarios lie in the mini logs. Devkit `run_simulation` with the LQR tracker for every planner. "
-               "Source: `sim/nuplan_official/official_results.json` (`summarize.py`).\n")
+               "Source: `sim/nuplan_official/official_results.json` (`summarize.py`). Untuned rows are the `*_baseline` settings; "
+               "tuned rows are the current defaults of the three configs (source `436a88a`, added with `summarize.py --add-tuned`). "
+               "PDM-Closed, IDMPlanner and SSC do not depend on the profile. In the paired table, names without \"tuned\" are untuned.\n")
     rows = []
     for k, name in OFFICIAL:
         nr, r = runs.get(k + "/nr"), runs.get(k + "/r")
@@ -298,7 +303,7 @@ def official(out):
     for k, name in OFFICIAL:
         for mode in ("nr", "r"):
             run = runs.get(f"{k}/{mode}")
-            if run is None or "planner" not in run or not run["planner"].get("latency_ms"):
+            if run is None or not (run.get("planner") or {}).get("latency_ms"):
                 continue
             p = run["planner"]
             lv = p.get("scenarios_using_level", {})
@@ -310,9 +315,10 @@ def official(out):
     out.append(table(["Planner", "Mode", "Scenarios with an escape (%)", "Using L1 / L2 / L3 / L4 (%)",
                       "Inner primary p50 / p99 (ms)", "Replanning callback p50 / p99 (ms)"], rows) + "\n")
     hae, pdm = runs["hae_planner/nr"]["per_type"], runs["pdm_closed_planner/nr"]["per_type"]
+    tuned = runs["hae_planner_tuned/nr"]["per_type"]
     out.append("### CLS-NR per scenario type\n")
-    out.append(table(["Scenario type", "n", "HAE-sync", "PDM-Closed"],
-                     [[t.replace("_", " "), v["n"], f"{v['score']:.3f}", f"{pdm[t]['score']:.3f}"]
+    out.append(table(["Scenario type", "n", "HAE-sync, untuned", "HAE-sync, tuned", "PDM-Closed"],
+                     [[t.replace("_", " "), v["n"], f"{v['score']:.3f}", f"{tuned[t]['score']:.3f}", f"{pdm[t]['score']:.3f}"]
                       for t, v in sorted(hae.items(), key=lambda kv: -kv[1]["n"])]) + "\n")
 
 
@@ -498,9 +504,9 @@ def val14(out):
                "out of 100, non-reactive (NR) and reactive (R) agents. Every run covers the same IDs. Intervals resample "
                "whole logs (5000 draws). Sources: `comfort_val14.json`, `lateral_shift_val14.json`, `turn_limit_val14.json` "
                "and `val14_best_profile.json` in `sim/nuplan_official/`.\n")
-    out.append("**Caveat.** Val14 was examined ten times while the settings below were developed (the lateral-shift run is "
+    out.append("**Caveat.** Val14 was examined eleven times while the settings below were developed (the lateral-shift run is "
                "the second look, `turn_limit` the seventh, `heading_extent` + `turn_limit` the eighth, the all-planner rerun the "
-               "ninth, the cut-in check the tenth), so none of the rows is an independent holdout. The settings were fixed on the mini logs and on "
+               "ninth, the cut-in check the tenth, the rerun of the tuned defaults on the final code the eleventh), so none of the rows is an independent holdout. The settings were fixed on the mini logs and on "
                "Singapore training drives first (section 11); the heading-margin row was run although its mini result against "
                "`turn_limit` was neutral.\n")
     out.append("### HAE-Sync with cumulative opt-in settings\n")
@@ -604,6 +610,42 @@ def val14_cutin(out):
                + ". `cutin_relax` changes about 3-4 % of the scenarios and its interval includes zero in both modes, "
                "so it stays off by default; the swap of tracker changes more scenarios and moves the mean by about "
                "-0.15 to -0.18 points, also within the interval.\n")
+
+
+def val14_final(out):
+    d = load("nuplan_official", "val14_tuned_final.json")
+    src, arms, pairs = d["source"], d["arms"], d["pairs"]
+    out.append("### Tuned defaults on the final code, devkit LQR tracker\n")
+    out.append(f"Source: `val14_tuned_final.json` (`{src['run']}`, source `{src['source_revision']}`), built by "
+               "`sim/nuplan_official/val14_paired.py`. HAE-Sync, No HAE and HAE-Async with the tuned defaults (the tuned profile "
+               "above), run once each per traffic mode on one frozen source and the devkit LQR tracker, the same tracker as "
+               "PDM-Closed. The earlier rows used the project's `AEBReleaseTracker` on earlier code. This is the eleventh look at "
+               "Val14 and not an independent holdout.\n")
+    rows = []
+    for label, key in (("PDM-Closed", "pdm_closed"), ("HAE-Sync, untuned", "hae_untuned"), ("HAE-Async, untuned", "async_untuned"),
+                       ("HAE-Sync, tuned", "hae_tuned"), ("HAE-Async, tuned", "async_tuned"), ("No HAE, tuned", "no_hae_tuned")):
+        a = {m: arms[f"{key}_{m}"] for m in ("nr", "r")}
+        pdm = {m: arms[f"pdm_closed_{m}"]["cls"] for m in ("nr", "r")}
+        rows.append([label, both(*(f"{a[m]['cls']:.2f}" for m in a)), both(*(a[m]["road_failures"] for m in a)),
+                     both(*(a[m]["at_fault_cases"] for m in a)), both(*(a[m]["no_progress"] for m in a)),
+                     both(*(f"{pdm[m] - a[m]['cls']:.2f}" for m in a)),
+                     both(*(f"{a[m]['comfort']:.3f}" for m in a))])
+    out.append(table(["Planner", "CLS NR / R", "Road failures NR / R", "At-fault scenarios NR / R", "No-progress NR / R",
+                      "Gap to PDM-Closed NR / R", "Comfort rate NR / R"], rows) + "\n")
+    names = [("hae_tuned_minus_untuned", "HAE-Sync, tuned - untuned"), ("async_tuned_minus_untuned", "HAE-Async, tuned - untuned"),
+             ("hae_tuned_minus_pdm", "HAE-Sync, tuned - PDM-Closed"), ("hae_tuned_minus_no_hae_tuned", "HAE-Sync - No HAE (tuned)"),
+             ("async_tuned_minus_hae_tuned", "HAE-Async - HAE-Sync (tuned)"),
+             ("hae_final_minus_earlier", "HAE-Sync, final code (LQR) - earlier code (AEBReleaseTracker)")]
+    rows = [[label, *(ci(pairs[f"{key}_{m}"]["delta_cls"], pairs[f"{key}_{m}"]["ci95"]) for m in ("nr", "r"))]
+            for key, label in names]
+    out.append("Paired differences in CLS points (whole-log bootstrap, 95 % interval):\n")
+    out.append(table(["Difference", "NR", "R"], rows, ["---", "---:", "---:"]) + "\n")
+    r = {k: arms[f"{k}_tuned_r"] for k in ("hae", "async", "no_hae")}
+    out.append("The tuned planners are well above the untuned ones and still below PDM-Closed in both modes; the three tuned "
+               "planners are not separable in CLS. In reactive traffic the counts differ: HAE-Sync and HAE-Async have "
+               f"{r['hae']['at_fault_cases']} and {r['async']['at_fault_cases']} at-fault scenarios against "
+               f"{r['no_hae']['at_fault_cases']} for No HAE, and No HAE has fewer no-progress scenarios "
+               f"({r['no_hae']['no_progress']} against {r['hae']['no_progress']} and {r['async']['no_progress']}).\n")
 
 
 def option_rows(out, heading, text, studies, labels):
@@ -819,7 +861,7 @@ def main():
     note = ("Sections 1-5 and 11 (designed scenarios, replay protocols, development studies) are in "
             "[docs/results_archive.md](docs/results_archive.md) under the same numbers.\n")
     out.insert(1, note)
-    for section in (official, interplan, experiments, cpp, val14, val14_cutin):
+    for section in (official, interplan, experiments, cpp, val14, val14_cutin, val14_final):
         section(out)
     archive = ["# Results archive\n",
                "Sections 1-5 and 11 of the detailed results, kept under their original numbers; the headline tables "

@@ -221,6 +221,13 @@ class WrapperPlanner(unittest.TestCase):
                 self.assertEqual(pinfo["escape_level"], cinfo["escape_level"])
                 np.testing.assert_allclose(np.asarray(clon), np.asarray(plon), atol=1e-8, rtol=0)
                 np.testing.assert_allclose(np.asarray(clat), np.asarray(plat), atol=1e-8, rtol=0)
+            wrong = scene(6.)
+            wrong.target_offsets = lambda X0_lon, m: offsets[:-1]
+            with self.assertRaises(ValueError):          # the C++ loop rejects offsets that are not one per step
+                CppAsyncComfort(model, limits).plan(wrong, np.array([0., 6., 0.]), np.zeros(3), 0.)
+            scenarios.EGO_EXTRA = -0.1
+            with self.assertRaises(ValueError):
+                CppAsyncComfort(model, limits).plan(scene(6.), np.array([0., 6., 0.]), np.zeros(3), 0.)
         finally:
             scenarios.EGO_EXTRA = old
 
