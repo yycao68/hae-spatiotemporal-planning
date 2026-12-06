@@ -132,6 +132,7 @@ SHIFT_MAX = 1.0           # m: largest shift of the own-lane target (PDM-Closed'
 SHIFT_TRACKING = 0.25     # m of tracking error the shifted footprint must clear beyond the body margin
 SHIFT_SMOOTH = 3.0        # m half-width of the moving average that spreads a shift along the route
 HEADING_ZONE = 30.0       # m ahead of the ego over which a heading-error margin applies (the error is corrected within it)
+HEADING_FALLBACK_CAP = 0.3  # m: most of the heading margin kept when the tracking allowance cannot fit (a larger one swerves the ego)
 HEADING_BUCKET = 0.1      # m: extra margins are cached in buckets of this size
 
 
@@ -147,7 +148,9 @@ class LateralShift:
     """Own-lane target offsets from the map: where the tracked footprint on the lane centre would come within the
     body margin plus a tracking allowance of the drivable-surface boundary, the target moves to the nearest offset (at most
     SHIFT_MAX) whose footprint is covered; if none clears the tracking allowance, the nearest that clears the body margin
-    alone. Elsewhere the target stays on the centre line."""
+    plus the heading margin `extra` (at most HEADING_FALLBACK_CAP; the tracking allowance is the part dropped first), and only
+    then the body margin alone.
+    Elsewhere the target stays on the centre line."""
 
     def __init__(self, tiles, *, length, width, rear_to_center, tracking=SHIFT_TRACKING):
         self.tiles, self.rear_to_center = tiles, rear_to_center
@@ -158,16 +161,16 @@ class LateralShift:
 
     def _compute(self, ref, sgn, kappa, indices, extra=0.0):
         """Per station index the offset closest to the lane centre whose footprint (strict: body + tracking + extra margin;
-        else body only) the drivable surface covers."""
+        else body + min(extra, cap); else body only) the drivable surface covers."""
         points, normals, headings = station_frames(ref, sgn, kappa, indices, self.rear_to_center)
-        half = [(0.5 * self.length + self.body + margin, 0.5 * self.width + self.body + margin) for margin in (self.tracking + extra, 0.0)]
-        covered = np.zeros((2, len(indices), len(self.offsets)), bool)
+        half = [(0.5 * self.length + self.body + margin, 0.5 * self.width + self.body + margin) for margin in (self.tracking + extra, min(extra, HEADING_FALLBACK_CAP), 0.0)]
+        covered = np.zeros((3, len(indices), len(self.offsets)), bool)
         for pick, surface in by_tile(self.tiles, points):
             for level, (half_length, half_width) in enumerate(half):
                 covered[level, pick] = shapely.covers(surface, footprint_polygons(points[pick], normals[pick], headings[pick],
                                                                                   self.offsets, half_length, half_width))
-        strict, body = (nearest_covered(c, self.offsets) for c in covered)
-        return np.where(covered[0].any(axis=1), strict, body)
+        strict, heading, body = (nearest_covered(c, self.offsets) for c in covered)
+        return np.where(covered[0].any(axis=1), strict, np.where(covered[1].any(axis=1), heading, body))
 
     def offsets_for(self, ref, sgn, kappa, X0_lon, model, extra=0.0):
         """(N,) target offsets at the constant-speed stations of predicted steps 1..N (planner convention). extra: further

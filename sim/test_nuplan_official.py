@@ -2241,6 +2241,21 @@ class AlignedProfile(unittest.TestCase):
         self.assertTrue(np.all(wide >= plain - 1e-9) and wide.max() > plain.max() + 0.05)
         self.assertAlmostEqual(wide[-1], plain[-1])                          # beyond the zone the margin is not applied
 
+    def test_shift_keeps_the_heading_margin_when_only_the_tracking_allowance_cannot_fit(self):
+        import shapely
+        surface = shapely.box(-100., -0.6, 600., 5.0)             # the tracking allowance does not fit within 1 m, the body does
+        plain, wide = self.shift_offsets(surface), self.shift_offsets(surface, extra=0.1)
+        self.assertAlmostEqual(plain[0], 0.9)                      # body margin alone
+        self.assertAlmostEqual(wide[0], 1.0)                       # body + heading margin, tracking dropped first
+        self.assertAlmostEqual(wide[-1], plain[-1])                # beyond the zone the margin is not applied
+
+    def test_the_heading_margin_of_the_fallback_level_is_capped(self):
+        import shapely
+        surface = shapely.box(-100., -0.9, 600., 5.0)              # body + tracking + 0.5 m does not fit within 1 m
+        capped = self.shift_offsets(surface, extra=0.5)
+        np.testing.assert_allclose(capped[0], self.shift_offsets(surface, extra=0.3)[0])
+        self.assertAlmostEqual(capped[0], 0.9)                     # an uncapped 0.5 m would need 1.0
+
     def test_lateral_shift_moves_away_from_a_close_boundary_only(self):
         import shapely
         np.testing.assert_allclose(self.shift_offsets(shapely.box(-100., -3.0, 600., 5.0)), 0.0)        # room on both sides
