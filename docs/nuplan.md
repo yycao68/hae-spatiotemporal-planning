@@ -114,6 +114,12 @@ the newest complete run per planner and mode and checks the 435 scenario IDs. A 
   less time per scenario and about 80 % less disk (eight mini scenarios, one process). In a profile of four mini scenarios the
   planner took about 40 % of the (profiled) time, `propagate` 23 %, the end-of-run callbacks 18 %, initialization 13 % and
   `get_planner_input` 7 %; unprofiled the planner is about a quarter of the Val14 wall time and about 3 % on interPlan.
+- **C++ primary loop** (`planner.async_hae_planner.cpp=true`, HAE-Async only): the tuned planner's primary loop runs in the
+  `hae_cpp` module (`sim/latency/cpp`, adapter `sim/nuplan_official/cpp_backend.py`) with its comfort QP, nominal braking
+  bound, lateral-shift offsets, turn-limit acceleration cap and heading margin; the off-loop escape ladder stays the Python
+  oracle. Build once: `cmake -S sim/latency/cpp -B sim/latency/cpp/build -DHAE_PYTHON=ON -DHAE_CLARABEL=OFF
+  -DPython_EXECUTABLE=$(which python3) && cmake --build sim/latency/cpp/build -j` (needs CMake and pybind11 for that Python).
+  Same decisions as Python on the mini scenarios; see `sim/latency/README.md` for the measured agreement and time.
 - **Viewer:** `sim/nuplan_official/nuboard.sh off_hae_planner_nr off_idm_planner_nr` opens nuBoard at
   http://localhost:5006 with the map, agents, the planned trajectory and the metrics frame by frame.
 - **Reading the scores:** the no-at-fault metric gives partial credit (one at-fault collision with a static

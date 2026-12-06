@@ -138,28 +138,36 @@ PYBIND11_MODULE(hae_cpp, m) {
 #endif
     py::class_<hae::AsyncPrimaryLoop>(m, "AsyncPrimaryLoop")
         .def(py::init([](const py::dict& qp_cfg, const py::dict& qc, const py::dict& cc, const py::dict& hp,
-                         const py::dict& lp, double v_des, std::vector<double> ref_s, std::vector<double> kappa) {
+                         const py::dict& lp, double v_des, std::vector<double> ref_s, std::vector<double> kappa,
+                         const py::dict& comfort_qp, double nominal_amin) {
+                 std::optional<hae::QPConfig> comfort;
+                 if (py::len(comfort_qp)) comfort = qp_config(comfort_qp);
                  return new hae::AsyncPrimaryLoop(qp_config(qp_cfg), qp_constants(qc), corridor_constants(cc),
                                                   hae_params(hp), loop_params(lp), v_des, std::move(ref_s),
-                                                  std::move(kappa));
+                                                  std::move(kappa), comfort, nominal_amin);
              }),
              py::arg("qp_config"), py::arg("qp_constants"), py::arg("corridor_constants"), py::arg("hae_params"),
-             py::arg("loop_params"), py::arg("v_des"), py::arg("ref_s"), py::arg("kappa"))
+             py::arg("loop_params"), py::arg("v_des"), py::arg("ref_s"), py::arg("kappa"),
+             py::arg("comfort_qp") = py::dict(), py::arg("nominal_amin") = -5.0)
         // obstacles: (kind, s0, v0, a0, l0, ldot, t_now, sh, half_w, hold_length, follows, s) per obstacle,
         // kind 0 predicted, 1 stop line. Returns (lon, lat, status, escape_level, hold_brake, launched,
         // cycle_ns, oracle_ns): cycle_ns is the loop's own time, oracle_ns the time spent in the callback.
         .def("plan",
              [](hae::AsyncPrimaryLoop& loop, const std::vector<std::vector<double>>& obstacles, bool allow_lc,
                 double desired_speed, std::array<double, 3> X_lon, std::array<double, 3> X_lat, double t,
-                const std::function<int()>& oracle_level) {
+                const std::function<int()>& oracle_level, double ego_extra, std::vector<double> target_offsets,
+                double accel_cap) {
                  hae::LoopInput in;
+                 in.ego_extra = ego_extra;
+                 in.target_offsets = std::move(target_offsets);
+                 if (std::isfinite(accel_cap)) in.accel_cap = accel_cap;
                  in.view.allow_lane_change = allow_lc;
                  in.desired_speed = desired_speed;
                  in.X_lon = X_lon;
                  in.X_lat = X_lat;
                  in.t = t;
                  in.view.obstacles = obstacles_of(obstacles);
-                 const long long iters0 = loop.qp().iterations();
+                 const long long iters0 = loop.iterations();
                  double oracle_ns = 0;
                  auto timed_oracle = [&]() {
                      const auto t0 = std::chrono::steady_clock::now();
@@ -173,8 +181,11 @@ PYBIND11_MODULE(hae_cpp, m) {
                      std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count();
                  return py::make_tuple(rows_array(out.lon), rows_array(out.lat), out.status, out.escape_level,
                                        out.hold_brake, out.launched, total - oracle_ns, oracle_ns,
-                                       loop.qp().iterations() - iters0);
-             });
+                                       loop.iterations() - iters0);
+             },
+             py::arg("obstacles"), py::arg("allow_lane_change"), py::arg("desired_speed"), py::arg("X_lon"), py::arg("X_lat"),
+             py::arg("t"), py::arg("oracle_level"), py::arg("ego_extra") = 0.0,
+             py::arg("target_offsets") = std::vector<double>(), py::arg("accel_cap") = std::numeric_limits<double>::quiet_NaN());
     // the escape ladder (CoupledSingleStageHAE.plan up to its level); plan() resets the
     // stall watchdog first, as CoupledAsyncHAE does before each launch, and returns
     // (escape_level, status)

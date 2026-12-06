@@ -15,7 +15,7 @@ constexpr double A_EMERGENCY = -8.0;
 constexpr double A_LAT_STOP = 3.0;
 constexpr double JOINT_BRAKE_MIN_LAT_SPEED = 0.5;
 constexpr double JOINT_BRAKE_MAX_ENTRY_LAT_ACCEL = 0.5;
-constexpr double LAT_REST_TOL = 1e-6;
+constexpr double LAT_REST_TOL = 0.01;   // coupled_planner.LAT_REST_TOL = REST_SPEED
 
 double p2(double x) { return std::pow(x, 2.0); }
 double p3(double x) { return std::pow(x, 3.0); }
@@ -173,7 +173,7 @@ bool steering_trajectory_feasible(int N, double dt, const double lon0[3], const 
         for (int i = 0; i < 21; ++i) {
             const double t = dt * frac21(i);
             const double speed = ls[1] + ls[2] * t + 0.5 * lon_jerk * p2(t);
-            if (speed <= 1e-8) return false;
+            if (speed <= LAT_REST_TOL) return false;   // REST_SPEED
             const double a_lon = ls[2] + lon_jerk * t, a_lat = ts[2] + lat_jerk * t;
             const double ratio = c.wheelbase * a_lat / p2(speed);
             const double delta = std::atan(ratio);
@@ -381,7 +381,7 @@ std::optional<std::pair<Rows, Rows>> shifted_plan_if_safe(const PlanningView& v,
                 if (!in_lanes) {
                     const double lanes[2] = {nearest_lane(lat[k][0], cc), lat[k][0]};
                     for (double L : lanes)
-                        in_lanes = in_lanes || std::fabs(l_o - L) < cc.ego_half_w + ob.half_w + cc.lat_buffer;
+                        in_lanes = in_lanes || std::fabs(l_o - L) < cc.ego_half_w + cc.ego_extra + ob.half_w + cc.lat_buffer;
                 }
                 const bool overlap = std::fabs(l_o - lat[k][0]) < cc.ego_half_w + half_w_of(ob, cc);
                 if (in_lanes && !(beside[o] && !overlap)) return std::nullopt;
@@ -393,11 +393,18 @@ std::optional<std::pair<Rows, Rows>> shifted_plan_if_safe(const PlanningView& v,
 
 AsyncPrimaryLoop::AsyncPrimaryLoop(const QPConfig& qp_cfg, const QPConstants& qc, const CorridorConstants& cc,
                                    const HAEParams& hp, const LoopParams& lp, double v_des, std::vector<double> ref_s,
-                                   std::vector<double> kappa)
+                                   std::vector<double> kappa, const std::optional<QPConfig>& comfort,
+                                   double nominal_amin)
     : cfg_(qp_cfg), qc_(qc), cc_(cc), hp_(hp), lp_(lp), qp_(qp_cfg, qc), solver_(qp_, cc, hp), v_des_(v_des),
       ref_s_(std::move(ref_s)), kappa_(std::move(kappa)) {
     if (qp_cfg.clarabel_only && lp.cycle_iters > 0)
         throw std::invalid_argument("the iteration budget needs the OSQP primary (clarabel_only ignores it)");
+    if (comfort) {
+        if (lp.cycle_iters > 0) throw std::invalid_argument("the iteration budget is not implemented for the comfort QP");
+        qp_comfort_ = std::make_unique<CoupledQP>(*comfort, qc);
+        comfort_a_max_ = comfort->a_max;
+        solver_.set_comfort(qp_comfort_.get(), nominal_amin);
+    }
 }
 
 // coupled_planner.centripetal_offsets (np.interp of the curvature)
@@ -510,6 +517,9 @@ bool AsyncPrimaryLoop::slow_progress(const LoopInput& in, const std::vector<doub
 
 LoopOutput AsyncPrimaryLoop::plan(const LoopInput& in, const std::function<int()>& oracle_level) {
     alat_ = centripetal(in.X_lon.data());    // set_centripetal
+    cc_.ego_extra = in.ego_extra;
+    solver_.set_cycle_inputs(in.ego_extra, in.target_offsets);
+    if (qp_comfort_) qp_comfort_->set_a_max(in.accel_cap ? std::min(comfort_a_max_, *in.accel_cap) : comfort_a_max_);
     // per-cycle budget (CoupledAsyncHAE.plan)
     if (lp_.cycle_iters > 0) {
         // half reserved only in a cycle that will adopt an escape level (CoupledAsyncHAE.plan)

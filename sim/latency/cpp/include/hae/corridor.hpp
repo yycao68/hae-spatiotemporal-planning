@@ -19,6 +19,7 @@ struct CorridorConstants {
     double obs_half_w = 1.0;     // scenarios.OBS_HALF_W (obstacles without half_w)
     double lat_buffer = 0.5;     // scenarios.LAT_BUFFER
     double lon_margin = 6.5;     // scenarios.LON_MARGIN (centre distance)
+    double ego_extra = 0.0;      // scenarios.EGO_EXTRA: extra ego half-width of the lane-membership tests (heading_extent)
     double lon_half = 4.5;       // common.LON_HALF (obstacles without hold_length)
     double lane_width = 3.5;     // common.LANE_WIDTH: lanes at 0 and -lane_width
     double pred_lat_t = 1.0;     // nuplan_replay.PRED_LAT_T

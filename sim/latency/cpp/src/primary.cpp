@@ -27,8 +27,8 @@ double FastSolver::corridor_lane(double ego_l, double target) const {
 // ceiling 3 - SOLVE_MARGIN, the budget less the 5 m/s steering cap), j_max 5,
 // backoff 0.1, v_max 33.33
 std::vector<double> FastSolver::reach_max(const double x_lon[3]) const {
-    const QPConstants& c = qp_.constants();
-    const QPConfig& cfg = qp_.config();
+    const QPConstants& c = qp_->constants();
+    const QPConfig& cfg = qp_->config();
     const double T = std::tan(M_PI / 8);
     const double speed = c.steer_v_floor;
     const double alat_cap = std::pow(speed, 2.0) * std::tan(c.steer_max) / c.wheelbase;
@@ -65,8 +65,8 @@ Corridor FastSolver::build(const PlanningView& v, double ego_s, double t0, doubl
     r.t0 = t0;
     r.l_target = l_target;
     r.current_lane = current_lane;
-    r.N = qp_.config().N;
-    r.dt = qp_.config().dt;
+    r.N = qp_->config().N;
+    r.dt = qp_->config().dt;
     r.merge_step = merge_step;
     r.rear_l = rear_l;
     r.rear_reach = rear_reach;
@@ -84,7 +84,7 @@ bool FastSolver::squeezed(const Corridor& h) const {
 
 // coupled_planner.corridor_satisfied
 bool FastSolver::corridor_satisfied(const std::vector<double>& X, const Corridor& h, double tol) const {
-    const int kh = qp_.config().k_hard, K = qp_.config().N + 1;
+    const int kh = qp_->config().k_hard, K = qp_->config().N + 1;
     for (int k = 0; k < kh; ++k) {
         const double s = X[k + 1];
         if (!(s <= h.s_ub[k] + tol && s >= h.s_lb[k] - tol)) return false;
@@ -109,7 +109,7 @@ FastSolver::Footprint FastSolver::footprint_consistent(const PlanningView& v, do
                                                        double ref_v, double amin, const std::vector<double>& c_hae,
                                                        bool check_forward_aeb,
                                                        const std::vector<double>& alat_offset, bool backstop) {
-    const QPConfig& cfg = qp_.config();
+    const QPConfig& cfg = qp_->config();
     Footprint out;
     Corridor homo = build(v, ego_s, t0, L, current_lane, std::nullopt, reach, rear_l, nullptr);
     std::vector<double> min_station;
@@ -122,7 +122,7 @@ FastSolver::Footprint FastSolver::footprint_consistent(const PlanningView& v, do
     auto needs_sharp = [&](const Corridor& h) {
         if (!aeb_check) return false;
         for (int k = 0; k < cfg.k_hard; ++k)
-            if (h.s_ub[k] + qp_.constants().rollout_tol < min_station[k]) return true;
+            if (h.s_ub[k] + qp_->constants().rollout_tol < min_station[k]) return true;
         return false;
     };
     for (int it = 0; it < 3; ++it) {
@@ -139,12 +139,13 @@ FastSolver::Footprint FastSolver::footprint_consistent(const PlanningView& v, do
         r.l_target = l_target;
         r.ref_v = ref_v;
         r.amin = amin;
+        r.target_offsets = offsets_;
         r.c_hae = c_hae;
         if (homo.s_lb_hard) r.s_lb_hard = *homo.s_lb_hard;
         r.sharp_braking = sharp;
         r.alat_offset = alat_offset;
         std::string st;
-        SolveResult res = qp_.solve(r, backstop, &st);
+        SolveResult res = qp_->solve(r, backstop, &st);
         if (res.status != FastStatus::Optimal) {
             out.homo = homo;
             out.status = st;
@@ -170,7 +171,7 @@ FastSolver::Footprint FastSolver::footprint_consistent(const PlanningView& v, do
 std::optional<std::vector<double>> FastSolver::merge_topology(const PlanningView& v, double ego_s, double t0,
                                                               const double x6[6], double target, double ref_v,
                                                               const std::vector<double>& alat_offset, bool backstop) {
-    const QPConfig& cfg = qp_.config();
+    const QPConfig& cfg = qp_->config();
     const int N = cfg.N, K = N + 1;
     const double l_now = x6[3];
     const double cur = corridor_lane(l_now, target);
@@ -187,9 +188,10 @@ std::optional<std::vector<double>> FastSolver::merge_topology(const PlanningView
         r.s_ub = homo.s_ub;
         r.l_target = target;
         r.ref_v = std::max(5.0, ref_v);
+        r.target_offsets = offsets_;
         if (homo.s_lb_hard) r.s_lb_hard = *homo.s_lb_hard;
         r.alat_offset = alat_offset;
-        SolveResult res = qp_.solve(r, backstop);
+        SolveResult res = qp_->solve(r, backstop);
         if (res.status != FastStatus::Optimal) return std::nullopt;
         const std::vector<double> lat = lateral_path(res.X, N);
         Corridor h_fp = build(v, ego_s, t0, target, cur, m, reach, l_now, &lat);
@@ -213,12 +215,19 @@ std::optional<std::vector<double>> FastSolver::merge_topology(const PlanningView
 // async_coupled_planner.CoupledAsyncHAE._fast_solve
 FastSolveResult FastSolver::fast_solve(const PlanningView& v, const double x6[6], double t0, int mode, double v_des,
                                        const std::vector<double>& alat_offset) {
+    struct Active {
+        CoupledQP*& slot;
+        CoupledQP* saved;
+        ~Active() { slot = saved; }
+    } active{qp_, qp_};
+    if (mode <= 1 && comfort_) qp_ = comfort_;
+
     FastSolveResult out;
     if (mode == 4) {
         out.brake = true;
         return out;
     }
-    const QPConfig& cfg = qp_.config();
+    const QPConfig& cfg = qp_->config();
     const double ego_s = x6[0];
     const int K = cfg.N + 1;
     if (mode == 2) {   // _fast_topology: the target with the highest planned speed at step 14
@@ -237,7 +246,7 @@ FastSolveResult FastSolver::fast_solve(const PlanningView& v, const double x6[6]
         out.X = best;
         return out;
     }
-    const double amin = mode == 3 ? A_EMERGENCY : -5.0;
+    const double amin = mode == 3 ? A_EMERGENCY : nominal_amin_;
     const double ref_v = mode == 3 ? 0.0 : (mode == 1 ? std::max(hae_.l1_vref, v_des) : v_des);
     std::vector<double> c_hae;
     if (mode == 1) c_hae.assign(cfg.N, -hae_.l1_lambda * 1.0);

@@ -328,3 +328,38 @@ recorded cycles still agree with Python, and in closed loop on all 64 logs
 with the OSQP ladder: 8 / 4 collisions / at fault, decisions identical in 1,049 of 1,050 windows. On Clarabel the
 ladder's median doubles but its p99 falls from 185 to 43 ms, so the 100 ms escape-delay model holds for all but one
 of 659 launches. It is an experiment, not the default: the Python ladder (and HAE-sync) still use OSQP.
+
+## The tuned planner in the official nuPlan wrapper
+
+`planner.async_hae_planner.cpp=true` (HAE-Async only; other planners raise `ValueError`) runs the primary loop in
+`hae_cpp` through `nuplan_official/cpp_backend.py` (`CppAsyncComfort`). Build once with
+`cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release -DHAE_PYTHON=ON -DHAE_CLARABEL=OFF
+-DPython_EXECUTABLE=$(which python3) && cmake --build cpp/build -j`; the module is imported from `cpp/build`.
+
+What the tuned profile needs in C++ (all optional constructor/`plan()` arguments, defaults reproduce the untuned loop):
+
+- a second comfort QP (`comfort_qp`, `nominal_amin`) used in modes 0 and 1; modes 2 and 3 keep the full QP and the
+  emergency bound. Not supported together with `cycle_iters > 0`;
+- per-cycle `ego_extra` (heading margin in the in-lane test and the lane-clear distance), `target_offsets` (lateral
+  shift, own lane only) and `accel_cap` (turn limit on the comfort QP's `a_max`; NaN means none).
+
+The escape ladder stays the Python tuned HAE-Sync comfort planner (same oracle as the Python HAE-Async). Gaps: no Clarabel
+backstop (no Rust toolchain here), HAE-Sync and No HAE are not ported, and a bypass or reference swap rebuilds the loop.
+
+A stale-port bug found by the comparison: the Python commit that unified the rest-speed threshold to 0.01 m/s had not been
+applied to the C++ loop (it still used 1e-8/1e-12), so at the first standstill cycle with lateral velocity the C++ loop
+returned `hold_brake` where Python solved. Fixed in `qp.cpp` and `async_loop.cpp` (`kRestSpeed`, `LAT_REST_TOL`).
+
+Agreement with the Python tuned HAE-Async on the official mini set (435 scenarios, `run_official.sh`, tuned profile, LQR
+tracker, 9 workers; both runs have 0 failed simulations):
+
+| | CLS Python | CLS C++ | identical score | max score difference | road failures | at-fault cases |
+|---|---|---|---|---|---|---|
+| non-reactive | 88.099 | 88.100 | 423 of 435 | 0.0022 | 14 / 14 | 12 / 12 |
+| reactive | 88.966 | 88.959 | 425 of 435 | 0.0146 | 12 / 12 | 12 / 12 |
+| interPlan, 335 scenarios | 52.376 | 52.407 | 319 of 335 | 0.052 | 54 / 54 | 2 / 2 |
+
+The remaining differences are OSQP numeric drift (1e-8 to 1e-5 m late in a run) feeding the tracker. Planner time per
+call on 24 scenarios: 12.0 ms (Python) vs 9.6 ms (C++); the C++ loop itself is about 1.3 ms, the rest is the Python
+adapter and the unported ladder, so the end-to-end gain in the benchmark is small (the planner is about 40 % of the
+profiled time on the mini scenarios and about 3 % on interPlan).

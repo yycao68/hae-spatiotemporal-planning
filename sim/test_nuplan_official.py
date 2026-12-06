@@ -145,6 +145,56 @@ class WrapperPlanner(unittest.TestCase):
         self.assertEqual(blockers([stopped, actor('moving', 40., 5.)], 4.), 0)
         self.assertEqual(blockers([actor('stopped', 22., 0.)], 4., dwell=None), 0)
 
+    def test_cpp_backend_is_only_for_hae_async(self):
+        for variant in ("hae", "no_hae", "ssc"):
+            with self.assertRaises(ValueError):
+                wrapper.HAENuPlanPlanner(variant=variant, cpp=True)
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant="async_hae", cpp=1)
+        self.assertTrue(wrapper.HAENuPlanPlanner(variant="async_hae", cpp=True)._cpp)
+
+    def test_cpp_backend_matches_python_with_the_tuned_inputs(self):
+        import os
+        import sys
+        build = os.path.join(os.path.dirname(__file__), "latency", "cpp", "build")
+        sys.path.insert(0, build)
+        try:
+            import hae_cpp  # noqa: F401
+        except ImportError:
+            self.skipTest("hae_cpp is not built (sim/latency/cpp)")
+        finally:
+            sys.path.remove(build)
+        import scenarios
+        from nuplan_official.cpp_backend import CppAsyncComfort
+        from nuplan_official.hae_nuplan_planner import _planner_class
+        from scenarios import Scenario
+        limits = dict(a_max=2.2, j_max=3.8, a_min=-3.8, w_j=0.6)
+        model = TripleIntegrator(N=40, dt=wrapper.DT_PLAN)
+        offsets = np.linspace(0., .4, 40)
+
+        def scene(v0):
+            scn = Scenario("t", 0., v0, [nr.Predicted(30., 0., 0., 0., 0., 4.8, 0.)], allow_lane_change=False,
+                           desired_speed=13.4)
+            scn.target_offsets = lambda X0_lon, m: offsets
+            scn.accel_cap = lambda X0_lon, m: 1.0 if X0_lon[1] < 5. else None
+            return scn
+
+        old = scenarios.EGO_EXTRA
+        scenarios.EGO_EXTRA = 0.2
+        try:
+            for lon0, lat0 in (([0., 6., 0.], [0., 0., 0.]), ([0.02, 0., -0.0038], [-0.0166, 0.0011, 0.0072]),
+                               ([0., 2., 0.3], [0.1, 0., 0.])):
+                py = _planner_class("async_hae", limits)(model)
+                cpp = CppAsyncComfort(model, limits)
+                plon, plat, pinfo = py.plan(scene(lon0[1]), np.array(lon0), np.array(lat0), 0.)
+                clon, clat, cinfo = cpp.plan(scene(lon0[1]), np.array(lon0), np.array(lat0), 0.)
+                self.assertEqual(pinfo["status"], cinfo["status"])
+                self.assertEqual(pinfo["escape_level"], cinfo["escape_level"])
+                np.testing.assert_allclose(np.asarray(clon), np.asarray(plon), atol=1e-8, rtol=0)
+                np.testing.assert_allclose(np.asarray(clat), np.asarray(plat), atol=1e-8, rtol=0)
+        finally:
+            scenarios.EGO_EXTRA = old
+
     def test_bypass_options_need_the_bypass_and_survive_pickling(self):
         import pickle
         for bad in ({'bypass_dwell': 3.}, {'bypass_oncoming': True}, {'static_bypass': True, 'bypass_dwell': 0.},

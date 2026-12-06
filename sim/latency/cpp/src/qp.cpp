@@ -483,6 +483,14 @@ bool CoupledQP::residual_ok(const std::vector<double>& z, const std::vector<doub
     return std::isfinite(viol) && viol <= 5e-3;
 }
 
+// coupled_planner.lateral_targets: the lane target, plus the map-derived offsets for the ego's own lane only
+static std::vector<double> lateral_targets(const SolveRequest& r, int N) {
+    std::vector<double> t(N, r.l_target);
+    if (!r.target_offsets.empty() && std::fabs(r.l_target) <= 1e-9)
+        for (int k = 0; k < N; ++k) t[k] += r.target_offsets[k];
+    return t;
+}
+
 SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
     Rows& R = *rows_;
     const int N = N_, kh = kh_;
@@ -501,12 +509,16 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
     // q (tracking_speed: a scalar, or the rising reference per step)
     std::fill(q_.begin(), q_.end(), 0.0);
     std::vector<double> target_v(N, ref_v);
+    const std::vector<double> targets = lateral_targets(req, N);
+    const bool shifted = !req.target_offsets.empty() && std::fabs(req.l_target) <= 1e-9;
+    double target_sq = 0;   // sum of the squared lateral targets (obj_constant), used with offsets only
+    for (double t : targets) target_sq += t * t;
     if (cfg_.ref_rise)
         for (int k = 0; k < N; ++k)
             target_v[k] = std::min(ref_v, std::max(0.0, x0[1]) + *cfg_.ref_rise * dt * (k + 1));
     for (int k = 0; k < N; ++k) {
         q_[R.iq_v[k]] = -2 * cfg_.w_v * target_v[k];
-        q_[R.iq_l[k]] = -2 * cfg_.w_l * req.l_target;
+        q_[R.iq_l[k]] = -2 * cfg_.w_l * targets[k];
         q_[R.iq_s[k]] = c_hae[k];
     }
     for (int j = 0; j < M_; ++j) q_[R.iq_sig[j]] = cfg_.w_slack;
@@ -598,10 +610,11 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
         for (int i = 0; i < n_; ++i) quad += zc[i] * (Pd_[i] * zc[i]);
         for (int i = 0; i < n_; ++i) lin += q_[i] * zc[i];
         double cst = N * (cfg_.w_v * p2(ref_v) + cfg_.w_l * p2(req.l_target));   // obj_constant
+        if (shifted) cst = N * cfg_.w_v * p2(ref_v) + cfg_.w_l * target_sq;
         if (cfg_.ref_rise) {
             double vv = 0;
             for (double v : target_v) vv += v * v;
-            cst = cfg_.w_v * vv + N * cfg_.w_l * p2(req.l_target);
+            cst = cfg_.w_v * vv + (shifted ? cfg_.w_l * target_sq : N * cfg_.w_l * p2(req.l_target));
         }
         res.obj_val = 0.5 * quad + lin + cst;
         res.status = FastStatus::Optimal;
@@ -692,7 +705,9 @@ SolveResult CoupledQP::solve_once(const SolveRequest& req, bool backstop) {
         if (cfg_.ref_rise) {
             double vv = 0;
             for (double v : target_v) vv += v * v;
-            cst = cfg_.w_v * vv + N * cfg_.w_l * p2(req.l_target);
+            cst = cfg_.w_v * vv + (shifted ? cfg_.w_l * target_sq : N * cfg_.w_l * p2(req.l_target));
+        } else if (shifted) {
+            cst = N * cfg_.w_v * p2(ref_v) + cfg_.w_l * target_sq;
         } else {
             cst = N * (cfg_.w_v * p2(ref_v) + cfg_.w_l * p2(req.l_target));
         }
@@ -822,10 +837,13 @@ void reach_envelope_scalar(int N, double dt, const double* x0, double a_floor, d
     reach_envelope(*batch, x0, fl.data(), cl.data(), j_max, dt, nullptr, lo, hi);
 }
 
+// coupled_planner.REST_SPEED: below this a speed or lateral state is at rest (one threshold since 2026-12-05)
+constexpr double kRestSpeed = 0.01;
+
 bool first_step_steering_ok(const double lon_start[3], const double lat_start[3], const double lon_end[3],
                             const double lat_end[3], double dt, const QPConstants& c) {
     if (std::max(std::max(std::fabs(lat_start[1]), std::fabs(lat_start[2])),
-                 std::max(std::fabs(lat_end[1]), std::fabs(lat_end[2]))) < 1e-8)
+                 std::max(std::fabs(lat_end[1]), std::fabs(lat_end[2]))) < kRestSpeed)
         return true;
     const double jerk_s = (lon_end[2] - lon_start[2]) / dt;
     const double jerk_l = (lat_end[2] - lat_start[2]) / dt;
@@ -838,7 +856,7 @@ bool first_step_steering_ok(const double lon_start[3], const double lat_start[3]
         const double accel_s = lon_start[2] + e * jerk_s;
         const double accel_l = lat_start[2] + e * jerk_l;
         const double sq = p2(speed_s) + p2(speed_l);
-        if (sq <= 1e-12) return false;
+        if (sq <= kRestSpeed * kRestSpeed) return false;
         const double cross = speed_s * accel_l - speed_l * accel_s;
         const double curvature = cross / std::pow(sq, 1.5);
         const double curvature_rate = (speed_s * jerk_l - speed_l * jerk_s) / std::pow(sq, 1.5) -

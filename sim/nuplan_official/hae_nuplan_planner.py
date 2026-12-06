@@ -258,7 +258,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                  brake_inversion: Optional[float] = None, cutin_relax: Optional[float] = None,
                  cutin_coast: bool = False, cutin_gain: Optional[float] = None,
                  cutin_anticipate: Optional[float] = None, bypass_dwell: Optional[float] = None,
-                 bypass_oncoming: bool = False, bypass_standstill: bool = False):
+                 bypass_oncoming: bool = False, bypass_standstill: bool = False, cpp: bool = False):
         super().__init__(map_radius)
         if variant not in _VARIANTS:
             raise ValueError(f"variant must be one of {_VARIANTS}, got {variant!r}")
@@ -275,6 +275,9 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         if not isinstance(bypass_standstill, bool) or (bypass_standstill and not static_bypass):
             raise ValueError('bypass_standstill must be boolean and needs static_bypass')
         self._bypass_dwell, self._bypass_oncoming, self._bypass_standstill = bypass_dwell, bypass_oncoming, bypass_standstill
+        if not isinstance(cpp, bool) or (cpp and variant != PlannerVariant.HAE_ASYNC.value):
+            raise ValueError('cpp must be boolean and runs the primary loop of the HAE-Async variant only')
+        self._cpp = cpp
         if variant not in _COMFORT_VARIANTS and (drivable_rows or lateral_shift or heading_extent or shift_heading or turn_limit or any(value is not None for value in
                 (comfort_a_max, comfort_j_max, comfort_a_min, comfort_ref_rise, comfort_w_j, yaw_rate_max, ttc_tau, curve_a_lat,
                  front_tau, rear_tau, lat_gap, lat_tau, comfort_w_ld, rows_yaw, adjacent_tol, yaw_ff, curv_ff, brake_inversion, cutin_relax, cutin_gain, cutin_anticipate))):
@@ -342,7 +345,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         and map handles cannot be pickled and are not needed to read the log."""
         # every constructor setting must be kept: the devkit also pickles the planner
         # to hand it to the Ray workers (a setting left out is silently lost there)
-        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass", "_bypass_dwell", "_bypass_oncoming", "_bypass_standstill", "_map_radius", "_iteration", "stats",
+        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass", "_bypass_dwell", "_bypass_oncoming", "_bypass_standstill", "_cpp", "_map_radius", "_iteration", "stats",
                 "_drivable_rows", "_ttc_tau", "_yaw_rate_max", "_lateral_shift", "_shift_tracking", "_heading_extent", "_shift_heading", "_curve_a_lat", "_turn_limit",
                 "_front_tau", "_rear_tau", "_lat_gap", "_lat_tau", "_rows_yaw", "_adjacent_tol", "_yaw_ff", "_ff_rate", "_curv_ff", "_curv_rate", "_cutin_relax", "_cutin_coast", "_cutin_gain", "_cutin_anticipate", "_brake_inversion")
         return {k: v for k, v in self.__dict__.items() if k in keep}
@@ -389,6 +392,9 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
 
     def _new_planner(self):
         options = {'sharp_aeb': True} if self._sharp_aeb else {}
+        if self._cpp:
+            from nuplan_official.cpp_backend import CppAsyncComfort
+            return CppAsyncComfort(self._model, self._qp_limits, **options)
         return _planner_class(self._variant, self._qp_limits)(self._model, **options)
 
     def compute_planner_trajectory(self, current_input: PlannerInput) -> AbstractTrajectory:

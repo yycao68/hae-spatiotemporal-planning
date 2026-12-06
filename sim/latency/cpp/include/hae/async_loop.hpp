@@ -34,6 +34,10 @@ struct LoopInput {
     double desired_speed = 0;
     std::array<double, 3> X_lon{}, X_lat{};
     double t = 0;
+    // the tuned planner's per-cycle scenario inputs (set_centripetal / the wrapper)
+    double ego_extra = 0;                   // scenarios.EGO_EXTRA
+    std::vector<double> target_offsets;     // (N,) lateral_shift offsets of the own-lane target, or empty
+    std::optional<double> accel_cap;        // turn_limit: cap of the comfort QP's a_max
 };
 
 struct LoopOutput {
@@ -47,12 +51,15 @@ struct LoopOutput {
 class AsyncPrimaryLoop {
 public:
     AsyncPrimaryLoop(const QPConfig& qp_cfg, const QPConstants& qc, const CorridorConstants& cc, const HAEParams& hp,
-                     const LoopParams& lp, double v_des, std::vector<double> ref_s, std::vector<double> kappa);
+                     const LoopParams& lp, double v_des, std::vector<double> ref_s, std::vector<double> kappa,
+                     const std::optional<QPConfig>& comfort = std::nullopt, double nominal_amin = -5.0);
 
     // One planning cycle. oracle_level() is called when an escape is launched and
     // returns the level the off-loop ladder chose.
     LoopOutput plan(const LoopInput& in, const std::function<int()>& oracle_level);
     const CoupledQP& qp() const { return qp_; }
+    // OSQP iterations of both QPs (the comfort QP solves modes 0 and 1)
+    long long iterations() const { return qp_.iterations() + (qp_comfort_ ? qp_comfort_->iterations() : 0); }
 
 private:
     struct Result;
@@ -74,6 +81,8 @@ private:
     HAEParams hp_;
     LoopParams lp_;
     CoupledQP qp_;
+    std::unique_ptr<CoupledQP> qp_comfort_;   // the nominal / L1 QP of the tuned planner (a_max, j_max, w_j)
+    double comfort_a_max_ = 0;
     FastSolver solver_;
     double v_des_;
     std::vector<double> ref_s_, kappa_, alat_;

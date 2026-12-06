@@ -51,6 +51,7 @@ struct SolveRequest {
     bool sharp_braking = false;
     double first_jlat_fraction = 1.0;    // set by the steering-check retries
     std::vector<double> alat_offset;     // (N+1,) centripetal offsets (set_centripetal)
+    std::vector<double> target_offsets;  // (N,) map-derived shift of the own-lane lateral target (lateral_shift), or empty
 };
 
 enum class FastStatus { Optimal, InfeasibleFast, NeedsBackstop };
@@ -84,6 +85,8 @@ public:
     SolveResult solve(SolveRequest r, bool backstop, std::string* status = nullptr);
 
     const QPConfig& config() const { return cfg_; }
+    // coupled_planner.set_centripetal's acceleration cap: the nominal QP's a_max for the coming solves
+    void set_a_max(double a_max) { cfg_.a_max = a_max; }
     // Per-cycle OSQP iteration budget (DirectCoupledOSQP.iter_budget): each solve
     // gets min(max_iter, what is left); at zero a solve reports infeasible without
     // running OSQP. nullopt: off.

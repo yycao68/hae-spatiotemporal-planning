@@ -47,7 +47,7 @@ struct Ctx {
     }
     // scenarios._in_lane
     bool in_lane(double l_obs, double l_lane, double hw) const {
-        return std::fabs(l_obs - l_lane) < c.ego_half_w + hw + c.lat_buffer;
+        return std::fabs(l_obs - l_lane) < c.ego_half_w + c.ego_extra + hw + c.lat_buffer;
     }
     double half_w(const Obstacle& ob) const { return ob.all_lanes() ? c.obs_half_w : ob.half_w; }
     // scenarios.ob_in_lanes (lanes: one or two lane centres)
@@ -59,7 +59,7 @@ struct Ctx {
     }
     // scenarios.lane_clear_dist
     double lane_clear_dist(const Obstacle& ob) const {
-        return c.ego_half_w + half_w(ob) + c.lat_buffer;
+        return c.ego_half_w + c.ego_extra + half_w(ob) + c.lat_buffer;
     }
     // scenarios.lateral_overlap
     bool lateral_overlap(const Obstacle& ob, double lateral, double ego_lateral) const {

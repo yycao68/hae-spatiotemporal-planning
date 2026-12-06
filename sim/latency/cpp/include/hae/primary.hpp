@@ -35,7 +35,20 @@ struct FastSolveResult {
 class FastSolver {
 public:
     FastSolver(CoupledQP& qp, const CorridorConstants& cc, const HAEParams& hae = HAEParams())
-        : qp_(qp), cc_(cc), hae_(hae) {}
+        : full_(&qp), qp_(&qp), cc_(cc), hae_(hae) {}
+
+    // The tuned planner's second QP: modes 0 and 1 (the nominal and L1 solves) run on `comfort` with the braking
+    // bound `nominal_amin` (async_comfort_class._fast_solve / NOMINAL_AMIN); modes 2 and 3 keep the full QP.
+    void set_comfort(CoupledQP* comfort, double nominal_amin) {
+        comfort_ = comfort;
+        nominal_amin_ = nominal_amin;
+    }
+    // Per-cycle scenario inputs: scenarios.EGO_EXTRA (heading_extent) and the map-derived lateral target offsets
+    // (lateral_shift; empty = none) that every solve of the cycle uses for the own lane.
+    void set_cycle_inputs(double ego_extra, std::vector<double> target_offsets) {
+        cc_.ego_extra = ego_extra;
+        offsets_ = std::move(target_offsets);
+    }
 
     // CoupledAsyncHAE._fast_solve(scn, X0_lon, t0, x6, mode, v_des); the QP's
     // centripetal offsets for this cycle are passed in alat_offset (set_centripetal)
@@ -69,9 +82,13 @@ private:
                    const std::vector<double>* path) const;
     bool corridor_satisfied(const std::vector<double>& X, const Corridor& h, double tol = 5e-3) const;
     bool squeezed(const Corridor& h) const;
-    double lane_clear_dist() const { return cc_.ego_half_w + cc_.obs_half_w + cc_.lat_buffer; }
+    double lane_clear_dist() const { return cc_.ego_half_w + cc_.ego_extra + cc_.obs_half_w + cc_.lat_buffer; }
 
-    CoupledQP& qp_;
+    CoupledQP* full_;                   // the full-limit QP
+    CoupledQP* qp_;                     // the QP of the running solve
+    CoupledQP* comfort_ = nullptr;
+    double nominal_amin_ = -5.0;
+    std::vector<double> offsets_;
     CorridorConstants cc_;
     HAEParams hae_;
 };
