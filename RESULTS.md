@@ -332,3 +332,16 @@ Paired differences in CLS points (whole-log bootstrap, 95 % interval):
 | HAE-Sync, final code (LQR) - earlier code (AEBReleaseTracker) | -0.18 [-0.45, +0.04] | -0.16 [-0.45, +0.10] |
 
 The tuned planners are well above the untuned ones and still below PDM-Closed in both modes; the three tuned planners are not separable in CLS. In reactive traffic the counts differ: HAE-Sync and HAE-Async have 45 and 47 at-fault scenarios against 77 for No HAE, and No HAE has fewer no-progress scenarios (17 against 36 and 38).
+
+### Candidate scoring (`scored_hae_planner`), pre-registered single test
+
+Source: `scored_final.json` (revision `934bf6c`), built by `sim/nuplan_official/run_scored_final.sh`: the frozen setting (version 3) against tuned HAE-Sync, both run on the same commit and machine with the devkit LQR tracker. Criteria fixed before the run (docs/nuplan.md): on Val14 (the twelfth look) an improvement only if the interval's lower end is above zero in both modes and at-fault cases do not increase; on interPlan the hold-out adoption rule (no new road failure, no new at-fault case, mean score not lower). Development bases are shown for reference only.
+
+| Comparison | n | CLS change (95 % interval) | Road failures (new) | At-fault scenarios (new) | No-progress |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Val14, NR | 1118 | +1.81 [+0.86, +2.77] | 57 -> 51 (+7) | 75 -> 68 (+10) | 31 -> 29 |
+| Val14, R | 1118 | +1.27 [+0.36, +2.18] | 53 -> 51 (+8) | 45 -> 37 (+6) | 36 -> 32 |
+| interPlan hold-out bases | 91 | +2.39 [-0.00, +7.35] | 0 -> 0 (+0) | 0 -> 0 (+0) | 7 -> 7 |
+| interPlan development bases (reference) | 244 | +4.91 [-0.05, +9.74] | 54 -> 49 (+4) | 2 -> 2 (+0) | 40 -> 31 |
+
+Verdict by the pre-registered criteria: improves HAE-Sync on Val14; the interPlan hold-out rule passes. `scored_hae_planner` stays an opt-in configuration either way.

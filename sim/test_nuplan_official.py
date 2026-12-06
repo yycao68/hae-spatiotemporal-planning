@@ -2294,6 +2294,50 @@ class AlignedProfile(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_DEVKIT, "needs the nuPlan devkit and tuplan_garage")
+class StitchBlend(unittest.TestCase):
+    def test_stitched_lateral_speed_blends_the_measured_one_only_when_asked(self):
+        plan_lon = np.array([[2.0, 10.0, 0.1]] * 3)
+        plan_lat = np.array([[0.3, 0.2, 0.0]] * 3)
+        X_lon, X_lat = np.array([2.1, 10.2, 0.0]), np.array([0.35, -0.4, 0.05])
+        results = []
+        for blend in (None, 0.5, 1.0):
+            p = wrapper.HAENuPlanPlanner(stitch_blend=blend)
+            p._prev_plan = (0.0, plan_lon, plan_lat)
+            lon, lat, stitched = p._stitch(wrapper.DT_PLAN, X_lon.copy(), X_lat.copy())
+            self.assertTrue(stitched)
+            self.assertEqual((lon[0], lat[0]), (X_lon[0], X_lat[0]))           # positions are measured
+            results.append(lat[1])
+        np.testing.assert_allclose(results, [0.2, -0.1, -0.4])
+        self.assertEqual(pickle.loads(pickle.dumps(wrapper.HAENuPlanPlanner(stitch_blend=0.5)))._stitch_blend, 0.5)
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(stitch_blend=1.5)
+
+
+@unittest.skipUnless(HAVE_DEVKIT, "needs the nuPlan devkit and tuplan_garage")
+class GapBreakdown(unittest.TestCase):
+    def frame(self, override=None):
+        import pandas as pd
+        from nuplan_official import gap_breakdown as G
+        row = {m: 1.0 for m in G.MULTIPLIERS + list(G.WEIGHTS)}
+        rows = [dict(row, **(override or {}).get(i, {})) for i in range(3)]
+        return pd.DataFrame(rows, index=["a", "b", "c"])
+
+    def test_cls_matches_the_official_formula(self):
+        from nuplan_official import gap_breakdown as G
+        arm = self.frame({0: {"drivable_area_compliance": 0.}, 1: {"ego_is_comfortable": 0., "no_ego_at_fault_collisions": .5}})
+        np.testing.assert_allclose(G.cls(arm).values, [0., .5 * 14 / 16, 1.])
+
+    def test_metric_share_is_the_change_from_taking_the_reference_value(self):
+        from nuplan_official import gap_breakdown as G
+        run = self.frame({0: {"drivable_area_compliance": 0.}, 1: {"time_to_collision_within_bound": 0.}})
+        shares = G.metric_shares(run, self.frame())
+        self.assertAlmostEqual(shares["drivable_area_compliance"]["share"], 100. / 3)
+        self.assertAlmostEqual(shares["time_to_collision_within_bound"]["share"], 100. * 5 / 16 / 3)
+        self.assertEqual(shares["ego_is_comfortable"]["share"], 0.)
+        self.assertEqual((shares["drivable_area_compliance"]["run_zero"], shares["drivable_area_compliance"]["reference_zero"]), (1, 0))
+
+
+@unittest.skipUnless(HAVE_DEVKIT, "needs the nuPlan devkit and tuplan_garage")
 class ScoredPlanner(unittest.TestCase):
     def test_only_nominal_cycles_are_eligible(self):
         from nuplan_official.scored_planner import nominal_cycle

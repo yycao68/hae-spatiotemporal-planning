@@ -288,6 +288,52 @@ sim/nuplan_official/run_scored_final.sh     # Val14 NR and R, interPlan 335, bot
 `scored_final.json` holds the pairs, the interPlan breakdowns and these three checks (`verdict`). Whatever the outcome,
 `scored_hae_planner` stays an opt-in configuration; the paper's planner is unchanged.
 
+**Result of the final test** (`scored_final.json`, run on the M5 at `934bf6c`; the planner is version 3 unchanged).
+All three pre-registered checks pass. Against tuned HAE-Sync on the same commit and machine:
+
+| Comparison | CLS change [95 % interval] | Road failures | At-fault scenarios | No-progress |
+|---|---:|---:|---:|---:|
+| Val14 NR (1,118) | +1.81 [+0.86, +2.77] | 57 -> 51 (+7 / -13) | 75 -> 68 (+10 / -17) | 31 -> 29 |
+| Val14 R (1,118) | +1.27 [+0.36, +2.18] | 53 -> 51 (+8 / -10) | 45 -> 37 (+6 / -14) | 36 -> 32 |
+| interPlan hold-out bases (91) | +2.39 [-0.00, +7.35] | 0 -> 0 | 0 -> 0 | 7 -> 7 |
+| interPlan development bases (244, reference) | +4.91 [-0.05, +9.74] | 54 -> 49 | 2 -> 2 | 40 -> 31 |
+
+So, by the registered criteria, candidate scoring improves HAE-Sync on Val14 (the twelfth look) and passes the
+interPlan hold-out rule; it stays an opt-in configuration. The gap to PDM-Closed narrows from 11.8 / 9.1 to about
+10.0 / 7.8 points.
+
+### Development after the final test (mini, Val14-disjoint; not tested on Val14)
+
+`nuplan_official/gap_breakdown.py` splits the gap to a reference planner by metric, scenario type and failure, and with
+`--logs` relates comfort failures to recovery and road departures to the ego's offset and heading error:
+
+```bash
+cd sim && ~/nuplan-env/bin/python -m nuplan_official.gap_breakdown --run <exp>/exp/<run> --reference <exp>/exp/<pdm run> \
+    [--exclude val14_tokens.txt] [--logs] --out gap.json
+```
+
+On the 434 mini scenarios (tuned HAE-Sync against PDM-Closed, 88.2 against 94.2 NR): drivable area 2.0 points, TTC 1.1,
+comfort 1.1 (24 of 26 longitudinal-acceleration failures come from recovery braking below -4.05 m/s^2), no-progress 0.4,
+collisions 0.3. 13 of the 14 road departures leave on the side the ego is offset toward, 9 of them in nominal cycles; in
+10 turn scenarios the car swings laterally by about +-1 m at level 0 (5 of the 14 departures). The scorer of candidate
+scoring flags 10 of the 11 departures it does not remove about 4 s ahead, but its alternatives rarely stay on the road.
+
+* PDM-style path candidates (the lane centre shifted by 0, +-0.5, +-1 m and the current offset, executed as the
+  tracker rollout) were tried on top of version 3 and removed: -0.84 [-2.48, +0.65] NR and -1.18 [-2.34, -0.25] R
+  against version 3, road failures 11 -> 14 and 10 -> 14.
+* `stitch_blend` (opt-in, all HAE configs, default null): a stitched plan state takes this share of the measured
+  lateral speed (which carries the tracked car's heading error) instead of the plan's alone. On the 19 mini scenarios
+  with a departure or a swing, 0.5 gave road failures 14 -> 9, at-fault 2 -> 2, no-progress 0 -> 4 (1.0: 14 -> 10 with
+  more at-fault and no-progress). Not yet run on the full development set. To run it, e.g. on the M5's training split:
+
+```bash
+SPLIT=proposal_train PROPOSAL_TRAIN_DBS=<dbs> sim/nuplan_official/run_official.sh hae_planner closed_loop_nonreactive_agents dev_blend05_nr \
+    planner.hae_planner.stitch_blend=0.5 worker=ray_distributed worker.threads_per_node=16
+```
+
+paired with the same command without the override (and `scored_hae_planner` with
+`planner.scored_hae_planner.stitch_blend=0.5` for the combination), compared with `val14_paired --pair`.
+
 ## Opt-in experiments
 
 The experiments below are off in the `*_baseline` configs; the first group of
