@@ -259,7 +259,6 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                  brake_inversion: Optional[float] = None, cutin_relax: Optional[float] = None,
                  cutin_coast: bool = False, cutin_gain: Optional[float] = None,
                  cutin_anticipate: Optional[float] = None, bypass_dwell: Optional[float] = None,
-                 stitch_blend: Optional[float] = None,
                  bypass_oncoming: bool = False, bypass_standstill: bool = False, cpp: bool = False,
                  route_end_stop: bool = False):
         super().__init__(map_radius)
@@ -334,9 +333,6 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         if cutin_anticipate is not None and (not cutin_coast or cutin_anticipate > 40.):
             raise ValueError("cutin_anticipate is a distance within (0, 40] m and needs cutin_coast")
         self._cutin_anticipate = None if cutin_anticipate is None else float(cutin_anticipate)
-        if stitch_blend is not None and not (0. < float(stitch_blend) <= 1.):
-            raise ValueError("stitch_blend is the measured share of the stitched lateral speed, in (0, 1]")
-        self._stitch_blend = None if stitch_blend is None else float(stitch_blend)
         self._front_tau, self._rear_tau = (None if v is None else float(v) for v in (front_tau, rear_tau))
         self._lat_gap, self._lat_tau = (None if v is None else float(v) for v in (lat_gap, lat_tau))
         self._variant = PlannerVariant(variant).value
@@ -356,7 +352,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         # to hand it to the Ray workers (a setting left out is silently lost there)
         keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass", "_bypass_dwell", "_bypass_oncoming", "_bypass_standstill", "_cpp", "_route_end_stop", "_map_radius", "_iteration", "stats",
                 "_drivable_rows", "_ttc_tau", "_yaw_rate_max", "_lateral_shift", "_shift_tracking", "_heading_extent", "_shift_heading", "_curve_a_lat", "_turn_limit",
-                "_front_tau", "_rear_tau", "_lat_gap", "_lat_tau", "_rows_yaw", "_adjacent_tol", "_yaw_ff", "_ff_rate", "_curv_ff", "_curv_rate", "_cutin_relax", "_cutin_coast", "_cutin_gain", "_cutin_anticipate", "_brake_inversion", "_stitch_blend")
+                "_front_tau", "_rear_tau", "_lat_gap", "_lat_tau", "_rows_yaw", "_adjacent_tol", "_yaw_ff", "_ff_rate", "_curv_ff", "_curv_rate", "_cutin_relax", "_cutin_coast", "_cutin_gain", "_cutin_anticipate", "_brake_inversion")
         return {k: v for k, v in self.__dict__.items() if k in keep}
 
     # ------------------------------------------------------------------ API
@@ -915,10 +911,6 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             # until the tolerance tripped, then re-initialised with the tracker's
             # overshoot: a lateral oscillation of up to 1.9 m after sharp turns)
             p_lon[0], p_lat[0] = X_lon[0], X_lat[0]
-            if getattr(self, '_stitch_blend', None):
-                # opt-in: part of the measured lateral speed, which carries the tracked car's heading error; with the
-                # plan's alone the planner does not see the drift and a turn can swing the car +-1 m (mini development)
-                p_lat[1] = (1. - self._stitch_blend) * p_lat[1] + self._stitch_blend * X_lat[1]
             return p_lon, p_lat, True
         return X_lon, X_lat, False
 

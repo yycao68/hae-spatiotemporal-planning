@@ -6,7 +6,7 @@
 #   sim/nuplan_official/run_interplan_dev.sh                 # default arms, then the comparisons
 #   STEPS=compare sim/nuplan_official/run_interplan_dev.sh   # only the comparisons of finished runs
 #
-# ARMS: space-separated NAME=PLANNER[,hydra override,...]; the first arm of each planner is that planner's control.
+# ARMS: space-separated NAME=PLANNER[,hydra override,...] (default: PDM-Closed, the hybrid, candidate scoring, HAE-Sync).
 # PAIRS: space-separated CONTROL:CANDIDATE arm names to compare. PDM_RUN (optional): a PDM-Closed interPlan run directory
 # (<root>/exp/<name> or its timestamp directory) for gap_breakdown --logs against each candidate.
 # IP_DATA_ROOT: the nuPlan data root of the interPlan databases, if it differs from NUPLAN_DATA_ROOT.
@@ -20,8 +20,8 @@ EXP="${NUPLAN_EXP_ROOT:-$HOME/data/nuplan/exp}/exp"
 PY="${PY:-$HOME/nuplan-env/bin/python}"
 LOGS="${TMPDIR:-/tmp}"
 OUT_DIR="${OUT_DIR:-$HERE/interplan_dev}"
-ARMS="${ARMS:-scored=scored_hae_planner scored_blend05=scored_hae_planner,planner.scored_hae_planner.stitch_blend=0.5 hae=hae_planner hae_blend05=hae_planner,planner.hae_planner.stitch_blend=0.5}"
-PAIRS="${PAIRS:-scored:scored_blend05 hae:hae_blend05 hae:scored}"
+ARMS="${ARMS:-pdm=pdm_closed_planner hybrid=hybrid_pdm_hae_planner scored=scored_hae_planner hae=hae_planner}"
+PAIRS="${PAIRS:-pdm:hybrid hae:scored scored:hybrid}"
 BASES="$HERE/interplan_dev_bases.txt"
 failed=0
 

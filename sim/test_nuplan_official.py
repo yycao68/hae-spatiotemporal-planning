@@ -2309,26 +2309,6 @@ class AlignedProfile(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_DEVKIT, "needs the nuPlan devkit and tuplan_garage")
-class StitchBlend(unittest.TestCase):
-    def test_stitched_lateral_speed_blends_the_measured_one_only_when_asked(self):
-        plan_lon = np.array([[2.0, 10.0, 0.1]] * 3)
-        plan_lat = np.array([[0.3, 0.2, 0.0]] * 3)
-        X_lon, X_lat = np.array([2.1, 10.2, 0.0]), np.array([0.35, -0.4, 0.05])
-        results = []
-        for blend in (None, 0.5, 1.0):
-            p = wrapper.HAENuPlanPlanner(stitch_blend=blend)
-            p._prev_plan = (0.0, plan_lon, plan_lat)
-            lon, lat, stitched = p._stitch(wrapper.DT_PLAN, X_lon.copy(), X_lat.copy())
-            self.assertTrue(stitched)
-            self.assertEqual((lon[0], lat[0]), (X_lon[0], X_lat[0]))           # positions are measured
-            results.append(lat[1])
-        np.testing.assert_allclose(results, [0.2, -0.1, -0.4])
-        self.assertEqual(pickle.loads(pickle.dumps(wrapper.HAENuPlanPlanner(stitch_blend=0.5)))._stitch_blend, 0.5)
-        with self.assertRaises(ValueError):
-            wrapper.HAENuPlanPlanner(stitch_blend=1.5)
-
-
-@unittest.skipUnless(HAVE_DEVKIT, "needs the nuPlan devkit and tuplan_garage")
 class HybridPlanner(unittest.TestCase):
     def test_hae_replaces_pdm_only_when_it_removes_a_problem(self):
         from nuplan_official.hybrid_planner import prefer_hae

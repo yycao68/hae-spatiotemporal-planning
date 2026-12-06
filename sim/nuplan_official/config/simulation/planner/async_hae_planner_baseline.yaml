@@ -33,4 +33,3 @@ async_hae_planner_baseline:
   cutin_coast: false    # needs cutin_relax: while a leader at least as fast as the ego is inside the full margin, the nominal QP may not accelerate (lift off the throttle)
   cutin_gain: null      # [s] needs cutin_relax: the margin to a faster leader is LON_MARGIN - cutin_gain * (v_leader - v_ego), not below contact + cutin_relax (default: keep the current gap)
   cutin_anticipate: null  # [m] needs cutin_coast: a moving same-direction vehicle in a neighbouring lane within this distance ahead also makes the nominal QP lift off the throttle
-  stitch_blend: null    # opt-in, under development: share (0, 1] of the measured lateral speed in a stitched plan state

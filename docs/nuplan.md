@@ -190,7 +190,7 @@ the development bases:
 
 ```bash
 PDM_RUN=<root>/exp/<pdm interPlan run> sim/nuplan_official/run_interplan_dev.sh
-# default arms: scored_hae_planner and hae_planner, each with and without stitch_blend=0.5; set ARMS / PAIRS for others
+# default arms: pdm_closed_planner, hybrid_pdm_hae_planner, scored_hae_planner, hae_planner; set ARMS / PAIRS for others
 # -> sim/nuplan_official/interplan_dev/ipdev_pairs.json (paired CLS on the development bases, per-base breakdown) and,
 #    with PDM_RUN, ipdev_<arm>_gap.{json,txt} (gap_breakdown --bases ... --logs: road departures against the ego's
 #    offset and heading error, comfort failures against recovery)
@@ -353,18 +353,19 @@ scoring flags 10 of the 11 departures it does not remove about 4 s ahead, but it
 * PDM-style path candidates (the lane centre shifted by 0, +-0.5, +-1 m and the current offset, executed as the
   tracker rollout) were tried on top of version 3 and removed: -0.84 [-2.48, +0.65] NR and -1.18 [-2.34, -0.25] R
   against version 3, road failures 11 -> 14 and 10 -> 14.
-* `stitch_blend` (opt-in, all HAE configs, default null): a stitched plan state takes this share of the measured
-  lateral speed (which carries the tracked car's heading error) instead of the plan's alone. On the 19 mini scenarios
-  with a departure or a swing, 0.5 gave road failures 14 -> 9, at-fault 2 -> 2, no-progress 0 -> 4 (1.0: 14 -> 10 with
-  more at-fault and no-progress). On the interPlan development bases (244 scenarios, `route_end_stop` on, `nuplan_official/route_end_stop.json`) 0.5 is worse for HAE-Sync: -9.85 [-33.44, -2.00] (road failures 39 -> 57, 24 new; at-fault 2 -> 5), candidate scoring -3.53 [-16.49, +6.52] (road 37 -> 32 but 17 new; at-fault 2 -> 5). Not adopted. To run it, e.g. on the M5's training split:
-
-```bash
-SPLIT=proposal_train PROPOSAL_TRAIN_DBS=<dbs> sim/nuplan_official/run_official.sh hae_planner closed_loop_nonreactive_agents dev_blend05_nr \
-    planner.hae_planner.stitch_blend=0.5 worker=ray_distributed worker.threads_per_node=16
-```
-
-paired with the same command without the override (and `scored_hae_planner` with
-`planner.scored_hae_planner.stitch_blend=0.5` for the combination), compared with `val14_paired --pair`.
+* `stitch_blend` (removed): a stitched plan state took a share of the measured lateral speed, to let the planner see
+  the drift behind the +-1 m swing. On the 19 mini scenarios with a departure or a swing, 0.5 gave road failures 14 -> 9,
+  but on every full set it was worse: mini development set -1.94 [-4.05, -0.12] NR and -2.76 [-4.86, -0.87] R
+  (no-progress 6 -> 20 and 5 -> 19, at-fault +6 / +4), interPlan development bases -9.85 [-33.44, -2.00] for HAE-Sync
+  (road failures 39 -> 57) and -3.53 [-16.49, +6.52] for candidate scoring (`route_end_stop.json`). Why: the measured
+  lateral speed carries the tracked car's heading error and tracker noise, so the QP's entry state often violates its
+  hard heading row (|l_dot| <= 0.3 v plus the entry allowance) and lateral corridor. Non-optimal nominal cycles rose
+  from 4.1 % to 9.7 % on mini NR (from 7.5 % to 44-95 % of cycles once |l_dot| / v exceeds 0.1), level-3 emergency
+  cycles from 61 to 1,400 and level-4 stops from 1,187 to 1,681; the braking lowers v, raising |l_dot| / v further, and
+  the car stops (no-progress) or the emergency manoeuvres collide or, in interPlan's dense low-speed lane changes,
+  leave the road. The 19-scenario gain came from stopping before the edge. Lesson: the QP's entry state must stay
+  consistent with its own constraints (hence stitching); the swing is left to selection through a tracker model
+  (candidate scoring, the hybrid below).
 
 ## Hybrid: PDM-Closed with HAE-Sync (`hybrid_pdm_hae_planner`, opt-in, under development)
 
@@ -376,7 +377,17 @@ proposals in PDM-Closed's scorer, PDM-Closed's best proposal is executed as PDM-
 brake) unless HAE-Sync's trajectory ranks strictly higher on (hard multipliers, TTC), in which case HAE-Sync's
 trajectory is executed. The config keeps tuPlan Garage's PDM-Closed settings and nests the `hae_planner` settings under
 `hae`. A 6-scenario smoke test: one scenario PDM-Closed fails (0) scored 83, the others equal PDM-Closed; cycle
-51-86 ms median, up to 172 ms p99. Development runs on mini are in progress.
+51-86 ms median, up to 172 ms p99. Development on the 434 Val14-disjoint mini scenarios (per-cycle rule, this repository's runs; PDM-Closed: the archived
+official mini runs): 94.53 against PDM-Closed's 94.23 NR, +0.30 [-0.43, +1.15], and 93.68 against 93.52 R,
++0.16 [-0.15, +0.48]; 31 and 14 scenarios changed, road failures unchanged (3 and 2), at-fault 8 -> 7 and 5 -> 5,
+no-progress 2 -> 2 and 3 -> 4, comfort 0.972 in both modes. Against candidate scoring (version 3) +5.23 [+2.52, +8.39]
+NR and +3.47 [+1.14, +6.28] R (road failures 11 -> 3 and 10 -> 2). HAE-Sync's trajectory was chosen in 0.5 % / 0.2 % of
+cycles (54 / 22 scenarios); a cycle took 101 / 164 ms at the median and 275 / 455 ms at p99 (Python, both planners).
+The first configuration above PDM-Closed on mini, but within the interval; the per-scenario oracle (96.1 / 95.7) leaves
+room. Next: interPlan development bases and a training-log split on the M5 (`run_interplan_dev.sh` default arms).
+Opt-in switching rules (M5): `hae_persistence` (consecutive cycles HAE-Sync's trajectory must rank strictly higher
+before the first switch; default 1) and `hae_commit` (keep it while it ranks at least as high; default false). The
+results above use the defaults.
 
 ```bash
 sim/nuplan_official/run_official.sh hybrid_pdm_hae_planner closed_loop_nonreactive_agents <name> worker=ray_distributed
