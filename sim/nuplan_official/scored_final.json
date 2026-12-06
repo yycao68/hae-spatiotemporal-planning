@@ -1,0 +1,742 @@
+{
+ "source": {
+  "test": "candidate scoring version 3, pre-registered single test",
+  "revision": "934bf6c00eac01848ac1a4fd0beb81ccb60bdd91",
+  "planner": "scored_hae_planner vs hae_planner, same commit and machine"
+ },
+ "pairs": {
+  "val14_nr": {
+   "n": 1118,
+   "delta_cls": 1.805269142299932,
+   "ci95": [
+    0.8576108901104499,
+    2.771205821506275
+   ],
+   "changed": 326,
+   "road_failures": [
+    57,
+    51
+   ],
+   "new_road": 7,
+   "lost_road": 13,
+   "at_fault_cases": [
+    75,
+    68
+   ],
+   "new_at_fault": 10,
+   "lost_at_fault": 17,
+   "no_progress": [
+    31,
+    29
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.8506261180679785,
+    0.8577817531305904
+   ],
+   "ttc": [
+    0.8568872987477638,
+    0.8828264758497316
+   ],
+   "progress": [
+    0.8716320424427442,
+    0.8722714431178337
+   ]
+  },
+  "val14_r": {
+   "n": 1118,
+   "delta_cls": 1.2686168880781417,
+   "ci95": [
+    0.3632913471106864,
+    2.1785135202922463
+   ],
+   "changed": 328,
+   "road_failures": [
+    53,
+    51
+   ],
+   "new_road": 8,
+   "lost_road": 10,
+   "at_fault_cases": [
+    45,
+    37
+   ],
+   "new_at_fault": 6,
+   "lost_at_fault": 14,
+   "no_progress": [
+    36,
+    32
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.8559928443649374,
+    0.853309481216458
+   ],
+   "ttc": [
+    0.8783542039355993,
+    0.907871198568873
+   ],
+   "progress": [
+    0.8768067472140512,
+    0.8751402344077319
+   ]
+  },
+  "interplan_holdout": {
+   "n": 91,
+   "delta_cls": 2.3875790912315034,
+   "ci95": [
+    -0.000812454832674393,
+    7.350937819793592
+   ],
+   "changed": 51,
+   "road_failures": [
+    0,
+    0
+   ],
+   "new_road": 0,
+   "lost_road": 0,
+   "at_fault_cases": [
+    0,
+    0
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 0,
+   "no_progress": [
+    7,
+    7
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.7802197802197802,
+    0.7472527472527473
+   ],
+   "ttc": [
+    0.8021978021978022,
+    0.9120879120879121
+   ],
+   "progress": [
+    0.4922792089193347,
+    0.4887138430549577
+   ]
+  },
+  "interplan_dev": {
+   "n": 244,
+   "delta_cls": 4.909023145948216,
+   "ci95": [
+    -0.05460976855524903,
+    9.73921599799932
+   ],
+   "changed": 85,
+   "road_failures": [
+    54,
+    49
+   ],
+   "new_road": 4,
+   "lost_road": 9,
+   "at_fault_cases": [
+    2,
+    2
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 0,
+   "no_progress": [
+    40,
+    31
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.7295081967213115,
+    0.7295081967213115
+   ],
+   "ttc": [
+    0.9754098360655737,
+    0.9631147540983607
+   ],
+   "progress": [
+    0.529207450522706,
+    0.533395801910006
+   ]
+  }
+ },
+ "interplan_holdout_breakdown": {
+  "hae": {
+   "base": {
+    "5016a2a4ad1350d6": {
+     "n": 31,
+     "cls": 38.97799189759996,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 6
+    },
+    "cd0e827efbe85a8f": {
+     "n": 15,
+     "cls": 55.62610501382348,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 1
+    },
+    "d480a5d2b0fe5fe6": {
+     "n": 18,
+     "cls": 67.44330759467051,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "feb82815b92a5512": {
+     "n": 27,
+     "cls": 72.01259090129756,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    }
+   },
+   "density": {
+    "h": {
+     "n": 24,
+     "cls": 57.68006319812672,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 3
+    },
+    "l": {
+     "n": 30,
+     "cls": 69.50869874125992,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "m": {
+     "n": 30,
+     "cls": 57.714877869307216,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 3
+    },
+    "other": {
+     "n": 7,
+     "cls": 0.0,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 1
+    }
+   },
+   "goal": {
+    "l": {
+     "n": 27,
+     "cls": 61.721407004008164,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "other": {
+     "n": 7,
+     "cls": 0.0,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 1
+    },
+    "r": {
+     "n": 24,
+     "cls": 67.34225777701829,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "s": {
+     "n": 33,
+     "cls": 58.13141331258773,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 6
+    }
+   },
+   "agents": {
+    "a": {
+     "n": 28,
+     "cls": 61.79639100765131,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 2
+    },
+    "c": {
+     "n": 28,
+     "cls": 61.97298259390794,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 2
+    },
+    "m": {
+     "n": 28,
+     "cls": 61.98165550815698,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 2
+    },
+    "other": {
+     "n": 7,
+     "cls": 0.0,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 1
+    }
+   }
+  },
+  "scored": {
+   "base": {
+    "5016a2a4ad1350d6": {
+     "n": 31,
+     "cls": 38.97799189759996,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 6
+    },
+    "cd0e827efbe85a8f": {
+     "n": 15,
+     "cls": 66.02470552836583,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 1
+    },
+    "d480a5d2b0fe5fe6": {
+     "n": 18,
+     "cls": 67.44109591207047,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "feb82815b92a5512": {
+     "n": 27,
+     "cls": 74.2840908965099,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    }
+   },
+   "density": {
+    "h": {
+     "n": 24,
+     "cls": 58.85193206267418,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 3
+    },
+    "l": {
+     "n": 30,
+     "cls": 69.68690935248742,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "m": {
+     "n": 30,
+     "cls": 63.84149540984395,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 3
+    },
+    "other": {
+     "n": 7,
+     "cls": 0.0,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 1
+    }
+   },
+   "goal": {
+    "l": {
+     "n": 27,
+     "cls": 61.93215468474773,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "other": {
+     "n": 7,
+     "cls": 0.0,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 1
+    },
+    "r": {
+     "n": 24,
+     "cls": 70.55123642344249,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "s": {
+     "n": 33,
+     "cls": 62.20911096131252,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 6
+    }
+   },
+   "agents": {
+    "a": {
+     "n": 28,
+     "cls": 64.02104859756939,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 2
+    },
+    "c": {
+     "n": 28,
+     "cls": 65.09723127779982,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 2
+    },
+    "m": {
+     "n": 28,
+     "cls": 64.39238128084942,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 2
+    },
+    "other": {
+     "n": 7,
+     "cls": 0.0,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 1
+    }
+   }
+  }
+ },
+ "interplan_dev_breakdown": {
+  "hae": {
+   "base": {
+    "168c4e592f1b5984": {
+     "n": 3,
+     "cls": 0.0,
+     "road_failures": 0,
+     "at_fault_cases": 1,
+     "no_progress": 2
+    },
+    "18089089fbd655a5": {
+     "n": 27,
+     "cls": 25.925237910562487,
+     "road_failures": 18,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "2d62c3139aa95007": {
+     "n": 42,
+     "cls": 68.28557301160352,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 5
+    },
+    "6dd2064204c654b7": {
+     "n": 21,
+     "cls": 39.58983452127138,
+     "road_failures": 6,
+     "at_fault_cases": 0,
+     "no_progress": 2
+    },
+    "71f182558ee95100": {
+     "n": 28,
+     "cls": 43.38082560820668,
+     "road_failures": 9,
+     "at_fault_cases": 1,
+     "no_progress": 4
+    },
+    "81f400b414215325": {
+     "n": 20,
+     "cls": 79.03012557157277,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 1
+    },
+    "948201ecfe2c560a": {
+     "n": 15,
+     "cls": 69.74658309354079,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "9e7581ef72155c9f": {
+     "n": 29,
+     "cls": 30.777718754461763,
+     "road_failures": 6,
+     "at_fault_cases": 0,
+     "no_progress": 11
+    },
+    "a457677a18045dbc": {
+     "n": 27,
+     "cls": 44.74964094133288,
+     "road_failures": 6,
+     "at_fault_cases": 0,
+     "no_progress": 6
+    },
+    "c710330e5114501c": {
+     "n": 32,
+     "cls": 56.77363111894176,
+     "road_failures": 9,
+     "at_fault_cases": 0,
+     "no_progress": 9
+    }
+   },
+   "density": {
+    "h": {
+     "n": 57,
+     "cls": 59.79376613888354,
+     "road_failures": 15,
+     "at_fault_cases": 0,
+     "no_progress": 3
+    },
+    "l": {
+     "n": 72,
+     "cls": 61.91731752834734,
+     "road_failures": 21,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "m": {
+     "n": 72,
+     "cls": 46.10055245741344,
+     "road_failures": 18,
+     "at_fault_cases": 0,
+     "no_progress": 18
+    },
+    "other": {
+     "n": 43,
+     "cls": 22.62431223474336,
+     "road_failures": 0,
+     "at_fault_cases": 2,
+     "no_progress": 19
+    }
+   },
+   "goal": {
+    "l": {
+     "n": 66,
+     "cls": 40.93149765371391,
+     "road_failures": 27,
+     "at_fault_cases": 0,
+     "no_progress": 12
+    },
+    "other": {
+     "n": 43,
+     "cls": 22.62431223474336,
+     "road_failures": 0,
+     "at_fault_cases": 2,
+     "no_progress": 19
+    },
+    "r": {
+     "n": 60,
+     "cls": 55.51006189627306,
+     "road_failures": 18,
+     "at_fault_cases": 0,
+     "no_progress": 3
+    },
+    "s": {
+     "n": 75,
+     "cls": 68.71264999959517,
+     "road_failures": 9,
+     "at_fault_cases": 0,
+     "no_progress": 6
+    }
+   },
+   "agents": {
+    "a": {
+     "n": 67,
+     "cls": 55.64953898652257,
+     "road_failures": 18,
+     "at_fault_cases": 0,
+     "no_progress": 7
+    },
+    "c": {
+     "n": 67,
+     "cls": 55.64933362810345,
+     "road_failures": 18,
+     "at_fault_cases": 0,
+     "no_progress": 7
+    },
+    "m": {
+     "n": 67,
+     "cls": 55.64935587628651,
+     "road_failures": 18,
+     "at_fault_cases": 0,
+     "no_progress": 7
+    },
+    "other": {
+     "n": 43,
+     "cls": 22.62431223474336,
+     "road_failures": 0,
+     "at_fault_cases": 2,
+     "no_progress": 19
+    }
+   }
+  },
+  "scored": {
+   "base": {
+    "168c4e592f1b5984": {
+     "n": 3,
+     "cls": 0.0,
+     "road_failures": 0,
+     "at_fault_cases": 1,
+     "no_progress": 2
+    },
+    "18089089fbd655a5": {
+     "n": 27,
+     "cls": 43.42781582523518,
+     "road_failures": 12,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "2d62c3139aa95007": {
+     "n": 42,
+     "cls": 68.24048028407063,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 5
+    },
+    "6dd2064204c654b7": {
+     "n": 21,
+     "cls": 39.593101247236476,
+     "road_failures": 6,
+     "at_fault_cases": 0,
+     "no_progress": 2
+    },
+    "71f182558ee95100": {
+     "n": 28,
+     "cls": 54.02928506626108,
+     "road_failures": 6,
+     "at_fault_cases": 1,
+     "no_progress": 4
+    },
+    "81f400b414215325": {
+     "n": 20,
+     "cls": 78.84952386198076,
+     "road_failures": 0,
+     "at_fault_cases": 0,
+     "no_progress": 1
+    },
+    "948201ecfe2c560a": {
+     "n": 15,
+     "cls": 69.74252271778667,
+     "road_failures": 1,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "9e7581ef72155c9f": {
+     "n": 29,
+     "cls": 45.78992007875506,
+     "road_failures": 9,
+     "at_fault_cases": 0,
+     "no_progress": 2
+    },
+    "a457677a18045dbc": {
+     "n": 27,
+     "cls": 44.751898148913696,
+     "road_failures": 6,
+     "at_fault_cases": 0,
+     "no_progress": 6
+    },
+    "c710330e5114501c": {
+     "n": 32,
+     "cls": 56.68483828205918,
+     "road_failures": 9,
+     "at_fault_cases": 0,
+     "no_progress": 9
+    }
+   },
+   "density": {
+    "h": {
+     "n": 57,
+     "cls": 59.73813864269984,
+     "road_failures": 15,
+     "at_fault_cases": 0,
+     "no_progress": 3
+    },
+    "l": {
+     "n": 72,
+     "cls": 61.840182740311754,
+     "road_failures": 21,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "m": {
+     "n": 72,
+     "cls": 62.85929181792702,
+     "road_failures": 12,
+     "at_fault_cases": 0,
+     "no_progress": 9
+    },
+    "other": {
+     "n": 43,
+     "cls": 22.621914227195006,
+     "road_failures": 1,
+     "at_fault_cases": 2,
+     "no_progress": 19
+    }
+   },
+   "goal": {
+    "l": {
+     "n": 66,
+     "cls": 40.93255854896584,
+     "road_failures": 30,
+     "at_fault_cases": 0,
+     "no_progress": 9
+    },
+    "other": {
+     "n": 43,
+     "cls": 22.621914227195006,
+     "road_failures": 1,
+     "at_fault_cases": 2,
+     "no_progress": 19
+    },
+    "r": {
+     "n": 60,
+     "cls": 67.65955489212428,
+     "road_failures": 12,
+     "at_fault_cases": 0,
+     "no_progress": 0
+    },
+    "s": {
+     "n": 75,
+     "cls": 74.96418550757176,
+     "road_failures": 6,
+     "at_fault_cases": 0,
+     "no_progress": 3
+    }
+   },
+   "agents": {
+    "a": {
+     "n": 67,
+     "cls": 61.609270541076015,
+     "road_failures": 16,
+     "at_fault_cases": 0,
+     "no_progress": 4
+    },
+    "c": {
+     "n": 67,
+     "cls": 61.609038294690386,
+     "road_failures": 16,
+     "at_fault_cases": 0,
+     "no_progress": 4
+    },
+    "m": {
+     "n": 67,
+     "cls": 61.609095206428876,
+     "road_failures": 16,
+     "at_fault_cases": 0,
+     "no_progress": 4
+    },
+    "other": {
+     "n": 43,
+     "cls": 22.621914227195006,
+     "road_failures": 1,
+     "at_fault_cases": 2,
+     "no_progress": 19
+    }
+   }
+  }
+ },
+ "verdict": {
+  "val14_improves": true,
+  "val14_no_more_at_fault": true,
+  "interplan_holdout_passes": true
+ }
+}
