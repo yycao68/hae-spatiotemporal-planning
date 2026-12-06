@@ -23,15 +23,12 @@ import numpy as np
 from nuplan.planning.simulation.planner.abstract_planner import PlannerInitialization, PlannerInput
 from nuplan.planning.simulation.trajectory.abstract_trajectory import AbstractTrajectory
 from nuplan.planning.simulation.trajectory.trajectory_sampling import TrajectorySampling
-from tuplan_garage.planning.simulation.planner.pdm_planner.observation.pdm_observation_utils import get_drivable_area_map
 from tuplan_garage.planning.simulation.planner.pdm_planner.pdm_closed_planner import PDMClosedPlanner
 from tuplan_garage.planning.simulation.planner.pdm_planner.proposal.batch_idm_policy import BatchIDMPolicy
 from tuplan_garage.planning.simulation.planner.pdm_planner.utils.pdm_array_representation import ego_states_to_state_array
 from tuplan_garage.planning.simulation.planner.pdm_planner.utils.pdm_enums import StateIndex, WeightedMetricIndex
 
 from .hae_nuplan_planner import HAENuPlanPlanner
-
-TIE = 1e-6
 
 
 def trajectory_state_array(ego, trajectory, sampling: TrajectorySampling) -> np.ndarray:
@@ -53,18 +50,39 @@ def trajectory_state_array(ego, trajectory, sampling: TrajectorySampling) -> np.
     return out
 
 
+def _rank(hard: np.ndarray, ttc: np.ndarray, index: int):
+    return round(float(hard[index]), 6), round(float(ttc[index]), 6)
+
+
 def prefer_hae(hard: np.ndarray, ttc: np.ndarray, pdm_best: int, hae: int) -> bool:
     """Whether HAE-Sync's proposal removes a problem of PDM-Closed's best: strictly higher (hard product, TTC)."""
-    a = (round(float(hard[hae]), 6), round(float(ttc[hae]), 6))
-    b = (round(float(hard[pdm_best]), 6), round(float(ttc[pdm_best]), 6))
-    return a > b
+    return _rank(hard, ttc, hae) > _rank(hard, ttc, pdm_best)
+
+
+def hae_switch(hard: np.ndarray, ttc: np.ndarray, pdm_best: int, hae: int, streak: int, following: bool,
+               persistence: int = 1, commit: bool = False):
+    """(use HAE-Sync's trajectory, new streak). Persistence: strictly better on this many consecutive cycles before
+    the first switch; commit: once followed, HAE-Sync's trajectory is kept while it ranks at least as high.
+    The defaults are `prefer_hae` cycle by cycle."""
+    a, b = _rank(hard, ttc, hae), _rank(hard, ttc, pdm_best)
+    if commit and following:
+        use = a >= b
+        return use, (streak if use else 0)
+    streak = streak + 1 if a > b else 0
+    return streak >= persistence, streak
 
 
 class HybridPDMHAEPlanner(PDMClosedPlanner):
     def __init__(self, trajectory_sampling: TrajectorySampling, proposal_sampling: TrajectorySampling,
                  idm_policies: BatchIDMPolicy, lateral_offsets: Optional[List[float]], map_radius: float,
-                 hae: Optional[Dict[str, Any]] = None):
+                 hae: Optional[Dict[str, Any]] = None, hae_persistence: int = 1, hae_commit: bool = False):
         super().__init__(trajectory_sampling, proposal_sampling, idm_policies, lateral_offsets, map_radius)
+        if isinstance(hae_persistence, bool) or not isinstance(hae_persistence, int) or hae_persistence < 1:
+            raise ValueError('hae_persistence must be an integer >= 1')
+        if not isinstance(hae_commit, bool):
+            raise ValueError('hae_commit must be boolean')
+        self._persistence, self._commit = hae_persistence, hae_commit
+        self._streak, self._following = 0, False
         self._hae_config = dict(hae or {})
         self._hae = HAENuPlanPlanner(**self._hae_config)
         self.stats: Dict[str, Any] = {}
@@ -75,6 +93,7 @@ class HybridPDMHAEPlanner(PDMClosedPlanner):
     def initialize(self, initialization: PlannerInitialization) -> None:
         super().initialize(initialization)
         self._hae.initialize(initialization)
+        self._streak, self._following = 0, False
         self.stats = dict(cycles=0, hae_chosen=0, hae_errors=0, emergency_brakes=0, ms=[], hae_times=[])
 
     def compute_planner_trajectory(self, current_input: PlannerInput) -> AbstractTrajectory:
@@ -109,10 +128,15 @@ class HybridPDMHAEPlanner(PDMClosedPlanner):
         if len(proposals) > n_pdm:
             hard = self._scorer._multi_metrics.prod(axis=0)
             ttc = self._scorer._weighted_metrics[WeightedMetricIndex.TTC]
-            if prefer_hae(hard, ttc, pdm_best, n_pdm):
+            use, self._streak = hae_switch(hard, ttc, pdm_best, n_pdm, self._streak, self._following,
+                                           self._persistence, self._commit)
+            self._following = use
+            if use:
                 self.stats['hae_chosen'] += 1
                 self.stats['hae_times'].append(round(float(ego_state.time_point.time_s), 2))
                 return self._hae_trajectory
+        else:
+            self._streak, self._following = 0, False
         # PDM-Closed's choice, with its emergency brake judged on that proposal
         chosen = np.full_like(scores, -np.inf)
         chosen[pdm_best] = scores[pdm_best]

@@ -32,6 +32,9 @@ hybrid_pdm_hae_planner:
   lateral_offsets: [-1.0, 1.0] # Signed offsets from centerline (or null) [m]
   map_radius: 50 # Radius to consider around ego [m]
 
+  hae_persistence: 1   # HAE-Sync's trajectory must rank strictly higher on this many consecutive cycles before the first switch
+  hae_commit: false    # once followed, HAE-Sync's trajectory is kept while it ranks at least as high as PDM-Closed's best
+
   hae:
     variant: hae
     map_radius: 50.0

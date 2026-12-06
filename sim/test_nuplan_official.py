@@ -2338,6 +2338,26 @@ class HybridPlanner(unittest.TestCase):
         self.assertTrue(prefer_hae(hard, ttc, pdm_best=2, hae=3))           # PDM's best has a TTC infraction
         self.assertFalse(prefer_hae(np.array([1., .5]), np.array([1., 1.]), pdm_best=0, hae=1))
 
+    def test_switch_rule_defaults_to_prefer_hae_and_damps_with_persistence_and_commit(self):
+        from nuplan_official.hybrid_planner import hae_switch, prefer_hae
+        better = (np.array([1., 0., 1.]), np.array([1., 1., 1.]))            # proposal 1 (PDM best) fails a multiplier
+        equal = (np.array([1., 1., 1.]), np.array([1., 1., 1.]))
+        worse = (np.array([1., 1., 0.]), np.array([1., 1., 1.]))
+        for hard, ttc in (better, equal, worse):
+            use, streak = hae_switch(hard, ttc, 1, 2, 0, False)
+            self.assertEqual(use, prefer_hae(hard, ttc, 1, 2))
+        use, streak = hae_switch(*better, 1, 2, 0, False, persistence=2)     # first strictly better cycle: not yet
+        self.assertEqual((use, streak), (False, 1))
+        use, streak = hae_switch(*better, 1, 2, streak, False, persistence=2)
+        self.assertEqual((use, streak), (True, 2))
+        use, streak = hae_switch(*equal, 1, 2, streak, False, persistence=2)  # not better: the streak restarts
+        self.assertEqual((use, streak), (False, 0))
+        # without commit a followed HAE-Sync trajectory drops out as soon as it is merely equal; with commit it stays
+        self.assertFalse(hae_switch(*equal, 1, 2, 2, True, persistence=2)[0])
+        self.assertTrue(hae_switch(*equal, 1, 2, 2, True, persistence=2, commit=True)[0])
+        self.assertFalse(hae_switch(*worse, 1, 2, 2, True, persistence=2, commit=True)[0])   # released when worse
+        self.assertEqual(hae_switch(*worse, 1, 2, 2, True, persistence=2, commit=True)[1], 0)
+
     def test_trajectory_state_array_matches_direct_sampling(self):
         from nuplan.common.actor_state.state_representation import TimePoint
         from nuplan.planning.simulation.trajectory.trajectory_sampling import TrajectorySampling
