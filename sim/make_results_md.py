@@ -649,6 +649,34 @@ def val14_final(out):
                f"({r['no_hae']['no_progress']} against {r['hae']['no_progress']} and {r['async']['no_progress']}).\n")
 
 
+def scored_final(out):
+    """The pre-registered single test of candidate scoring (`run_scored_final.sh`); skipped until its result exists."""
+    d = load_optional("nuplan_official", "scored_final.json")
+    if d is None:
+        return
+    pairs, verdict = d["pairs"], d["verdict"]
+    out.append("### Candidate scoring (`scored_hae_planner`), pre-registered single test\n")
+    out.append(f"Source: `scored_final.json` (revision `{d['source']['revision'][:7]}`), built by "
+               "`sim/nuplan_official/run_scored_final.sh`: the frozen setting (version 3) against tuned HAE-Sync, both run on "
+               "the same commit and machine with the devkit LQR tracker. Criteria fixed before the run (docs/nuplan.md): on "
+               "Val14 (the twelfth look) an improvement only if the interval's lower end is above zero in both modes and "
+               "at-fault cases do not increase; on interPlan the hold-out adoption rule (no new road failure, no new at-fault "
+               "case, mean score not lower). Development bases are shown for reference only.\n")
+    rows = []
+    for key, label in (("val14_nr", "Val14, NR"), ("val14_r", "Val14, R"), ("interplan_holdout", "interPlan hold-out bases"),
+                       ("interplan_dev", "interPlan development bases (reference)")):
+        q = pairs[key]
+        rows.append([label, q["n"], ci(q["delta_cls"], q["ci95"]), arrow(*q["road_failures"]) + f" (+{q['new_road']})",
+                     arrow(*q["at_fault_cases"]) + f" (+{q['new_at_fault']})", arrow(*q["no_progress"])])
+    out.append(table(["Comparison", "n", "CLS change (95 % interval)", "Road failures (new)", "At-fault scenarios (new)",
+                      "No-progress"], rows, ["---", "---:", "---:", "---:", "---:", "---:"]) + "\n")
+    val14 = ("improves HAE-Sync on Val14" if verdict["val14_improves"] and verdict["val14_no_more_at_fault"]
+             else "no established improvement on Val14")
+    hold = "passes" if verdict["interplan_holdout_passes"] else "does not pass"
+    out.append(f"Verdict by the pre-registered criteria: {val14}; the interPlan hold-out rule {hold}. "
+               "`scored_hae_planner` stays an opt-in configuration either way.\n")
+
+
 def option_rows(out, heading, text, studies, labels):
     """One table per option group: CLS change per pooled view, with new road / at-fault / no-progress counts."""
     out.append(f"### {heading}\n")
@@ -862,7 +890,7 @@ def main():
     note = ("Sections 1-5 and 11 (designed scenarios, replay protocols, development studies) are in "
             "[docs/results_archive.md](docs/results_archive.md) under the same numbers.\n")
     out.insert(1, note)
-    for section in (official, interplan, experiments, cpp, val14, val14_cutin, val14_final):
+    for section in (official, interplan, experiments, cpp, val14, val14_cutin, val14_final, scored_final):
         section(out)
     archive = ["# Results archive\n",
                "Sections 1-5 and 11 of the detailed results, kept under their original numbers; the headline tables "
