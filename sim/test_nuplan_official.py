@@ -2329,6 +2329,50 @@ class StitchBlend(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_DEVKIT, "needs the nuPlan devkit and tuplan_garage")
+class HybridPlanner(unittest.TestCase):
+    def test_hae_replaces_pdm_only_when_it_removes_a_problem(self):
+        from nuplan_official.hybrid_planner import prefer_hae
+        hard, ttc = np.array([1., 0., 1., 1.]), np.array([1., 1., 0., 1.])
+        self.assertFalse(prefer_hae(hard, ttc, pdm_best=0, hae=3))          # equal: PDM-Closed keeps it
+        self.assertTrue(prefer_hae(hard, ttc, pdm_best=1, hae=3))           # PDM's best fails a multiplier
+        self.assertTrue(prefer_hae(hard, ttc, pdm_best=2, hae=3))           # PDM's best has a TTC infraction
+        self.assertFalse(prefer_hae(np.array([1., .5]), np.array([1., 1.]), pdm_best=0, hae=1))
+
+    def test_trajectory_state_array_matches_direct_sampling(self):
+        from nuplan.common.actor_state.state_representation import TimePoint
+        from nuplan.planning.simulation.trajectory.trajectory_sampling import TrajectorySampling
+        from tuplan_garage.planning.simulation.planner.pdm_planner.utils.pdm_array_representation import ego_states_to_state_array
+        from nuplan_official.hybrid_planner import trajectory_state_array
+        p = wrapper.HAENuPlanPlanner()
+        p._model = TripleIntegrator(N=40, dt=wrapper.DT_PLAN)
+        p._ref = nr.RefLine(np.array([[0., 0.], [400., 0.]]), 0., 0.)
+        p._kappa = np.zeros(len(p._ref.s))
+        p._sgn = 1.0
+        t = wrapper.DT_PLAN * np.arange(1, 41)
+        lon = np.column_stack([10. * t, np.full(40, 10.), np.zeros(40)])
+        shape = np.clip(t / 4., 0., 1.)
+        lat = np.column_stack([3. * (3 * shape**2 - 2 * shape**3), 3. * 6 * shape * (1 - shape) / 4. * (t < 4.), np.zeros(40)])
+        start = ego(v=10.)
+        trajectory = p._to_trajectory(start, lon, lat)
+        sampling = TrajectorySampling(num_poses=80, interval_length=0.1)
+        fast = trajectory_state_array(start, trajectory, sampling)
+        end = trajectory.end_time.time_us
+        direct = ego_states_to_state_array([start] + [trajectory.get_state_at_time(TimePoint(min(start.time_point.time_us + k * 100000, end)))
+                                                      for k in range(1, 81)])
+        self.assertEqual(fast.shape, (81, direct.shape[1]))
+        np.testing.assert_allclose(fast, direct, atol=1e-6)
+
+    def test_config_holds_the_hae_planner_settings(self):
+        import yaml
+        config = Path(wrapper.__file__).parent / 'config/simulation/planner'
+        tuned = yaml.safe_load((config / 'hae_planner.yaml').read_text())['hae_planner']
+        hybrid = yaml.safe_load((config / 'hybrid_pdm_hae_planner.yaml').read_text())['hybrid_pdm_hae_planner']
+        self.assertEqual(hybrid['hae'], {k: v for k, v in tuned.items() if not k.startswith('_')})
+        self.assertEqual(hybrid['_target_'], 'nuplan_official.hybrid_planner.HybridPDMHAEPlanner')
+        self.assertEqual(hybrid['lateral_offsets'], [-1.0, 1.0])            # PDM-Closed's own settings, unchanged
+
+
+@unittest.skipUnless(HAVE_DEVKIT, "needs the nuPlan devkit and tuplan_garage")
 class GapBreakdown(unittest.TestCase):
     def frame(self, override=None):
         import pandas as pd

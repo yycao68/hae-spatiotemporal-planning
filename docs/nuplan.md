@@ -366,6 +366,22 @@ SPLIT=proposal_train PROPOSAL_TRAIN_DBS=<dbs> sim/nuplan_official/run_official.s
 paired with the same command without the override (and `scored_hae_planner` with
 `planner.scored_hae_planner.stitch_blend=0.5` for the combination), compared with `val14_paired --pair`.
 
+## Hybrid: PDM-Closed with HAE-Sync (`hybrid_pdm_hae_planner`, opt-in, under development)
+
+On the 434 Val14-disjoint mini scenarios, the better of candidate-scoring HAE-Sync and PDM-Closed per scenario would
+score 96.1 / 95.7 against PDM-Closed's 94.2 / 93.5: HAE-Sync wins 37 / 28 scenarios by more than 5 points (several
+where PDM-Closed collides), PDM-Closed 92 / 73 (road compliance and comfort). `nuplan_official/hybrid_planner.py`
+approximates that choice cycle by cycle: tuned HAE-Sync runs in full every cycle, its trajectory joins PDM-Closed's 15
+proposals in PDM-Closed's scorer, PDM-Closed's best proposal is executed as PDM-Closed executes it (with its emergency
+brake) unless HAE-Sync's trajectory ranks strictly higher on (hard multipliers, TTC), in which case HAE-Sync's
+trajectory is executed. The config keeps tuPlan Garage's PDM-Closed settings and nests the `hae_planner` settings under
+`hae`. A 6-scenario smoke test: one scenario PDM-Closed fails (0) scored 83, the others equal PDM-Closed; cycle
+51-86 ms median, up to 172 ms p99. Development runs on mini are in progress.
+
+```bash
+sim/nuplan_official/run_official.sh hybrid_pdm_hae_planner closed_loop_nonreactive_agents <name> worker=ray_distributed
+```
+
 ## Opt-in experiments
 
 The experiments below are off in the `*_baseline` configs; the first group of
