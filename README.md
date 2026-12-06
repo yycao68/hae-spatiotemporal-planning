@@ -44,7 +44,7 @@ Headline tables: **[RESULTS.md](RESULTS.md)**; earlier and development tables: [
 | Cut-in grid (1,632 cells) | HAE-sync and SSC solve all 1,376 avoidable cells; SSC comes to a full stop in 97 cells where HAE-sync does not (4 the other way). |
 | nuPlan replay (1,050 windows, 64 mini logs, custom protocol) | At-fault windows, main setting: HAE-sync 5, HAE-async 4, SSC 7, coupled without HAE 9, devkit IDM 8. Intervals overlap: no safety ranking. HAE-sync has more margin violations, concentrated in lane-change windows. |
 | Official nuPlan simulation (435 mini scenarios, Val14 types) | CLS-NR / CLS-R: PDM-Closed 0.942 / 0.935, HAE-async 0.841 / 0.850, HAE-sync 0.838 / 0.845, SSC 0.830 / 0.831, devkit IDM 0.794 / 0.805. HAE-sync is ahead of IDM, level with the coupled planner without HAE, and about 0.1 behind PDM-Closed (mostly comfort and drivable area in turns). |
-| interPlan (80 interactive scenarios) | HAE-sync 34.6, SSC 33.2; published scores PDM-Closed 42, IDM 31 (not paired). |
+| interPlan (335 scenarios; 80 in the interplan10 subset) | Tuned HAE-sync 51.8 (80: 35.8), SSC 42.6 (34.2), IDM 47.0 (31.4), PDM-Closed 69.6 (41.5), same protocol. HAE-sync has 2 at-fault scenarios against 7 but 54 road failures against 12; the 40 static-obstacle scenarios score 0. |
 | C++ implementation ([sim/latency](sim/latency/README.md)) | HAE-async in C++ (primary loop and escape ladder, backstop on Clarabel) agrees with Python on all 12,000 recorded cycles and, in closed loop on all 1,050 replay windows, gives the same collisions and faults; primary loop 1.25 ms per cycle at the median, 16.6 ms p99, 43 ms max on one laptop core (Python 7.4 / 36 / 90 ms); an opt-in iteration budget bounds the cycle. No embedded timing yet. |
 
 The 435-scenario scores above are on the Val14 scenario **types** taken from the mini logs. The full Val14 split
@@ -173,8 +173,8 @@ and `profile_latency.py` exercise the earlier per-axis planners and are kept for
   line, turns skipped, idealized perception). The adapted devkit SimplePlanner and IDMPlanner use the same
   windows but are not official challenge scores.
 - **Official nuPlan results** in RESULTS.md use the Val14 scenario types of the mini logs; the full Val14 runs are in
-  [docs/nuplan.md](docs/nuplan.md#val14) and are not an independent test of the tuned profile. The interPlan comparison
-  with same-protocol baselines is not yet run here.
+  [docs/nuplan.md](docs/nuplan.md#val14) and are not an independent test of the tuned profile. The interPlan comparison is in
+  RESULTS.md section 7 (same-protocol baselines, development and hold-out bases).
 - **SSC** is a reimplementation of the planner's core, not the authors' full system.
 - **Timing** is measured on a laptop (Python, and C++ on one core); no embedded board has been measured. The
   primary loop's 500-iteration cap bounds one QP solve, not a cycle; the opt-in per-cycle iteration budget

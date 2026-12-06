@@ -134,39 +134,28 @@ extra agents and changed goals so that lane changes, nudging and overtaking are 
 `summarize.py` is specific to the 435-scenario mini cohort; read interPlan scores from each run's aggregator
 parquet or in nuBoard.
 
-### Tuned rerun and the development / hold-out split (pre-registered 2026-12-05)
+### Tuned runs and the development / hold-out split (pre-registered 2026-12-05)
 
-The full interPlan run in [RESULTS.md, section 7](../RESULTS.md) (`interplan_full.json`) used the untuned
-settings. The tuned configurations (the defaults of `hae_planner`, `async_hae_planner`, `no_hae_planner`) were
-chosen on mini, Singapore and Val14, never on interPlan, so one run of them on all 335 scenarios is a held-out
-test. It is run once and reported whatever the outcome:
+The tuned configurations (the defaults of `hae_planner`, `async_hae_planner`, `no_hae_planner`) were chosen on mini,
+Singapore and Val14, never on interPlan, so one run of them on all 335 scenarios is a held-out test. It is run once
+and reported whatever the outcome ([RESULTS.md, section 7](../RESULTS.md)):
 
 ```bash
-SCENARIOS=benchmark_scenarios PREFIX=ip_tuned_ PLANNERS="hae_planner async_hae_planner no_hae_planner" \
-  sim/nuplan_official/run_interplan_matrix.sh
-# ROOT: the archived untuned run (exp/ip_<arm>); NEW: $NUPLAN_EXP_ROOT
-cd sim && ~/nuplan-env/bin/python -m nuplan_official.val14_paired --out nuplan_official/interplan_tuned.json --breakdown \
-  --arm "HAE-Sync untuned=$ROOT/exp/ip_hae" --arm "HAE-Sync tuned=$NEW/exp/ip_tuned_hae_planner" \
-  --arm "HAE-Async tuned=$NEW/exp/ip_tuned_async_hae_planner" --arm "No HAE tuned=$NEW/exp/ip_tuned_no_hae_planner" \
-  --pair "HAE-Sync tuned - untuned=$ROOT/exp/ip_hae:$NEW/exp/ip_tuned_hae_planner" \
-  --pair "HAE-Async tuned - untuned=$ROOT/exp/ip_async_hae:$NEW/exp/ip_tuned_async_hae_planner" \
-  --pair "No HAE tuned - untuned=$ROOT/exp/ip_no_hae:$NEW/exp/ip_tuned_no_hae_planner" \
-  --pair "HAE-Sync tuned - PDM-Closed=$ROOT/exp/ip_pdm_closed:$NEW/exp/ip_tuned_hae_planner" \
-  --pair "HAE-Sync tuned - SSC=$ROOT/exp/ip_ssc:$NEW/exp/ip_tuned_hae_planner" \
-  --pair "HAE-Sync tuned - IDM=$ROOT/exp/ip_idm:$NEW/exp/ip_tuned_hae_planner" \
-  --pair "HAE-Sync tuned - No HAE tuned=$NEW/exp/ip_tuned_no_hae_planner:$NEW/exp/ip_tuned_hae_planner"
+SCENARIOS=benchmark_scenarios PREFIX=ip_ sim/nuplan_official/run_interplan_matrix.sh   # six default arms
+# the archived runs: <root>/<cohort>/exp/ip_<arm> with <root>/<cohort>/summary.json (hae, hae_bypass, async_hae,
+# no_hae, ssc, ssc_bypass, idm, pdm_closed for interplan10 and benchmark_scenarios)
+cd sim && ~/nuplan-env/bin/python -m nuplan_official.interplan_tuned --root <root> --out nuplan_official/interplan_tuned.json
 ```
 
-PDM-Closed, IDM and SSC are not rerun: their configurations did not change. Repeat the analysis with
-`--bases nuplan_official/interplan_dev_bases.txt` and with `--bases nuplan_official/interplan_holdout_bases.txt` for
-the two halves.
+`interplan_tuned.json` holds every arm and the paired differences for both cohorts and, for the 335 scenarios, the same
+tables on the development and on the hold-out bases. Single arms can also be compared with
+`val14_paired --bases nuplan_official/interplan_dev_bases.txt` (or `interplan_holdout_bases.txt`) and `--breakdown`.
 
 Any change made to improve interPlan is developed only on the 10 development bases (244 scenarios,
-`interplan_dev_bases.txt`; these were already used by the four-corner selector pilots) and confirmed once on the 4
-hold-out bases (91 scenarios, `interplan_holdout_bases.txt`). It is adopted only if, on the hold-out bases, it adds no
-drivable-area failure and no at-fault case and does not lower the mean score; the hold-out result is reported either
-way. The untuned HAE-Sync had no drivable-area failure on the hold-out bases (score 56.5), so the hold-out test mainly
-guards against regressions.
+`interplan_dev_bases.txt`) and confirmed once on the 4 hold-out bases (91 scenarios, `interplan_holdout_bases.txt`).
+It is adopted only if, on the hold-out bases, it adds no drivable-area failure and no at-fault case and does not lower
+the mean score; the hold-out result is reported either way. The tuned HAE-Sync has no drivable-area failure and no
+at-fault case on the hold-out bases (score 57.2), so the hold-out test mainly guards against regressions.
 
 ## Val14
 
@@ -187,7 +176,7 @@ configs below); add `scenario_filter.limit_total_scenarios=10` for a quick check
 
 The complete tables (metric means, paired intervals, per-planner counts) are generated into
 [RESULTS.md, section 10](../RESULTS.md#10-full-val14-1118-scenarios); the development studies behind the settings
-are in [section 11 of the archive](results_archive.md#11-development-studies-behind-the-val14-profile-mini-singapore-interplan).
+are in [section 11 of the archive](results_archive.md#11-development-studies-behind-the-val14-profile-mini-and-singapore).
 
 With the untuned settings, PDM-Closed leads HAE-Sync by 18.90 / 18.15 points (paired log-bootstrap 95 % intervals
 [16.59, 21.34] and [16.00, 20.35]); HAE-Async minus HAE-Sync is -0.15 [-0.89, 0.61] / -0.10 [-0.95, 0.72]. Road
@@ -246,7 +235,7 @@ output directory for every run.
 | Reset the next replan after a corner warning | `corner_trial_planner` | `python -m nuplan_official.corner_reset_trial --cohort <...> --root <dir> --workers 9` |
 | Release positive drive at braking onset | `AEB_TRACKER=1` for `run_official.sh` (our planners only); `DecoupledBaseline(model, release_on_detection=True)` | `python -m nuplan_official.onset_trial --source-root <matrix> --root <dir>` |
 | Hard first-step braking in a confirmed AEB QP | `planner.hae_planner.sharp_aeb=true`; `CoupledSingleStageHAE(model, sharp_aeb=True)` | `python -m nuplan_official.onset_trial --compare-sharp ...`, `python -m nuplan_official.aeb_distance_audit ...` |
-| Static-obstacle bypass | `planner.hae_planner.static_bypass=true` (also `ssc_planner`) | `run_interplan.sh` with the override |
+| Static-obstacle bypass | `planner.hae_planner.static_bypass=true` (also `ssc_planner`); refinements `bypass_oncoming` (oncoming lane next to the route is permitted), `bypass_standstill` (steeper departure and recovery from standstill), `bypass_dwell` (seconds; a long-stopped vehicle counts as a blocker) | `run_interplan.sh` with the override; development results in section 7 of RESULTS.md and the hold-out rule above |
 | Own-lane lateral target moved away from a close drivable-area edge | `lateral_shift`, `shift_tracking` | `run_official.sh` with the override (in the tuned profile) |
 | Lane-clearance checks widened by the body's lateral extent from the heading error | `heading_extent` (`shift_heading` for the shift target) | same (`heading_extent` is in the tuned profile) |
 | Speed and acceleration cap in and before turns (curvature >= 0.03 1/m) | `turn_limit`, `curve_a_lat` | same (`turn_limit` is in the tuned profile) |

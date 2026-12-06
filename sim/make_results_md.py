@@ -80,9 +80,7 @@ ADVERSARIAL = [  # adversarial.py stdout, same run as the archived tables (timin
     ("G2: blocker revealed at 0.4 s, outside the safe set", "20.2 m, outside", "0.9", "0.80", "L4", "no (5.53 m)", "no (5.53 m)"),
 ]
 REACH = dict(v0=16.7, nominal=25.45, worst=28.27, gstar=34.77)   # reachability.py
-INTERPLAN = dict(rev="interplan-2026-11-30", hae_off=34.63, hae_on=35.82, ssc_off=33.15, ssc_on=33.73,
-                 published=[("PDM-Closed", 42), ("IDM", 31), ("IDM + MOBIL", 31), ("DTPP", 25), ("PDM-Open", 25),
-                            ("GameFormer", 11), ("GC-PGP", 10), ("Urban Driver, open-loop reimpl.", 4)])
+
 
 
 def synthetic(out):
@@ -319,32 +317,42 @@ def official(out):
 
 
 def interplan(out):
-    i = INTERPLAN
-    out.append("## 7. interPlan benchmark (80 scenarios, `interplan10`)\n")
-    out.append(f"Runs at `{i['rev']}` on the nuPlan test databases (`sim/nuplan_official/run_interplan.sh`), scores out of 100. "
-               "The published baselines come from the interPlan authors' runs, not from this repository, so the comparison "
-               "is not paired. Same-protocol PDM-Closed and IDM runs (`run_interplan_matrix.sh`) are pending.\n")
-    out.append(table(["Planner", "Score", "With experimental static bypass"],
-                     [["HAE-sync", i["hae_off"], i["hae_on"]], ["SSC (reimpl.)", i["ssc_off"], i["ssc_on"]]]
-                     + [[n + " (published)", v, "-"] for n, v in i["published"]]) + "\n")
-    out.append("The bypass changed one parked-vehicle case for HAE-sync (0 to 95.6) and introduced no new at-fault or "
-               "drivable-area failures; it stays off by default.\n")
-    full = load("nuplan_official", "interplan_full.json")
-    out.append("### Full interPlan benchmark (335 scenarios)\n")
-    out.append(f"Source: `interplan_full.json`, built by `sim/nuplan_official/interplan_full.py` from the verified overnight run "
-               f"at `{full['revision'][:7]}` (summary.json and the official aggregator tables). {full['design']} Counts are scenarios "
-               "that fail drivable-area compliance, have an at-fault collision or fail `ego_is_making_progress`.\n")
-    rows = [[a["label"], f"{a['cls']:.1f}", a["road_failures"], a["at_fault_cases"], a["no_progress"], f"{a['progress']:.3f}"]
-            for a in full["arms"].values()]
-    out.append(table(["Planner", "Score", "Road failures", "At-fault cases", "No progress", "Mean route progress"], rows,
-                     ["---"] + ["---:"] * 5) + "\n")
-    rows = [[" minus ".join(full["arms"][x]["label"] for x in k.split(" minus ")), f"{v['delta_cls']:+.2f} [{v['ci95'][0]:+.2f}, {v['ci95'][1]:+.2f}]",
-             v["changed"]] for k, v in full["pairs"].items()]
+    d = load("nuplan_official", "interplan_tuned.json")
+    big, small = d["cohorts"]["benchmark_scenarios"], d["cohorts"]["interplan10"]
+    out.append("## 7. interPlan benchmark (80 and 335 scenarios)\n")
+    out.append("Source: `interplan_tuned.json`, built by `sim/nuplan_official/interplan_tuned.py` from verified runs "
+               f"(`run_interplan.sh`, source revision `{big['revision'][:7]}`, nuPlan test databases). {d['design']} "
+               "Counts are scenarios that fail drivable-area compliance, have an at-fault collision or fail "
+               "`ego_is_making_progress`.\n")
+
+    def arms_table(block, header):
+        rows = [[a["label"], f"{a['cls']:.1f}", a["road_failures"], a["at_fault_cases"], a["no_progress"], f"{a['progress']:.3f}"]
+                for a in block["arms"].values()]
+        out.append(header)
+        out.append(table(["Planner", "Score", "Road failures", "At-fault cases", "No progress", "Mean route progress"], rows,
+                         ["---"] + ["---:"] * 5) + "\n")
+
+    arms_table(big, "### Full benchmark (335 scenarios)\n")
+    rows = [[" minus ".join(big["arms"][x]["label"] for x in k.split(" minus ")),
+             f"{v['delta_cls']:+.2f} [{v['ci95'][0]:+.2f}, {v['ci95'][1]:+.2f}]", v["changed"]] for k, v in big["pairs"].items()]
     out.append(table(["Paired difference", "Score change (95 % interval)", "Scenarios changed"], rows,
                      ["---", "---:", "---:"]) + "\n")
-    out.append("HAE-sync has fewer at-fault scenarios than PDM-Closed (2 against 7) but far more drivable-area failures "
-               "(121 against 12); the score gap is mainly road compliance. These are the untuned settings, not the tuned "
-               "profile, and the tuned profile has not been run on interPlan.\n")
+    out.append("### Development and hold-out bases (335 scenarios)\n")
+    out.append("The 14 base scenarios are split as pre-registered in `docs/nuplan.md`: 10 development bases (244 scenarios, "
+               "`interplan_dev_bases.txt`) and 4 hold-out bases (91 scenarios, `interplan_holdout_bases.txt`). Changes made to "
+               "improve interPlan are developed on the first and confirmed once on the second.\n")
+    for key, title in (("development", "Development bases"), ("holdout", "Hold-out bases")):
+        arms_table(big[key], f"**{title}**\n")
+    arms_table(small, "### interplan10 (80 scenarios)\n")
+    out.append("The published scores of the interPlan paper (PDM-Closed 42, IDM 31, IDM + MOBIL 31, DTPP 25, PDM-Open 25, "
+               "GameFormer 11, GC-PGP 10, Urban Driver 4) come from the authors' runs; PDM-Closed and IDM above are same-protocol "
+               "reruns.\n")
+    hae, pdm = big["arms"]["hae"], big["arms"]["pdm_closed"]
+    out.append(f"HAE-sync has fewer at-fault scenarios than PDM-Closed ({hae['at_fault_cases']} against {pdm['at_fault_cases']}) "
+               f"but more drivable-area failures ({hae['road_failures']} against {pdm['road_failures']}); the largest remaining "
+               "loss is the 40 static-obstacle scenarios (construction zone, crashed cars, parked vehicles), which score "
+               "0 because the ego never passes the obstacle (`ego_sorts_stopped_vehicle`). `static_bypass` changes the "
+               "335-scenario score by +0.1 points and stays off by default.\n")
 
 
 def experiments(out):
@@ -365,7 +373,7 @@ def experiments(out):
         ["Very hard first-step braking in a confirmed AEB QP", "`sharp_aeb`",
          "Shorter distance travelled in matched onsets, but one new at-fault collision and road departure in both modes "
          "and lower CLS on the selected cohort."],
-        ["Static-obstacle bypass", "`static_bypass`", "Section 7: one interPlan case solved, no new failures."],
+        ["Static-obstacle bypass", "`static_bypass`", "Section 7: +0.1 points on the 335 interPlan scenarios (HAE-sync) and no new failures; most static obstacles stay unsolved."],
     ], ["---"] * 3) + "\n")
 
 
@@ -635,7 +643,7 @@ MINI_LABELS = {
 
 
 def development(out):
-    out.append("## 11. Development studies behind the Val14 profile (mini, Singapore, interPlan)\n")
+    out.append("## 11. Development studies behind the Val14 profile (mini and Singapore)\n")
     out.append("All of these are development evidence: they chose or rejected the options of section 10 before the Val14 "
                "runs, or screened further options afterwards. Cohorts are disjoint from Val14 unless stated. Each study's "
                "decision is as recorded in its archive; defaults changed only through section 10.\n")
@@ -662,7 +670,7 @@ def development(out):
     sgc = load("nuplan_official", "comfort_singapore_check.json")
     out.append("### Comfort profile on Singapore training drives\n")
     out.append("Source: `comfort_singapore_check.json`. 96 drives from three cohorts of official Singapore training logs "
-               "(none in Val14, mini or interPlan); comfort profile against default HAE-Sync.\n")
+               "(none in Val14 or mini); comfort profile against default HAE-Sync.\n")
     rows = []
     for mode, label in (("nr", "NR"), ("r", "R")):
         for cohort in ("new", "prop", "rel", "pooled"):
@@ -690,24 +698,6 @@ def development(out):
                          "-" if c is None else f"{len(c['road_rescues'])} / {len(c['new_road'])} / {len(c['new_fault_cases'])}"])
     out.append(table(["Mode", "Arm", "CLS", "Change (95 % interval)", "Road failures", "At-fault cases", "Mean progress",
                       "Comfort rate", "Road rescues / new road / new at-fault"], rows,
-                     ["---", "---"] + ["---:"] * 7) + "\n")
-    fl, fr = load("nuplan_official", "footprint_lateral_pilot.json"), load("nuplan_official", "footprint_review_validation.json")
-    out.append("### Four-corner footprint selector on interPlan variants\n")
-    out.append("Sources: `footprint_pilot.json`, `footprint_lateral_pilot.json`, `footprint_review_validation.json`. 20 "
-               "development variants of 10 base scenarios (non-reactive), then 91 variants of four further bases; "
-               "`mixed_speed` also lowers speed, `lateral_only` shifts only. Decision of the review: "
-               f"{fr['decision'].replace('_', ' ')}.\n")
-    rows = []
-    for arm, a in fl["arms"].items():
-        rows.append(["20 development variants", arm, f"{a['score_100']:.2f}", a["road_failures"], a["fault_cases"],
-                     f"{a['progress']:.4f}", a["no_progress"], a["adopted"],
-                     f"{a['callback_replan_ms_p50']:.1f} / {a['callback_replan_ms_p99']:.1f}"])
-    for arm, a in fr["base_disjoint"]["arms"].items():
-        rows.append(["91 variants of four further bases", arm, f"{a['score_100']:.2f}", a["road_failures"], a["fault_cases"],
-                     f"{a['progress']:.4f}", a["no_progress"], a["adopted"],
-                     f"{a['replan_ms_p50']:.1f} / {a['replan_ms_p99']:.1f}"])
-    out.append(table(["Cohort", "Arm", "Score", "Road failures", "At-fault cases", "Mean progress", "No-progress",
-                      "Adopted replans", "Replan p50 / p99 (ms)"], rows,
                      ["---", "---"] + ["---:"] * 7) + "\n")
     out.append("### Singapore proposal, return and release studies\n")
     out.append("Sources: `singapore_proposal_development.json`, `singapore_guarded_followup.json`, "

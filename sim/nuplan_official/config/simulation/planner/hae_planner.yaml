@@ -7,6 +7,9 @@ hae_planner:
   map_radius: 50.0
   sharp_aeb: false
   static_bypass: false
+  bypass_dwell: null   # s; a vehicle stopped this long in the lane counts as a blocker (needs static_bypass)
+  bypass_standstill: false   # steeper departure and shorter run-in below 2.5 m/s, drop a detour after 12 rejected steps (needs static_bypass)
+  bypass_oncoming: false   # the oncoming lane next to the route is permitted for the bypass (needs static_bypass)
   comfort_a_max: 2.2   # nominal QP acceleration bound [m/s^2]; null = 3.0 (nuPlan comfort limit 2.4)
   comfort_j_max: 3.8   # nominal QP longitudinal jerk bound [m/s^3]; null = 5.0 (nuPlan comfort limit 4.13)
   comfort_a_min: -3.8   # nominal QP braking bound [m/s^2]; null = -5.0 (nuPlan comfort limit -4.05)

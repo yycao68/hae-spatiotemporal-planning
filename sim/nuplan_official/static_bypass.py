@@ -15,6 +15,7 @@ MAX_CURVATURE = .16
 BODY_MARGIN = .18
 OBJECT_MARGIN = .30
 MAP_JOIN_TOL = 1e-6
+LAST_FAIL = {}
 
 
 def reference_xy(ref, stations):
@@ -39,7 +40,7 @@ def swept_footprints(path, *, length, width, headings=None):
 
 
 def corridor_offsets(stations, nominal, normal, obstacles, permitted, center_area, length, width, max_offset,
-                     headings=None, *, turn_room=False):
+                     headings=None, *, turn_room=False, slope=.4):
     grid = np.linspace(stations[0], stations[-1], int(np.ceil(stations[-1] - stations[0])) + 1)
     count = len(grid)
     spacing = grid[1] - grid[0]
@@ -57,14 +58,28 @@ def corridor_offsets(stations, nominal, normal, obstacles, permitted, center_are
     corners = np.stack([centers + edge[:, None] for edge in (forward + across, forward - across,
                                                               -forward - across, -forward + across)], axis=2)
     bodies = shapely.polygons(corners)
-    allowed = shapely.covers(permitted, bodies) & shapely.disjoint(obstacles, bodies)
+    covered = shapely.covers(permitted, bodies)
+    free = shapely.disjoint(obstacles, bodies)
+    allowed = covered & free
     if center_area is not None:
-        allowed &= shapely.covers(center_area, shapely.points(centers))
+        inside = shapely.covers(center_area, shapely.points(centers))
+        allowed &= inside
     allowed[[0, -1]] &= indices == 0
     if not np.all(np.any(allowed, axis=1)):
+        row = int(np.argmin(np.any(allowed, axis=1)))
+        LAST_FAIL.clear()
+        def runs(mask):
+            idx = np.flatnonzero(mask)
+            if not len(idx):
+                return []
+            cuts = np.flatnonzero(np.diff(idx) > 1)
+            starts, ends = np.r_[idx[0], idx[cuts + 1]], np.r_[idx[cuts], idx[-1]]
+            return [(round(float(offsets[a]), 1), round(float(offsets[b]), 1)) for a, b in zip(starts, ends)]
+        LAST_FAIL.update(kind='row', ahead=round(float(grid[row] - grid[0]), 1), cover=runs(covered[row]), free=runs(free[row]),
+                         center=runs(inside[row]) if center_area is not None else None)
         return None
     difference = offsets[:, None] - offsets[None, :]
-    transition = np.where(abs(difference) <= .4 * spacing, 12. * difference ** 2, np.inf)
+    transition = np.where(abs(difference) <= slope * spacing, 12. * difference ** 2, np.inf)
     cost = np.where(allowed[0], 0., np.inf)
     parents = []
     for row in allowed[1:]:
@@ -72,6 +87,8 @@ def corridor_offsets(stations, nominal, normal, obstacles, permitted, center_are
         parents.append(choices.argmin(axis=0))
         cost = np.where(row, choices.min(axis=0) + offsets ** 2, np.inf)
     if not np.isfinite(cost[origin]):
+        LAST_FAIL.clear()
+        LAST_FAIL.update(kind='dp')
         return None
     column = origin
     selected = [column]
@@ -95,7 +112,7 @@ def corridor_offsets(stations, nominal, normal, obstacles, permitted, center_are
     third = sparse.diags([-1., 3., -3., 1.], [0, 1, 2, 3], shape=(count - 3, count)) / spacing ** 3
     identity = sparse.eye(count)
     hessian = identity + 10. * (first.T @ first) + 120. * (second.T @ second) + 500. * (third.T @ third)
-    caps = np.r_[np.full(count - 1, .4), np.full(count - 2, MAX_CURVATURE)]
+    caps = np.r_[np.full(count - 1, slope), np.full(count - 2, MAX_CURVATURE)]
     matrices = [identity, first, second]
     floor, ceiling = np.r_[lower, -caps], np.r_[upper, caps]
     if turn_room:
@@ -114,10 +131,17 @@ def corridor_offsets(stations, nominal, normal, obstacles, permitted, center_are
     return CubicSpline(grid, lateral, bc_type='clamped')(stations)
 
 
-def find_bypass(ref, station, blockers, permitted, *, length, width, occupied=(), center_area=None, max_offset=MAX_OFFSET):
+def _no(why, key):
+    if why is not None:
+        why[key] = why.get(key, 0) + 1
+    return None
+
+
+def find_bypass(ref, station, blockers, permitted, *, length, width, occupied=(), center_area=None, max_offset=MAX_OFFSET,
+                why=None, slope=.4, min_run=4.):
     """Return a center path in world coordinates, or None when no complete pass and return fits."""
     if not blockers or permitted is None or permitted.is_empty:
-        return None
+        return _no(why, 'no_surface')
     spans = []
     for polygon in blockers:
         along, lateral, _ = ref.project(np.asarray(polygon.exterior.coords))
@@ -125,7 +149,7 @@ def find_bypass(ref, station, blockers, permitted, *, length, width, occupied=()
                 and lateral.min() < .5 * width + OBJECT_MARGIN and lateral.max() > -.5 * width - OBJECT_MARGIN):
             spans.append((float(along.min()), float(along.max())))
     if not spans:
-        return None
+        return _no(why, 'not_in_path')
     spans.sort()
     near, far = spans[0]
     for start, end in spans[1:]:
@@ -135,8 +159,8 @@ def find_bypass(ref, station, blockers, permitted, *, length, width, occupied=()
     enter = near - length / 2. - OBJECT_MARGIN
     leave = far + length / 2. + OBJECT_MARGIN
     run_in = min(20., enter - station)
-    if run_in < 4. or leave + 20. > ref.s[-1]:
-        return None
+    if run_in < min_run or leave + 20. > ref.s[-1]:
+        return _no(why, 'no_run_in' if run_in < min_run else 'route_ends')
     stations = np.linspace(station, leave + 20., int(np.ceil((leave + 20. - station) / .5)) + 1)
     nominal = reference_xy(ref, stations)
     tangent = np.gradient(nominal, axis=0)
@@ -169,7 +193,7 @@ def find_bypass(ref, station, blockers, permitted, *, length, width, occupied=()
     angle = None
     for attempt in range(3):
         lateral = corridor_offsets(stations, nominal, normal, obstacles, permitted, center_area, length, width, max_offset,
-                                   angle if attempt == 2 else None, turn_room=attempt == 1)
+                                   angle if attempt == 2 else None, turn_room=attempt == 1, slope=slope)
         if lateral is None:
             if attempt == 0:
                 break
@@ -186,10 +210,19 @@ def find_bypass(ref, station, blockers, permitted, *, length, width, occupied=()
             return candidate
         tangents = np.gradient(path, axis=0)
         angle = np.unwrap(np.arctan2(tangents[:, 1], tangents[:, 0]))
-    return None
+    if why is not None and LAST_FAIL:
+        why['detail'] = dict(LAST_FAIL)
+    return _no(why, 'no_corridor')
 
 
-def nudge_surface(map_api, center, route_edges, width):
+def lane_direction(lane):
+    path = lane.baseline_path.discrete_path
+    vector = np.array([path[-1].x - path[0].x, path[-1].y - path[0].y])
+    norm = np.linalg.norm(vector)
+    return vector / norm if norm > 1e-6 else None
+
+
+def nudge_surface(map_api, center, route_edges, width, *, oncoming=False):
     from .road_departure_audit import road_union
     radius = 95.
     _, drivable = road_union(map_api, center, radius)
@@ -202,12 +235,62 @@ def nudge_surface(map_api, center, route_edges, width):
     route = shapely.union_all([edge.polygon for edge in edges])
     route_ids = {edge.id for edge in edges}
     others = map_api.get_proximal_map_objects(center, radius, [SemanticMapLayer.LANE])[SemanticMapLayer.LANE]
+    if oncoming:
+        # lanes that touch the route and run against it (the other side of the center line) become permitted
+        directions = [(edge, lane_direction(edge)) for edge in edges]
+        opposite = []
+        for lane in others:
+            if lane.id in route_ids or lane.polygon.distance(route) > .5:
+                continue
+            heading = lane_direction(lane)
+            near = min((pair for pair in directions if pair[1] is not None), default=None,
+                       key=lambda pair: pair[0].polygon.distance(lane.polygon))
+            if heading is not None and near is not None and float(heading @ near[1]) < -.5:
+                opposite.append(lane)
+        edges = edges + opposite
+        route = shapely.union_all([edge.polygon for edge in edges])
+        route_ids = {edge.id for edge in edges}
     foreign = shapely.union_all([edge.polygon for edge in others if edge.id not in route_ids]).difference(route)
+    if oncoming:
+        # the opposite lane ends where an intersection begins: keep the drivable area within one car width of the route
+        surface = drivable.intersection(route.buffer(width)).difference(foreign)
+        return surface.buffer(MAP_JOIN_TOL), surface
     return route.buffer(MAP_JOIN_TOL), drivable.intersection(route.buffer(width / 2.)).difference(foreign)
 
 
-def observed_boxes(history, ref, station, ego_width):
-    """Use only current and previously observed boxes; a centered stopped lead is not evidence of parking."""
+def update_stationary(table, observation, time_us):
+    """Remember since when each tracked object has not moved (needed for dwell times beyond the history window)."""
+    for obj in observation.tracked_objects:
+        velocity = getattr(obj, 'velocity', None)
+        speed = float(np.hypot(velocity.x, velocity.y)) if velocity is not None else np.inf
+        entry = table.get(obj.track_token)
+        if speed < .3 and entry is not None and np.hypot(obj.center.x - entry[1], obj.center.y - entry[2]) <= .15:
+            continue
+        if speed < .3:
+            table[obj.track_token] = (time_us, obj.center.x, obj.center.y)
+        else:
+            table.pop(obj.track_token, None)
+
+
+def flowing_ahead(objects, ref, along, ego_width, token, span=25.):
+    """A moving vehicle in the lane ahead of a stopped one means the stopped one belongs to traffic, not to a blockage."""
+    for other in objects:
+        if other.track_token == token or other.tracked_object_type.name != 'VEHICLE':
+            continue
+        velocity = getattr(other, 'velocity', None)
+        if velocity is None or np.hypot(velocity.x, velocity.y) < .3:
+            continue
+        ahead, side, _ = ref.project(np.array([other.center.x, other.center.y]))
+        if along < ahead[0] <= along + span and abs(side[0]) < ego_width / 2. + 1.5:
+            return True
+    return False
+
+
+def observed_boxes(history, ref, station, ego_width, *, dwell=None, stationary=None, horizon=4.):
+    """Use only current and previously observed boxes; a centered stopped lead is not evidence of parking.
+
+    With `dwell` (seconds), a vehicle that has not moved for that long counts as a blocker wherever it stands in the lane,
+    unless moving traffic is ahead of it in the lane (a queue); `stationary` is the table kept by update_stationary."""
     observations = history.observations
     if not observations:
         return [], []
@@ -237,11 +320,16 @@ def observed_boxes(history, ref, station, ego_width):
         parked = (cat == 'VEHICLE' and abs(lateral[0]) >= ego_width / 2. and np.linalg.norm(motion) < .3
                   and seen and stamps[-1] - seen[0][0] >= 350_000
                   and all(np.hypot(pos_x - center[0], pos_y - center[1]) <= .15 for _, pos_x, pos_y in seen))
+        if dwell is not None and not parked and cat == 'VEHICLE' and np.linalg.norm(motion) < .3 and stationary is not None:
+            entry = stationary.get(obj.track_token)
+            parked = (entry is not None and stamps[-1] - entry[0] >= 1e6 * dwell
+                      and np.hypot(entry[1] - center[0], entry[2] - center[1]) <= .15
+                      and not flowing_ahead(observations[-1].tracked_objects, ref, along[0], ego_width, obj.track_token))
         if (cat in ('TRAFFIC_CONE', 'BARRIER', 'CZONE_SIGN') or parked) and station < along[0] <= station + LOOKAHEAD:
             blockers.append(box)
         else:
             vertices = np.asarray(box.exterior.coords)
-            occupied.append(shapely.MultiPoint(np.vstack([vertices, vertices + 4. * motion])).convex_hull)
+            occupied.append(shapely.MultiPoint(np.vstack([vertices, vertices + horizon * motion])).convex_hull)
     return blockers, occupied
 
 

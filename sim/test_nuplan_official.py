@@ -119,6 +119,41 @@ class WrapperPlanner(unittest.TestCase):
         self.assertEqual(traffic(2., 2., 5), (0, 1))
         self.assertEqual(traffic(2., 0., 5, 'PEDESTRIAN'), (0, 1))
 
+    def test_bypass_dwell_makes_a_long_stopped_centered_vehicle_a_blocker_unless_traffic_flows_ahead(self):
+        from types import SimpleNamespace
+        import shapely
+        from nuplan_official.static_bypass import observed_boxes, update_stationary
+        ref = self.planner()._ref
+
+        def actor(token, x, speed, side=0.):
+            return SimpleNamespace(center=StateSE2(x, side, 0.), velocity=StateVector2D(speed, 0.),
+                box=SimpleNamespace(geometry=shapely.box(x-2., side-1., x+2., side+1.)),
+                track_token=token, tracked_object_type=SimpleNamespace(name='VEHICLE'))
+
+        def blockers(objects, seconds, dwell=3.):
+            table = {}
+            frames = [SimpleNamespace(tracked_objects=objects)]
+            history = SimpleNamespace(ego_states=[ego(t_us=100_000*tick) for tick in range(3)], observations=frames * 3)
+            for tick in range(int(seconds * 10) + 1):
+                update_stationary(table, frames[0], 100_000 * tick)
+            history.ego_states[-1] = ego(t_us=int(seconds * 1e6))
+            return len(observed_boxes(history, ref, 0., 2.3, dwell=dwell, stationary=table)[0])
+
+        stopped = actor('stopped', 22., 0.)
+        self.assertEqual(blockers([stopped], 4.), 1)
+        self.assertEqual(blockers([stopped], 2.), 0)
+        self.assertEqual(blockers([stopped, actor('moving', 40., 5.)], 4.), 0)
+        self.assertEqual(blockers([actor('stopped', 22., 0.)], 4., dwell=None), 0)
+
+    def test_bypass_options_need_the_bypass_and_survive_pickling(self):
+        import pickle
+        for bad in ({'bypass_dwell': 3.}, {'bypass_oncoming': True}, {'static_bypass': True, 'bypass_dwell': 0.},
+                    {'static_bypass': True, 'bypass_dwell': float('nan')}, {'static_bypass': True, 'bypass_oncoming': 1}, {'bypass_standstill': True}):
+            with self.assertRaises(ValueError):
+                self.planner(**bad)
+        planner = pickle.loads(pickle.dumps(self.planner(static_bypass=True, bypass_dwell=3., bypass_oncoming=True, bypass_standstill=True)))
+        self.assertEqual((planner._bypass_dwell, planner._bypass_oncoming, planner._bypass_standstill), (3., True, True))
+
     def test_bypass_step_rechecks_crossing_actor_and_center_permission(self):
         from types import SimpleNamespace
         import shapely

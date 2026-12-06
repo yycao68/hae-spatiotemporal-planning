@@ -111,8 +111,9 @@ scenario bootstrap (5,000 resamples).
 
 [interPlan](https://github.com/mh0797/interPlan) (Hallgarten et al., IROS 2024) adds agents and changes goals in
 nuPlan scenarios so that lane changes, nudging around parked vehicles and overtaking are required; its official split
-has 80 scenarios. Our planners run unchanged through the devkit wrapper. Same-protocol PDM-Closed and IDM runs are
-pending; the published scores are quoted for orientation only.
+has 80 scenarios (`interplan10`); the full benchmark has 335 scenarios from 14 base scenarios. Our planners run
+unchanged through the devkit wrapper, and PDM-Closed, IDM and SSC run under the same protocol; results are in
+RESULTS.md section 7.
 
 ## C++ implementation and timing
 

@@ -4,3 +4,6 @@ ssc_planner:
   variant: ssc
   map_radius: 50.0
   static_bypass: false
+  bypass_dwell: null   # s; a vehicle stopped this long in the lane counts as a blocker (needs static_bypass)
+  bypass_standstill: false   # steeper departure and shorter run-in below 2.5 m/s, drop a detour after 12 rejected steps (needs static_bypass)
+  bypass_oncoming: false   # the oncoming lane next to the route is permitted for the bypass (needs static_bypass)

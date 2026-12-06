@@ -308,7 +308,7 @@ Safety escapes of HAE-sync (L3, L4 or brake hold) classified against the coupled
 | fresh_warm_x | 0.26 | 0.00 | 6.55 | 475 | 95.2 |
 | fresh_warm_xy | 0.26 | 0.00 | 1.41 | 100 | 95.2 |
 
-## 11. Development studies behind the Val14 profile (mini, Singapore, interPlan)
+## 11. Development studies behind the Val14 profile (mini and Singapore)
 
 All of these are development evidence: they chose or rejected the options of section 10 before the Val14 runs, or screened further options afterwards. Cohorts are disjoint from Val14 unless stated. Each study's decision is as recorded in its archive; defaults changed only through section 10.
 
@@ -333,7 +333,7 @@ Chosen on the pilot split by the rule fixed beforehand (highest mean CLS with no
 
 ### Comfort profile on Singapore training drives
 
-Source: `comfort_singapore_check.json`. 96 drives from three cohorts of official Singapore training logs (none in Val14, mini or interPlan); comfort profile against default HAE-Sync.
+Source: `comfort_singapore_check.json`. 96 drives from three cohorts of official Singapore training logs (none in Val14 or mini); comfort profile against default HAE-Sync.
 
 | Mode | Cohort | Drives | CLS change (95 % interval) | Road failures before / after | At-fault cases before / after | Comfort rate before / after | Mean progress change |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -362,18 +362,6 @@ Source: `turn_entry_development.json` (frozen runs `hae-turn-dev-20261202.MzYWBG
 | R | comfort | 70.45 | +2.63 [+0.42, +6.41] | 10 | 3 | 0.9095 | 0.527 | 1 / 0 / 1 |
 | R | rear_axle | 68.28 | +0.46 [-1.73, +2.52] | 10 | 3 | 0.9118 | 0.418 | 1 / 0 / 0 |
 | R | pdm | 92.21 | +24.39 [+8.91, +38.52] | 0 | 0 | 0.8424 | 0.927 | 11 / 0 / 0 |
-
-### Four-corner footprint selector on interPlan variants
-
-Sources: `footprint_pilot.json`, `footprint_lateral_pilot.json`, `footprint_review_validation.json`. 20 development variants of 10 base scenarios (non-reactive), then 91 variants of four further bases; `mixed_speed` also lowers speed, `lateral_only` shifts only. Decision of the review: keep default hae.
-
-| Cohort | Arm | Score | Road failures | At-fault cases | Mean progress | No-progress | Adopted replans | Replan p50 / p99 (ms) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 20 development variants | control | 37.18 | 9 | 2 | 0.6396 | 1 | 0 | 2.7 / 135.2 |
-| 20 development variants | mixed_speed | 46.50 | 7 | 2 | 0.6354 | 1 | 46 | 22.8 / 156.3 |
-| 20 development variants | lateral_only | 41.93 | 8 | 2 | 0.6396 | 1 | 33 | 22.6 / 153.7 |
-| 91 variants of four further bases | control | 56.53 | 0 | 0 | 0.5050 | 7 | 0 | 5.1 / 11.7 |
-| 91 variants of four further bases | lateral_only | 56.53 | 0 | 0 | 0.5050 | 7 | 0 | 22.1 / 56.3 |
 
 ### Singapore proposal, return and release studies
 

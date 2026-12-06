@@ -82,50 +82,79 @@ Metric columns are non-reactive means over scenarios. The no-at-fault score is p
 | following lane with lead | 4 | 1.000 | 0.965 |
 | waiting for pedestrian to cross | 4 | 0.716 | 0.877 |
 
-## 7. interPlan benchmark (80 scenarios, `interplan10`)
+## 7. interPlan benchmark (80 and 335 scenarios)
 
-Runs at `interplan-2026-11-30` on the nuPlan test databases (`sim/nuplan_official/run_interplan.sh`), scores out of 100. The published baselines come from the interPlan authors' runs, not from this repository, so the comparison is not paired. Same-protocol PDM-Closed and IDM runs (`run_interplan_matrix.sh`) are pending.
+Source: `interplan_tuned.json`, built by `sim/nuplan_official/interplan_tuned.py` from verified runs (`run_interplan.sh`, source revision `0ac6448`, nuPlan test databases). interPlan runs of the tuned planner configurations (the defaults of `hae_planner`, `async_hae_planner`, `no_hae_planner`), PDM-Closed, IDM and SSC, one run per arm, reactive agents, official aggregator tables; the two `_bypass` arms switch on `static_bypass`. Intervals resample whole logs (5000 draws, seed 0). The 335 scenarios come from 14 base scenarios, not 335 independent drives. Counts are scenarios that fail drivable-area compliance, have an at-fault collision or fail `ego_is_making_progress`.
 
-| Planner | Score | With experimental static bypass |
-| --- | ---: | ---: |
-| HAE-sync | 34.63 | 35.82 |
-| SSC (reimpl.) | 33.15 | 33.73 |
-| PDM-Closed (published) | 42 | - |
-| IDM (published) | 31 | - |
-| IDM + MOBIL (published) | 31 | - |
-| DTPP (published) | 25 | - |
-| PDM-Open (published) | 25 | - |
-| GameFormer (published) | 11 | - |
-| GC-PGP (published) | 10 | - |
-| Urban Driver, open-loop reimpl. (published) | 4 | - |
-
-The bypass changed one parked-vehicle case for HAE-sync (0 to 95.6) and introduced no new at-fault or drivable-area failures; it stays off by default.
-
-### Full interPlan benchmark (335 scenarios)
-
-Source: `interplan_full.json`, built by `sim/nuplan_official/interplan_full.py` from the verified overnight run at `131f39c` (summary.json and the official aggregator tables). interPlan `benchmark_scenarios`: 335 modified scenarios from 14 base scenarios (not 335 independent drives), test logs, reactive agents, the default planner settings of the revision below (the `*_baseline` settings), static bypass off except in the two `_bypass` arms. Intervals resample whole logs (5000 draws, seed 0). Counts are scenarios that fail drivable-area compliance, have an at-fault collision or fail `ego_is_making_progress`.
+### Full benchmark (335 scenarios)
 
 | Planner | Score | Road failures | At-fault cases | No progress | Mean route progress |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| HAE-Sync | 36.5 | 121 | 2 | 35 | 0.564 |
-| HAE-Async | 36.7 | 121 | 2 | 38 | 0.558 |
-| No HAE | 34.0 | 124 | 17 | 31 | 0.582 |
-| SSC | 42.4 | 97 | 6 | 33 | 0.565 |
-| IDM | 47.1 | 75 | 14 | 38 | 0.568 |
+| HAE-Sync | 51.8 | 54 | 2 | 47 | 0.519 |
+| HAE-Async | 52.4 | 54 | 2 | 47 | 0.515 |
+| No HAE | 49.6 | 57 | 22 | 44 | 0.543 |
+| SSC | 42.6 | 99 | 7 | 33 | 0.565 |
+| IDM | 47.0 | 75 | 14 | 38 | 0.568 |
 | PDM-Closed | 69.6 | 12 | 7 | 21 | 0.621 |
-| HAE-Sync, static bypass | 36.8 | 121 | 2 | 35 | 0.566 |
-| SSC, static bypass | 42.6 | 97 | 6 | 33 | 0.565 |
+| HAE-Sync, static bypass | 51.9 | 54 | 2 | 47 | 0.519 |
+| SSC, static bypass | 42.5 | 99 | 7 | 33 | 0.566 |
 
 | Paired difference | Score change (95 % interval) | Scenarios changed |
 | --- | ---: | ---: |
-| HAE-Sync minus PDM-Closed | -33.06 [-42.72, -19.46] | 280 |
-| HAE-Sync minus SSC | -5.91 [-8.88, -0.50] | 171 |
-| HAE-Sync minus No HAE | +2.48 [+0.85, +5.84] | 72 |
-| HAE-Sync minus HAE-Async | -0.17 [-0.62, +0.01] | 76 |
-| HAE-Sync, static bypass minus HAE-Sync | +0.29 [+0.00, +1.12] | 1 |
-| SSC, static bypass minus SSC | +0.16 [+0.00, +0.60] | 12 |
+| HAE-Sync minus PDM-Closed | -17.82 [-28.53, -8.65] | 283 |
+| HAE-Sync minus SSC | +9.26 [+1.50, +18.54] | 213 |
+| HAE-Sync minus IDM | +4.80 [-13.61, +18.50] | 242 |
+| HAE-Sync minus No HAE | +2.24 [-1.20, +7.90] | 74 |
+| HAE-Sync minus HAE-Async | -0.56 [-1.15, +0.21] | 79 |
+| HAE-Sync, static bypass minus HAE-Sync | +0.06 [+0.00, +0.26] | 4 |
+| SSC, static bypass minus SSC | -0.09 [-0.43, +0.06] | 10 |
 
-HAE-sync has fewer at-fault scenarios than PDM-Closed (2 against 7) but far more drivable-area failures (121 against 12); the score gap is mainly road compliance. These are the untuned settings, not the tuned profile, and the tuned profile has not been run on interPlan.
+### Development and hold-out bases (335 scenarios)
+
+The 14 base scenarios are split as pre-registered in `docs/nuplan.md`: 10 development bases (244 scenarios, `interplan_dev_bases.txt`) and 4 hold-out bases (91 scenarios, `interplan_holdout_bases.txt`). Changes made to improve interPlan are developed on the first and confirmed once on the second.
+
+**Development bases**
+
+| Planner | Score | Road failures | At-fault cases | No progress | Mean route progress |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HAE-Sync | 49.8 | 54 | 2 | 40 | 0.529 |
+| HAE-Async | 50.7 | 54 | 2 | 40 | 0.523 |
+| No HAE | 47.4 | 57 | 13 | 37 | 0.550 |
+| SSC | 36.4 | 99 | 4 | 26 | 0.590 |
+| IDM | 42.9 | 69 | 8 | 35 | 0.601 |
+| PDM-Closed | 70.9 | 12 | 7 | 18 | 0.672 |
+| HAE-Sync, static bypass | 49.8 | 54 | 2 | 40 | 0.529 |
+| SSC, static bypass | 36.5 | 99 | 4 | 26 | 0.591 |
+
+**Hold-out bases**
+
+| Planner | Score | Road failures | At-fault cases | No progress | Mean route progress |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HAE-Sync | 57.2 | 0 | 0 | 7 | 0.492 |
+| HAE-Async | 57.0 | 0 | 0 | 7 | 0.491 |
+| No HAE | 55.5 | 0 | 9 | 7 | 0.525 |
+| SSC | 59.0 | 0 | 3 | 7 | 0.497 |
+| IDM | 58.0 | 6 | 6 | 3 | 0.479 |
+| PDM-Closed | 66.3 | 0 | 0 | 3 | 0.485 |
+| HAE-Sync, static bypass | 57.4 | 0 | 0 | 7 | 0.492 |
+| SSC, static bypass | 58.6 | 0 | 3 | 7 | 0.497 |
+
+### interplan10 (80 scenarios)
+
+| Planner | Score | Road failures | At-fault cases | No progress | Mean route progress |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HAE-Sync | 35.8 | 3 | 3 | 20 | 0.378 |
+| HAE-Async | 35.7 | 2 | 3 | 20 | 0.378 |
+| No HAE | 35.7 | 3 | 5 | 17 | 0.396 |
+| SSC | 34.2 | 3 | 3 | 21 | 0.367 |
+| IDM | 31.4 | 0 | 9 | 23 | 0.355 |
+| PDM-Closed | 41.5 | 0 | 7 | 15 | 0.449 |
+| HAE-Sync, static bypass | 35.8 | 3 | 3 | 20 | 0.378 |
+| SSC, static bypass | 34.1 | 3 | 3 | 21 | 0.368 |
+
+The published scores of the interPlan paper (PDM-Closed 42, IDM 31, IDM + MOBIL 31, DTPP 25, PDM-Open 25, GameFormer 11, GC-PGP 10, Urban Driver 4) come from the authors' runs; PDM-Closed and IDM above are same-protocol reruns.
+
+HAE-sync has fewer at-fault scenarios than PDM-Closed (2 against 7) but more drivable-area failures (54 against 12); the largest remaining loss is the 40 static-obstacle scenarios (construction zone, crashed cars, parked vehicles), which score 0 because the ego never passes the obstacle (`ego_sorts_stopped_vehicle`). `static_bypass` changes the 335-scenario score by +0.1 points and stays off by default.
 
 ## 8. Opt-in experiments (off by default)
 
@@ -138,7 +167,7 @@ These ran on the official mini cohort (interPlan for the bypass) and are not par
 | Reset the next replan after a front-corner warning | `corner_trial_planner` | Identical road compliance and CLS in every scenario; no departure avoided. |
 | Release positive drive at braking onset (tracker) | `AEB_TRACKER=1` | Positive-drive callbacks 30 -> 0 (NR) and 8 -> 0 (R); no scenario changed outcome. |
 | Very hard first-step braking in a confirmed AEB QP | `sharp_aeb` | Shorter distance travelled in matched onsets, but one new at-fault collision and road departure in both modes and lower CLS on the selected cohort. |
-| Static-obstacle bypass | `static_bypass` | Section 7: one interPlan case solved, no new failures. |
+| Static-obstacle bypass | `static_bypass` | Section 7: +0.1 points on the 335 interPlan scenarios (HAE-sync) and no new failures; most static obstacles stay unsolved. |
 
 ## 9. C++ implementation of HAE-async
 

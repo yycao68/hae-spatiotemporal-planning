@@ -257,7 +257,8 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                  yaw_ff: Optional[float] = None, curv_ff: Optional[float] = None,
                  brake_inversion: Optional[float] = None, cutin_relax: Optional[float] = None,
                  cutin_coast: bool = False, cutin_gain: Optional[float] = None,
-                 cutin_anticipate: Optional[float] = None):
+                 cutin_anticipate: Optional[float] = None, bypass_dwell: Optional[float] = None,
+                 bypass_oncoming: bool = False, bypass_standstill: bool = False):
         super().__init__(map_radius)
         if variant not in _VARIANTS:
             raise ValueError(f"variant must be one of {_VARIANTS}, got {variant!r}")
@@ -267,6 +268,13 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         if not isinstance(static_bypass, bool) or (static_bypass and variant not in (PlannerVariant.HAE_SYNC, PlannerVariant.SSC)):
             raise ValueError('static_bypass is supported only by the HAE-Sync and SSC adapters')
         self._static_bypass = static_bypass
+        if bypass_dwell is not None and not (static_bypass and np.isfinite(bypass_dwell) and 0. < bypass_dwell <= 30.):
+            raise ValueError('bypass_dwell is a time in (0, 30] s and needs static_bypass')
+        if not isinstance(bypass_oncoming, bool) or (bypass_oncoming and not static_bypass):
+            raise ValueError('bypass_oncoming must be boolean and needs static_bypass')
+        if not isinstance(bypass_standstill, bool) or (bypass_standstill and not static_bypass):
+            raise ValueError('bypass_standstill must be boolean and needs static_bypass')
+        self._bypass_dwell, self._bypass_oncoming, self._bypass_standstill = bypass_dwell, bypass_oncoming, bypass_standstill
         if variant not in _COMFORT_VARIANTS and (drivable_rows or lateral_shift or heading_extent or shift_heading or turn_limit or any(value is not None for value in
                 (comfort_a_max, comfort_j_max, comfort_a_min, comfort_ref_rise, comfort_w_j, yaw_rate_max, ttc_tau, curve_a_lat,
                  front_tau, rear_tau, lat_gap, lat_tau, comfort_w_ld, rows_yaw, adjacent_tol, yaw_ff, curv_ff, brake_inversion, cutin_relax, cutin_gain, cutin_anticipate))):
@@ -334,7 +342,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         and map handles cannot be pickled and are not needed to read the log."""
         # every constructor setting must be kept: the devkit also pickles the planner
         # to hand it to the Ray workers (a setting left out is silently lost there)
-        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass", "_map_radius", "_iteration", "stats",
+        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass", "_bypass_dwell", "_bypass_oncoming", "_bypass_standstill", "_map_radius", "_iteration", "stats",
                 "_drivable_rows", "_ttc_tau", "_yaw_rate_max", "_lateral_shift", "_shift_tracking", "_heading_extent", "_shift_heading", "_curve_a_lat", "_turn_limit",
                 "_front_tau", "_rear_tau", "_lat_gap", "_lat_tau", "_rows_yaw", "_adjacent_tol", "_yaw_ff", "_ff_rate", "_curv_ff", "_curv_rate", "_cutin_relax", "_cutin_coast", "_cutin_gain", "_cutin_anticipate", "_brake_inversion")
         return {k: v for k, v in self.__dict__.items() if k in keep}
@@ -475,6 +483,9 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             self._bypass_edges = tuple(route_plan)
             self._bypass_end, self._bypass_check = None, -np.inf
             self._bypass_map_center = None
+            self._stationary = {}
+            self._bypass_rejects = 0
+            self._bypass_why = self.stats['bypass_why'] = {}
             self.stats['bypass_entered'] = self.stats['bypass_step_rejected'] = 0
 
     def _set_reference(self, ref):
@@ -487,6 +498,8 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         self._planner = self._new_planner()
 
     def _update_bypass(self, current_input, ego, t_now):
+        if self._bypass_dwell is not None and current_input.history.observations:
+            bypass.update_stationary(self._stationary, current_input.history.observations[-1], ego.time_point.time_us)
         center = np.array([ego.center.x, ego.center.y])
         along, lateral, _ = self._base_ref.project(center)
         station = float(along[0])
@@ -495,21 +508,28 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                 self._set_reference(self._base_ref)
                 self._bypass_end = None
             return
-        if t_now + .001 < self._bypass_check or abs(lateral[0]) > 1. or ego.dynamic_car_state.rear_axle_velocity_2d.x < 0.:
+        if t_now + .001 < self._bypass_check or abs(lateral[0]) > (2.5 if self._bypass_standstill else 1.) or ego.dynamic_car_state.rear_axle_velocity_2d.x < 0.:
             return
         self._bypass_check = t_now + .4
         length, width = ego.car_footprint.length, ego.car_footprint.width
-        blockers, occupied = bypass.observed_boxes(current_input.history, self._base_ref, station, width)
+        blockers, occupied = bypass.observed_boxes(current_input.history, self._base_ref, station, width,
+                                                   dwell=self._bypass_dwell, stationary=self._stationary,
+                                                   horizon=8. if self._bypass_oncoming else 4.)
         if not blockers or self._red_stops(current_input, station):
             return
+        self.stats['bypass_blocked'] = self.stats.get('bypass_blocked', 0) + 1
         if self._bypass_map_center is None or np.linalg.norm(center - self._bypass_map_center) > 12.:
             try:
-                self._bypass_center_area, self._bypass_surface = bypass.nudge_surface(self._map_api, ego.center, self._bypass_edges, width)
+                self._bypass_center_area, self._bypass_surface = bypass.nudge_surface(self._map_api, ego.center, self._bypass_edges, width,
+                                                                              oncoming=self._bypass_oncoming)
             except (KeyError, ValueError, bypass.shapely.errors.GEOSException):
                 return
             self._bypass_map_center = center
         path = bypass.find_bypass(self._base_ref, station, blockers, self._bypass_surface,
-            length=length, width=width, occupied=occupied, center_area=self._bypass_center_area)
+            length=length, width=width, occupied=occupied, center_area=self._bypass_center_area, why=self._bypass_why,
+            **({'slope': .75, 'min_run': 1.5} if self._bypass_standstill and abs(ego.dynamic_car_state.rear_axle_velocity_2d.x) < 2.5 else {}))
+        if path is None:
+            self.stats['bypass_no_path'] = self.stats.get('bypass_no_path', 0) + 1
         if path is not None:
             ref, self._bypass_end = bypass.splice_reference(self._base_ref, path)
             self._set_reference(ref)
@@ -824,6 +844,12 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
             lon, lat = coupled_brake(self._model, X_lon, X_lat)
             trajectory = self._to_trajectory(ego, lon, lat, brake_intent='fallback_brake')
             self.stats['bypass_step_rejected'] += 1
+            self._bypass_rejects += 1
+            if self._bypass_standstill and self._bypass_rejects >= 12:
+                # the detour cannot be driven from here: drop it and search again from the current pose
+                self._set_reference(self._base_ref)
+                self._bypass_end, self._bypass_check, self._bypass_rejects = None, t_now + 1., 0
+                self.stats['bypass_abandoned'] = self.stats.get('bypass_abandoned', 0) + 1
             record = self.stats['trace'][-1]
             record.pop('qp_first_va', None)
             self.stats['levels'][-1] = 4 if self._variant == 'hae' else 0
@@ -832,6 +858,8 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                           plan_l=lat[:6, 0].tolist(), plan_ld=lat[:4, 1].tolist(), plan_ldd=lat[:4, 2].tolist())
             if self._variant == 'ssc':
                 self._planner.prev, self._planner._braking = (lon, lat), True
+        elif detouring:
+            self._bypass_rejects = 0
         if self._static_bypass:
             self.stats['trace'][-1]['static_bypass'] = detouring
         self._prev_plan = (t_now, lon, lat)
