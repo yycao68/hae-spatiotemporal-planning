@@ -35,6 +35,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "official_results
 REFERENCE = OUT
 PLANNERS = ["pdm_closed_planner", "idm_planner", "log_future_planner", "hae_planner",
             "async_hae_planner", "no_hae_planner", "ssc_planner"]
+TUNED = ("hae_planner", "async_hae_planner", "no_hae_planner")
 BASELINES = ("pdm_closed_planner", "idm_planner", "log_future_planner")   # devkit / tuplan_garage planners
 MULTIPLIERS = ["no_ego_at_fault_collisions", "drivable_area_compliance",
                "driving_direction_compliance", "ego_is_making_progress"]
@@ -135,10 +136,46 @@ def planner_stats(run, expected_ids, *, expected_runner=None):
                 stitched_cycle_frac=stitched / max(1, cycles))
 
 
+def run_record(d, run, root, planner):
+    sc = d[d.log_name.notna()]
+    final = d[d.scenario == "final_score"].iloc[0]
+    types = d[d.log_name.isna() & (d.scenario != "final_score")]
+    record = dict(
+        run=os.path.relpath(run, root), n=int(len(sc)), score=float(final.score),   # relative: no local paths in the archive
+        mean_scenario_score=float(sc.score.mean()),
+        metrics={m: float(sc[m].mean()) for m in METRICS},
+        zeroed_by={m: float((sc[m] == 0).mean()) for m in MULTIPLIERS},
+        per_type={r.scenario_type: dict(n=int(r.num_scenarios), score=float(r.score)) for r in types.itertuples()},
+        scenario_scores={r.scenario: float(r.score) for r in sc.itertuples()})
+    if not planner.startswith(BASELINES):
+        record["planner"] = planner_stats(run, set(sc.scenario), expected_runner=sc.planner_name.iloc[0])
+    return record
+
+
+def add_tuned(destination, tuned_exp):
+    """Add the tuned-default runs of HAE-Sync, HAE-Async and No HAE (key <planner>_tuned/<nr|r>) to the archive; the
+    existing keys keep the untuned runs."""
+    root = Path(tuned_exp).resolve() / "exp"
+    out = json.loads(destination.read_text())
+    for p in TUNED:
+        for c in ("nr", "r"):
+            d, run = load(f"off_{p}_{c}", exp=str(root))
+            if d is None:
+                raise ValueError(f"Missing tuned run: {p}/{c}")
+            out["runs"][f"{p}_tuned/{c}"] = run_record(d, run, root, p)
+    validate_runs(out["runs"], set(out["runs"]["pdm_closed_planner/nr"]["scenario_scores"]))
+    out["paired"] = paired(out["runs"])
+    write_report(destination, out)
+    print(f"added the tuned runs to {destination}")
+
+
 PAIRS = [("hae_planner", "pdm_closed_planner"), ("hae_planner", "idm_planner"),
          ("hae_planner", "no_hae_planner"), ("hae_planner", "ssc_planner"),
          ("async_hae_planner", "no_hae_planner"), ("async_hae_planner", "ssc_planner"),
-         ("async_hae_planner", "hae_planner")]
+         ("async_hae_planner", "hae_planner"),
+         ("hae_planner_tuned", "pdm_closed_planner"), ("hae_planner_tuned", "hae_planner"),
+         ("hae_planner_tuned", "no_hae_planner_tuned"), ("async_hae_planner_tuned", "hae_planner_tuned"),
+         ("async_hae_planner_tuned", "no_hae_planner_tuned"), ("async_hae_planner_tuned", "async_hae_planner")]
 N_BOOT, SEED = 5000, 0
 
 
@@ -201,7 +238,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, default=Path(OUT))
     parser.add_argument('--paired-only', action='store_true')
+    parser.add_argument('--add-tuned', metavar='DIR', help='directory holding exp/off_<planner>_<nr|r> of the tuned defaults')
     args = parser.parse_args(argv)
+    if args.add_tuned:
+        return add_tuned(args.out, args.add_tuned)
     expected = set(json.loads(Path(REFERENCE).read_text())['runs']['pdm_closed_planner/nr']['scenario_scores'])
     if args.paired_only:
         with args.out.open() as f:
@@ -221,19 +261,7 @@ def main(argv=None):
             if p != 'log_future_planner':
                 raise ValueError(f'Missing official run: {p}/{c}')
             continue
-        sc = d[d.log_name.notna()]
-        final = d[d.scenario == "final_score"].iloc[0]
-        types = d[d.log_name.isna() & (d.scenario != "final_score")]
-        out["runs"][f"{p}/{c}"] = dict(
-            run=os.path.relpath(run, EXP), n=int(len(sc)), score=float(final.score),   # relative: no local paths in the archive
-            mean_scenario_score=float(sc.score.mean()),
-            metrics={m: float(sc[m].mean()) for m in METRICS},
-            zeroed_by={m: float((sc[m] == 0).mean()) for m in MULTIPLIERS},
-            per_type={r.scenario_type: dict(n=int(r.num_scenarios), score=float(r.score))
-                      for r in types.itertuples()},
-            scenario_scores={r.scenario: float(r.score) for r in sc.itertuples()})
-        if not p.startswith(BASELINES):
-            out["runs"][f"{p}/{c}"]["planner"] = planner_stats(run, set(sc.scenario), expected_runner=sc.planner_name.iloc[0])
+        out["runs"][f"{p}/{c}"] = run_record(d, run, EXP, p)
     validate_runs(out['runs'], expected)
     out["paired"] = paired(out["runs"])
     write_report(args.out, out)

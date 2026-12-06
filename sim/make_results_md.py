@@ -42,7 +42,8 @@ NAMES = {"hae": "HAE-sync", "async_hae": "HAE-async", "no_hae": "Coupled, no HAE
 def pair_name(key):
     """'async_hae-no_hae' or 'hae_planner-pdm_closed_planner/nr' -> readable difference."""
     pair, _, mode = key.partition("/")
-    a, b = (NAMES[x.replace("_planner", "")] for x in pair.split("-"))
+    a, b = (NAMES[x.replace("_planner", "").removesuffix("_tuned")] + (", tuned" if x.endswith("_tuned") else "")
+            for x in pair.split("-"))
     return f"{a} - {b}" + (f" ({mode.upper()})" if mode else "")
 
 
@@ -64,8 +65,10 @@ REPLAY_SETTINGS = [("cv_log_d01.66", "CV, logged agents, d0 = 1.66 m (main)"), (
 REPLAY_PLANNERS = [("simple_planner", "SimplePlanner (devkit, adapted)"), ("idm_planner", "IDMPlanner (devkit, adapted)"),
                    ("decoupled", "Decoupled DP+PJ"), ("no_hae", "Coupled, no HAE"), ("hae", "HAE-sync"),
                    ("async_hae", "HAE-async"), ("ssc", "SSC (reimpl.)")]
-OFFICIAL = [("pdm_closed_planner", "PDM-Closed"), ("idm_planner", "IDMPlanner (devkit)"), ("no_hae_planner", "Coupled, no HAE"),
-            ("ssc_planner", "SSC (reimpl.)"), ("hae_planner", "HAE-sync"), ("async_hae_planner", "HAE-async"),
+OFFICIAL = [("pdm_closed_planner", "PDM-Closed"), ("idm_planner", "IDMPlanner (devkit)"), ("ssc_planner", "SSC (reimpl.)"),
+            ("no_hae_planner", "Coupled, no HAE, untuned"), ("hae_planner", "HAE-sync, untuned"),
+            ("async_hae_planner", "HAE-async, untuned"), ("no_hae_planner_tuned", "Coupled, no HAE, tuned"),
+            ("hae_planner_tuned", "HAE-sync, tuned"), ("async_hae_planner_tuned", "HAE-async, tuned"),
             ("hae_planner_c2.4_4.13_m4.05", "HAE-sync, nuPlan comfort limits"),
             ("no_hae_planner_c2.4_4.13_m4.05", "Coupled, no HAE, nuPlan comfort limits")]
 METRICS = [("no_ego_at_fault_collisions", "no-at-fault score"), ("drivable_area_compliance", "drivable area"),
@@ -280,7 +283,9 @@ def official(out):
     out.append("## 6. Official nuPlan closed-loop simulation (mini logs, Val14 scenario types)\n")
     out.append("435 scenarios of Val14's 14 scenario types from the nuPlan mini logs. This is not Val14 itself: only 12 of "
                "Val14's 1,118 scenarios lie in the mini logs. Devkit `run_simulation` with the LQR tracker for every planner. "
-               "Source: `sim/nuplan_official/official_results.json` (`summarize.py`).\n")
+               "Source: `sim/nuplan_official/official_results.json` (`summarize.py`). Untuned rows are the `*_baseline` settings; "
+               "tuned rows are the current defaults of the three configs (source `436a88a`, added with `summarize.py --add-tuned`). "
+               "PDM-Closed, IDMPlanner and SSC do not depend on the profile. In the paired table, names without \"tuned\" are untuned.\n")
     rows = []
     for k, name in OFFICIAL:
         nr, r = runs.get(k + "/nr"), runs.get(k + "/r")
@@ -310,9 +315,10 @@ def official(out):
     out.append(table(["Planner", "Mode", "Scenarios with an escape (%)", "Using L1 / L2 / L3 / L4 (%)",
                       "Inner primary p50 / p99 (ms)", "Replanning callback p50 / p99 (ms)"], rows) + "\n")
     hae, pdm = runs["hae_planner/nr"]["per_type"], runs["pdm_closed_planner/nr"]["per_type"]
+    tuned = runs["hae_planner_tuned/nr"]["per_type"]
     out.append("### CLS-NR per scenario type\n")
-    out.append(table(["Scenario type", "n", "HAE-sync", "PDM-Closed"],
-                     [[t.replace("_", " "), v["n"], f"{v['score']:.3f}", f"{pdm[t]['score']:.3f}"]
+    out.append(table(["Scenario type", "n", "HAE-sync, untuned", "HAE-sync, tuned", "PDM-Closed"],
+                     [[t.replace("_", " "), v["n"], f"{v['score']:.3f}", f"{tuned[t]['score']:.3f}", f"{pdm[t]['score']:.3f}"]
                       for t, v in sorted(hae.items(), key=lambda kv: -kv[1]["n"])]) + "\n")
 
 

@@ -12,16 +12,19 @@ Contents: 6 official nuPlan simulation - 7 interPlan - 8 opt-in experiments - 9 
 
 ## 6. Official nuPlan closed-loop simulation (mini logs, Val14 scenario types)
 
-435 scenarios of Val14's 14 scenario types from the nuPlan mini logs. This is not Val14 itself: only 12 of Val14's 1,118 scenarios lie in the mini logs. Devkit `run_simulation` with the LQR tracker for every planner. Source: `sim/nuplan_official/official_results.json` (`summarize.py`).
+435 scenarios of Val14's 14 scenario types from the nuPlan mini logs. This is not Val14 itself: only 12 of Val14's 1,118 scenarios lie in the mini logs. Devkit `run_simulation` with the LQR tracker for every planner. Source: `sim/nuplan_official/official_results.json` (`summarize.py`). Untuned rows are the `*_baseline` settings; tuned rows are the current defaults of the three configs (source `436a88a`, added with `summarize.py --add-tuned`). PDM-Closed, IDMPlanner and SSC do not depend on the profile. In the paired table, names without "tuned" are untuned.
 
 | Planner | CLS-NR | CLS-R | no-at-fault score | drivable area | driving direction | making progress | TTC | route progress | speed limit | comfort |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | PDM-Closed | 0.942 | 0.935 | 0.982 | 0.993 | 1.000 | 0.995 | 0.954 | 0.936 | 0.999 | 0.975 |
 | IDMPlanner (devkit) | 0.794 | 0.805 | 0.909 | 0.924 | 0.994 | 0.940 | 0.848 | 0.852 | 0.967 | 0.943 |
-| Coupled, no HAE | 0.837 | 0.839 | 0.956 | 0.933 | 0.997 | 0.995 | 0.883 | 0.958 | 0.979 | 0.667 |
 | SSC (reimpl.) | 0.830 | 0.831 | 0.962 | 0.952 | 0.999 | 0.986 | 0.887 | 0.920 | 0.987 | 0.579 |
-| HAE-sync | 0.838 | 0.845 | 0.963 | 0.933 | 0.998 | 0.991 | 0.894 | 0.948 | 0.982 | 0.639 |
-| HAE-async | 0.841 | 0.850 | 0.966 | 0.936 | 0.999 | 0.991 | 0.894 | 0.946 | 0.983 | 0.632 |
+| Coupled, no HAE, untuned | 0.837 | 0.839 | 0.956 | 0.933 | 0.997 | 0.995 | 0.883 | 0.958 | 0.979 | 0.667 |
+| HAE-sync, untuned | 0.838 | 0.845 | 0.963 | 0.933 | 0.998 | 0.991 | 0.894 | 0.948 | 0.982 | 0.639 |
+| HAE-async, untuned | 0.841 | 0.850 | 0.966 | 0.936 | 0.999 | 0.991 | 0.894 | 0.946 | 0.983 | 0.632 |
+| Coupled, no HAE, tuned | 0.886 | 0.881 | 0.961 | 0.972 | 1.000 | 0.993 | 0.885 | 0.947 | 0.983 | 0.933 |
+| HAE-sync, tuned | 0.882 | 0.890 | 0.977 | 0.968 | 1.000 | 0.986 | 0.897 | 0.930 | 0.984 | 0.876 |
+| HAE-async, tuned | 0.881 | 0.890 | 0.972 | 0.968 | 0.999 | 0.984 | 0.903 | 0.923 | 0.985 | 0.867 |
 | HAE-sync, nuPlan comfort limits | 0.847 | 0.851 | 0.962 | 0.929 | 0.995 | 0.991 | 0.892 | 0.946 | 0.982 | 0.770 |
 | Coupled, no HAE, nuPlan comfort limits | 0.850 | 0.852 | 0.953 | 0.933 | 0.994 | 0.995 | 0.876 | 0.957 | 0.980 | 0.795 |
 
@@ -45,19 +48,37 @@ Metric columns are non-reactive means over scenarios. The no-at-fault score is p
 | HAE-async - SSC (R) | +0.0188 [+0.0045, +0.0328] |
 | HAE-async - HAE-sync (NR) | +0.0031 [-0.0069, +0.0146] |
 | HAE-async - HAE-sync (R) | +0.0043 [-0.0062, +0.0143] |
+| HAE-sync, tuned - PDM-Closed (NR) | -0.0602 [-0.0823, -0.0400] |
+| HAE-sync, tuned - PDM-Closed (R) | -0.0454 [-0.0665, -0.0257] |
+| HAE-sync, tuned - HAE-sync (NR) | +0.0441 [+0.0269, +0.0624] |
+| HAE-sync, tuned - HAE-sync (R) | +0.0445 [+0.0287, +0.0611] |
+| HAE-sync, tuned - Coupled, no HAE, tuned (NR) | -0.0033 [-0.0166, +0.0109] |
+| HAE-sync, tuned - Coupled, no HAE, tuned (R) | +0.0088 [-0.0040, +0.0225] |
+| HAE-async, tuned - HAE-sync, tuned (NR) | -0.0012 [-0.0096, +0.0076] |
+| HAE-async, tuned - HAE-sync, tuned (R) | -0.0003 [-0.0079, +0.0075] |
+| HAE-async, tuned - Coupled, no HAE, tuned (NR) | -0.0045 [-0.0203, +0.0119] |
+| HAE-async, tuned - Coupled, no HAE, tuned (R) | +0.0086 [-0.0066, +0.0240] |
+| HAE-async, tuned - HAE-async (NR) | +0.0397 [+0.0224, +0.0584] |
+| HAE-async, tuned - HAE-async (R) | +0.0399 [+0.0209, +0.0595] |
 
 ### Our planners: escape use and timing
 
 | Planner | Mode | Scenarios with an escape (%) | Using L1 / L2 / L3 / L4 (%) | Inner primary p50 / p99 (ms) | Replanning callback p50 / p99 (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Coupled, no HAE | NR | 0.0 | 0.0 / 0.0 / 0.0 / 0.0 | 13.4 / 118 | 26.8 / 158 |
-| Coupled, no HAE | R | 0.0 | 0.0 / 0.0 / 0.0 / 0.0 | 11.9 / 88 | 24.4 / 165 |
 | SSC (reimpl.) | NR | 0.0 | 0.0 / 0.0 / 0.0 / 0.0 | 32.9 / 194 | 47.2 / 221 |
 | SSC (reimpl.) | R | 0.0 | 0.0 / 0.0 / 0.0 / 0.0 | 30.3 / 236 | 44.1 / 259 |
-| HAE-sync | NR | 53.3 | 1.1 / 1.8 / 3.4 / 51.7 | 14.3 / 196 | 28.5 / 222 |
-| HAE-sync | R | 48.0 | 1.8 / 0.7 / 3.4 / 46.7 | 12.2 / 168 | 24.8 / 215 |
-| HAE-async | NR | 29.9 | 0.0 / 1.4 / 0.7 / 29.0 | 13.7 / 47 | 27.0 / 178 |
-| HAE-async | R | 26.2 | 0.0 / 0.5 / 0.5 / 26.0 | 12.0 / 40 | 24.0 / 184 |
+| Coupled, no HAE, untuned | NR | 0.0 | 0.0 / 0.0 / 0.0 / 0.0 | 13.4 / 118 | 26.8 / 158 |
+| Coupled, no HAE, untuned | R | 0.0 | 0.0 / 0.0 / 0.0 / 0.0 | 11.9 / 88 | 24.4 / 165 |
+| HAE-sync, untuned | NR | 53.3 | 1.1 / 1.8 / 3.4 / 51.7 | 14.3 / 196 | 28.5 / 222 |
+| HAE-sync, untuned | R | 48.0 | 1.8 / 0.7 / 3.4 / 46.7 | 12.2 / 168 | 24.8 / 215 |
+| HAE-async, untuned | NR | 29.9 | 0.0 / 1.4 / 0.7 / 29.0 | 13.7 / 47 | 27.0 / 178 |
+| HAE-async, untuned | R | 26.2 | 0.0 / 0.5 / 0.5 / 26.0 | 12.0 / 40 | 24.0 / 184 |
+| Coupled, no HAE, tuned | NR | 0.0 | 0.0 / 0.0 / 0.0 / 0.0 | 9.5 / 83 | 18.7 / 172 |
+| Coupled, no HAE, tuned | R | 0.0 | 0.0 / 0.0 / 0.0 / 0.0 | 9.2 / 60 | 18.5 / 112 |
+| HAE-sync, tuned | NR | 43.2 | 2.3 / 2.1 / 5.5 / 40.9 | 9.3 / 159 | 17.9 / 192 |
+| HAE-sync, tuned | R | 37.5 | 3.0 / 1.1 / 4.8 / 35.2 | 8.0 / 89 | 16.1 / 163 |
+| HAE-async, tuned | NR | 27.1 | 0.9 / 1.4 / 3.2 / 25.3 | 8.7 / 44 | 16.6 / 190 |
+| HAE-async, tuned | R | 25.3 | 1.4 / 0.5 / 2.3 / 24.1 | 8.2 / 35 | 15.6 / 153 |
 | HAE-sync, nuPlan comfort limits | NR | 53.1 | 0.9 / 1.6 / 5.7 / 51.5 | 14.3 / 191 | 27.9 / 219 |
 | HAE-sync, nuPlan comfort limits | R | 47.8 | 1.4 / 0.9 / 5.1 / 45.3 | 12.2 / 158 | 24.7 / 216 |
 | Coupled, no HAE, nuPlan comfort limits | NR | 0.0 | 0.0 / 0.0 / 0.0 / 0.0 | 13.9 / 120 | 27.2 / 165 |
@@ -65,22 +86,22 @@ Metric columns are non-reactive means over scenarios. The no-at-fault score is p
 
 ### CLS-NR per scenario type
 
-| Scenario type | n | HAE-sync | PDM-Closed |
-| --- | ---: | ---: | ---: |
-| high magnitude speed | 96 | 0.925 | 0.975 |
-| starting straight traffic light intersection traversal | 86 | 0.872 | 0.965 |
-| stationary in traffic | 60 | 0.952 | 0.971 |
-| low magnitude speed | 49 | 0.775 | 0.933 |
-| traversing pickup dropoff | 45 | 0.667 | 0.800 |
-| near multiple vehicles | 22 | 0.865 | 0.935 |
-| high lateral acceleration | 18 | 0.730 | 0.895 |
-| starting left turn | 17 | 0.756 | 0.935 |
-| stopping with lead | 14 | 0.889 | 0.997 |
-| starting right turn | 10 | 0.454 | 0.957 |
-| changing lane | 5 | 0.398 | 0.991 |
-| behind long vehicle | 5 | 0.964 | 0.998 |
-| following lane with lead | 4 | 1.000 | 0.965 |
-| waiting for pedestrian to cross | 4 | 0.716 | 0.877 |
+| Scenario type | n | HAE-sync, untuned | HAE-sync, tuned | PDM-Closed |
+| --- | ---: | ---: | ---: | ---: |
+| high magnitude speed | 96 | 0.925 | 0.963 | 0.975 |
+| starting straight traffic light intersection traversal | 86 | 0.872 | 0.944 | 0.965 |
+| stationary in traffic | 60 | 0.952 | 0.949 | 0.971 |
+| low magnitude speed | 49 | 0.775 | 0.855 | 0.933 |
+| traversing pickup dropoff | 45 | 0.667 | 0.650 | 0.800 |
+| near multiple vehicles | 22 | 0.865 | 0.912 | 0.935 |
+| high lateral acceleration | 18 | 0.730 | 0.791 | 0.895 |
+| starting left turn | 17 | 0.756 | 0.798 | 0.935 |
+| stopping with lead | 14 | 0.889 | 0.973 | 0.997 |
+| starting right turn | 10 | 0.454 | 0.524 | 0.957 |
+| changing lane | 5 | 0.398 | 0.663 | 0.991 |
+| behind long vehicle | 5 | 0.964 | 0.986 | 0.998 |
+| following lane with lead | 4 | 1.000 | 1.000 | 0.965 |
+| waiting for pedestrian to cross | 4 | 0.716 | 0.782 | 0.877 |
 
 ## 7. interPlan benchmark (80 and 335 scenarios)
 
