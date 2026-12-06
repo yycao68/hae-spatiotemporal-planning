@@ -1,0 +1,163 @@
+{
+ "source": {
+  "change": "route_end_stop=true (default of hae_planner since b074c94) vs route_end_stop=false",
+  "revision": "752a4c48e966d8cb2134ef44f344b4023208d4da",
+  "interplan": "hae-re-default-20261205/exp/re_ip (frozen source) vs scored_final/exp/final_ip_hae, same machine",
+  "mini_nr": "hae-ipdev mini_re_nr (source_re) vs hae-bestmini off_hae_planner_nr"
+ },
+ "arms": {},
+ "pairs": {
+  "interplan_all": {
+   "n": 335,
+   "delta_cls": 3.393322621782645,
+   "ci95": [
+    -0.21344286419368913,
+    7.965897135203159
+   ],
+   "changed": 106,
+   "road_failures": [
+    54,
+    39
+   ],
+   "new_road": 0,
+   "lost_road": 15,
+   "at_fault_cases": [
+    2,
+    2
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 0,
+   "no_progress": [
+    47,
+    47
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.7432835820895523,
+    0.7343283582089553
+   ],
+   "ttc": [
+    0.9283582089552239,
+    0.9462686567164179
+   ],
+   "progress": [
+    0.519176196833432,
+    0.5006711526124962
+   ]
+  },
+  "mini_nr": {
+   "n": 435,
+   "delta_cls": 0.07201787281011844,
+   "ci95": [
+    7.609784426525513e-11,
+    0.23110289320005162
+   ],
+   "changed": 4,
+   "road_failures": [
+    14,
+    14
+   ],
+   "new_road": 0,
+   "lost_road": 0,
+   "at_fault_cases": [
+    10,
+    10
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 0,
+   "no_progress": [
+    6,
+    6
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.8758620689655172,
+    0.8758620689655172
+   ],
+   "ttc": [
+    0.896551724137931,
+    0.8988505747126436
+   ],
+   "progress": [
+    0.9297059905004962,
+    0.9293299274557709
+   ]
+  },
+  "interplan_dev": {
+   "n": 244,
+   "delta_cls": 4.382437659191965,
+   "ci95": [
+    1.1512529110192542,
+    12.245872673597521
+   ],
+   "changed": 61,
+   "road_failures": [
+    54,
+    39
+   ],
+   "new_road": 0,
+   "lost_road": 15,
+   "at_fault_cases": [
+    2,
+    2
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 0,
+   "no_progress": [
+    40,
+    40
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.7295081967213115,
+    0.7172131147540983
+   ],
+   "ttc": [
+    0.9754098360655737,
+    0.9754098360655737
+   ],
+   "progress": [
+    0.529207450522706,
+    0.5173462967417547
+   ]
+  },
+  "interplan_holdout": {
+   "n": 91,
+   "delta_cls": 0.7411899940038079,
+   "ci95": [
+    -3.080943278964967,
+    5.145427078578744
+   ],
+   "changed": 45,
+   "road_failures": [
+    0,
+    0
+   ],
+   "new_road": 0,
+   "lost_road": 0,
+   "at_fault_cases": [
+    0,
+    0
+   ],
+   "new_at_fault": 0,
+   "lost_at_fault": 0,
+   "no_progress": [
+    7,
+    7
+   ],
+   "new_no_progress": 0,
+   "comfort": [
+    0.7802197802197802,
+    0.7802197802197802
+   ],
+   "ttc": [
+    0.8021978021978022,
+    0.8681318681318682
+   ],
+   "progress": [
+    0.4922792089193347,
+    0.4559597771450335
+   ]
+  }
+ }
+}
