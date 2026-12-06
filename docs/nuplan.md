@@ -103,6 +103,11 @@ Planners: `pdm_closed_planner`, `idm_planner`, `hae_planner`, `async_hae_planner
 the newest complete run per planner and mode and checks the 435 scenario IDs. A worker cannot mix `d0` or
 `escape_ms`; use separate processes.
 
+The archived `official_results.json` holds the untuned runs under the plain planner keys and the tuned defaults under
+`*_tuned` keys. Add tuned runs from a second matrix (`PLANNERS="hae_planner async_hae_planner no_hae_planner"`, its own
+`NUPLAN_EXP_ROOT`) with `summarize.py --add-tuned <that NUPLAN_EXP_ROOT>`; a full `summarize.py` into the same file refuses
+to drop the `*_tuned` keys, so give it a new `--out`.
+
 - **nuPlan comfort limits** (ablation): append `planner.hae_planner.comfort_a_max=2.4
   planner.hae_planner.comfort_j_max=4.13 planner.hae_planner.comfort_a_min=-4.05` (also for `no_hae_planner` and
   `async_hae_planner`) and name the run `off_hae_planner_c2.4_4.13_m4.05_nr`; only the nominal and L1 solves change
@@ -236,7 +241,8 @@ Tuned HAE-Sync gains +7.07 [+5.53, +8.67] / +9.09 [+7.55, +10.66] over untuned a
 (intervals -13.93 to -9.83 and -10.91 to -7.27). HAE-Sync minus No HAE is -0.44 [-1.87, +0.96] / +1.12 [-0.15, +2.47] and
 HAE-Async minus HAE-Sync -0.10 [-0.97, +0.77] / -0.36 [-1.16, +0.47]: not separable in CLS.
 
-Caveat: Val14 was examined ten times while these settings were developed, so none of these rows is an independent
+Caveat: Val14 was examined eleven times while these settings were developed (the tenth was the cut-in check, the eleventh the
+rerun of the tuned defaults on the final code), so none of these rows is an independent
 holdout. The settings were chosen on the mini logs, on Singapore training drives and on a development split of
 Val14-disjoint mini logs first. The tuned profile (`comfort_a_max=2.2`, `comfort_j_max=3.8`, `comfort_a_min=-3.8`,
 `yaw_rate_max=0.85`, `comfort_w_j=0.6`, `lateral_shift=true`, `shift_tracking=0.5`, `heading_extent=true`,

@@ -516,6 +516,10 @@ bool AsyncPrimaryLoop::slow_progress(const LoopInput& in, const std::vector<doub
 }
 
 LoopOutput AsyncPrimaryLoop::plan(const LoopInput& in, const std::function<int()>& oracle_level) {
+    if (!in.target_offsets.empty() && static_cast<int>(in.target_offsets.size()) != cfg_.N)
+        throw std::invalid_argument("target_offsets needs one entry per horizon step (N) or none");
+    if (!std::isfinite(in.ego_extra) || in.ego_extra < 0)
+        throw std::invalid_argument("ego_extra must be finite and non-negative");
     alat_ = centripetal(in.X_lon.data());    // set_centripetal
     cc_.ego_extra = in.ego_extra;
     solver_.set_cycle_inputs(in.ego_extra, in.target_offsets);

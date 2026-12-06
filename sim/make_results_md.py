@@ -504,9 +504,9 @@ def val14(out):
                "out of 100, non-reactive (NR) and reactive (R) agents. Every run covers the same IDs. Intervals resample "
                "whole logs (5000 draws). Sources: `comfort_val14.json`, `lateral_shift_val14.json`, `turn_limit_val14.json` "
                "and `val14_best_profile.json` in `sim/nuplan_official/`.\n")
-    out.append("**Caveat.** Val14 was examined ten times while the settings below were developed (the lateral-shift run is "
+    out.append("**Caveat.** Val14 was examined eleven times while the settings below were developed (the lateral-shift run is "
                "the second look, `turn_limit` the seventh, `heading_extent` + `turn_limit` the eighth, the all-planner rerun the "
-               "ninth, the cut-in check the tenth), so none of the rows is an independent holdout. The settings were fixed on the mini logs and on "
+               "ninth, the cut-in check the tenth, the rerun of the tuned defaults on the final code the eleventh), so none of the rows is an independent holdout. The settings were fixed on the mini logs and on "
                "Singapore training drives first (section 11); the heading-margin row was run although its mini result against "
                "`turn_limit` was neutral.\n")
     out.append("### HAE-Sync with cumulative opt-in settings\n")
