@@ -174,6 +174,21 @@ class WrapperPlanner(unittest.TestCase):
         side = SimpleNamespace(**{**vars(car('n', 26., 5.)), 'center': StateSE2(26., 3.5, 0.)})
         self.assertEqual(blockers([car('a', 20.), side]), 1)                  # moving traffic in the next lane does not count
 
+    def test_route_end_stop_is_a_stop_line_at_the_end_of_the_route_only_when_enabled(self):
+        with self.assertRaises(ValueError):
+            wrapper.HAENuPlanPlanner(variant="hae", route_end_stop=1)
+        off, on = wrapper.HAENuPlanPlanner(variant="hae"), wrapper.HAENuPlanPlanner(variant="hae", route_end_stop=True)
+        for planner in (off, on):
+            planner._route_end_s = 100.
+        self.assertEqual(off._end_stops(50.), [])
+        stop, = on._end_stops(50.)
+        self.assertLess(stop.s, 100. + nr.lon_margin())               # the front bumper stops at the end of the lanes
+        self.assertEqual(on._end_stops(99.), [])                       # the front bumper is already at the end
+        on._route_end_s = None
+        self.assertEqual(on._end_stops(50.), [])
+        import pickle
+        self.assertTrue(pickle.loads(pickle.dumps(wrapper.HAENuPlanPlanner(variant="hae", route_end_stop=True)))._route_end_stop)
+
     def test_cpp_backend_is_only_for_hae_async(self):
         for variant in ("hae", "no_hae", "ssc"):
             with self.assertRaises(ValueError):

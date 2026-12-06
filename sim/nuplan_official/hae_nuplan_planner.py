@@ -260,7 +260,8 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                  cutin_coast: bool = False, cutin_gain: Optional[float] = None,
                  cutin_anticipate: Optional[float] = None, bypass_dwell: Optional[float] = None,
                  stitch_blend: Optional[float] = None,
-                 bypass_oncoming: bool = False, bypass_standstill: bool = False, cpp: bool = False):
+                 bypass_oncoming: bool = False, bypass_standstill: bool = False, cpp: bool = False,
+                 route_end_stop: bool = False):
         super().__init__(map_radius)
         if variant not in _VARIANTS:
             raise ValueError(f"variant must be one of {_VARIANTS}, got {variant!r}")
@@ -280,6 +281,9 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         if not isinstance(cpp, bool) or (cpp and variant != PlannerVariant.HAE_ASYNC.value):
             raise ValueError('cpp must be boolean and runs the primary loop of the HAE-Async variant only')
         self._cpp = cpp
+        if not isinstance(route_end_stop, bool):
+            raise ValueError('route_end_stop must be boolean')
+        self._route_end_stop, self._route_end_s = route_end_stop, None
         if variant not in _COMFORT_VARIANTS and (drivable_rows or lateral_shift or heading_extent or shift_heading or turn_limit or any(value is not None for value in
                 (comfort_a_max, comfort_j_max, comfort_a_min, comfort_ref_rise, comfort_w_j, yaw_rate_max, ttc_tau, curve_a_lat,
                  front_tau, rear_tau, lat_gap, lat_tau, comfort_w_ld, rows_yaw, adjacent_tol, yaw_ff, curv_ff, brake_inversion, cutin_relax, cutin_gain, cutin_anticipate))):
@@ -350,7 +354,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         and map handles cannot be pickled and are not needed to read the log."""
         # every constructor setting must be kept: the devkit also pickles the planner
         # to hand it to the Ray workers (a setting left out is silently lost there)
-        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass", "_bypass_dwell", "_bypass_oncoming", "_bypass_standstill", "_cpp", "_map_radius", "_iteration", "stats",
+        keep = ("_variant", "_d0", "_escape_ms", "_qp_limits", "_sharp_aeb", "_static_bypass", "_bypass_dwell", "_bypass_oncoming", "_bypass_standstill", "_cpp", "_route_end_stop", "_map_radius", "_iteration", "stats",
                 "_drivable_rows", "_ttc_tau", "_yaw_rate_max", "_lateral_shift", "_shift_tracking", "_heading_extent", "_shift_heading", "_curve_a_lat", "_turn_limit",
                 "_front_tau", "_rear_tau", "_lat_gap", "_lat_tau", "_rows_yaw", "_adjacent_tol", "_yaw_ff", "_ff_rate", "_curv_ff", "_curv_rate", "_cutin_relax", "_cutin_coast", "_cutin_gain", "_cutin_anticipate", "_brake_inversion", "_stitch_blend")
         return {k: v for k, v in self.__dict__.items() if k in keep}
@@ -450,6 +454,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         # signed curvature of the reference line (left turn > 0), lightly smoothed:
         # the Frenet conversion below needs it
         self._kappa = R.ref_curvature(self._ref)
+        self._route_end_s = float(self._ref.project(xy_fwd[-1:])[0][0])    # where the route's lanes end
         # red lights: start station of every lane connector on the centerline
         self._connector_s = {}
         for ln, k in lanes:
@@ -491,6 +496,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         self.stats["side"] = side
         if self._static_bypass:
             self._base_ref, self._base_stops = self._ref, self._connector_s.copy()
+            self._base_route_end_s = self._route_end_s
             self._bypass_edges = tuple(route_plan)
             self._bypass_end, self._bypass_check = None, -np.inf
             self._bypass_map_center = None
@@ -509,6 +515,10 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         self._kappa = R.ref_curvature(ref)
         self._connector_s = {key: float(ref.project(bypass.reference_xy(self._base_ref, [station]))[0][0])
                              for key, station in self._base_stops.items()} if ref is not self._base_ref else self._base_stops.copy()
+        base_end = getattr(self, '_base_route_end_s', None)
+        if base_end is not None:
+            self._route_end_s = base_end if ref is self._base_ref else float(
+                ref.project(bypass.reference_xy(self._base_ref, [base_end]))[0][0])
         self._prev_plan = None
         self._home = SimpleNamespace(lane=0., since=-np.inf)
         self._planner = self._new_planner()
@@ -659,6 +669,13 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
                     stops.append(R.VirtualStop(s_line - 0.5 * R.EGO_L + R.lon_margin(), np.inf))
         return stops
 
+    def _end_stops(self, s_ego: float):
+        """A stop line at the end of the route's lanes, so the ego does not run on along the straight extension of the
+        reference (PDM-Closed's path ends there too)."""
+        if not self._route_end_stop or self._route_end_s is None or self._route_end_s <= s_ego + 0.5 * R.EGO_L:
+            return []
+        return [R.VirtualStop(self._route_end_s - 0.5 * R.EGO_L + R.lon_margin(), np.inf)]
+
     def _v_des(self, ego: EgoState, current_input: PlannerInput, s_ego: float) -> float:
         i = int(np.clip(np.searchsorted(self._ref.s, s_ego), 0, len(self._ref.s) - 1))
         vlim = self._lmap.speed_limit(self._ref.P[i], self._ref.T[i])
@@ -782,7 +799,7 @@ class HAENuPlanPlanner(AbstractPDMPlanner):
         if detouring:
             v_des = min(3., v_des)
         scn = R.ReplayScenario(self._agents(current_input, t_now, X_lon[0]),
-                               self._red_stops(current_input, X_lon[0]), "cv", name="N",
+                               self._red_stops(current_input, X_lon[0]) + self._end_stops(X_lon[0]), "cv", name="N",
                                ego_s=float(X_lon[0]), ego_v=float(X_lon[1]),
                                allow_lane_change=not detouring and self._allow_lc(X_lon[0], v_des),
                                sim_T=R.SIM_T, desired_speed=v_des, min_avg_speed=0.0)
