@@ -387,7 +387,7 @@ The first configuration above PDM-Closed on mini, but within the interval; the p
 room. Next: interPlan development bases and a training-log split on the M5 (`run_interplan_dev.sh` default arms).
 Opt-in switching rules (M5): `hae_persistence` (consecutive cycles HAE-Sync's trajectory must rank strictly higher
 before the first switch; default 1) and `hae_commit` (keep it while it ranks at least as high; default false). The
-results above use the defaults.
+results above use the defaults. On the same mini scenarios (435, frozen source `6250b28`): persistence 2 gives +0.44 [-0.03, +1.18] NR and +0.07 [0.00, +0.23] R over PDM-Closed (defaults +0.30 / +0.16), persistence 2 with commit +0.12 / +0.04; against the defaults, persistence 2 is +0.14 [-0.23, +0.67] / -0.09 [-0.37, +0.19] and persistence 2 with commit -0.17 / -0.12. No arm differs from the defaults beyond its interval and no road or no-progress count changes, so the options stay at their defaults.
 
 ```bash
 sim/nuplan_official/run_official.sh hybrid_pdm_hae_planner closed_loop_nonreactive_agents <name> worker=ray_distributed
