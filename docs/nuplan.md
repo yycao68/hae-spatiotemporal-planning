@@ -367,6 +367,38 @@ scoring flags 10 of the 11 departures it does not remove about 4 s ahead, but it
   consistent with its own constraints (hence stitching); the swing is left to selection through a tracker model
   (candidate scoring, the hybrid below).
 
+### The heading mismatch behind HAE-Sync's road departures (diagnosis and four attempts, none adopted)
+
+All on the mini development set; scratch planners, no code kept. Reference run: HAE-Sync with the current defaults.
+
+* **D0, what goes wrong.** In the 3 s before each road departure (14 NR / 12 R), the plans stay within the steering
+  limits (curvature 0.085 1/m median against a 0.20 limit; 5.6 % / 4.5 % of those cycles exceed the curvature limit,
+  against 0-1 % in ordinary turns), but the car points away from the lane: measured heading error 0.16 / 0.15 rad median,
+  0.33 / 0.32 p90, while the plan's implied heading atan(l_dot / s_dot) is 0.03 rad median. The gap is twice that of
+  ordinary turns (0.19 against 0.08 rad NR), and the tracking error after 1 s doubles (0.23 against 0.11 m). The QP plans
+  as if the car were aligned with the lane.
+* **D1, why feeding the measured heading in fails.** With `stitch_blend` (half the measured lateral speed), nominal
+  QP results on 19 affected scenarios: steering_violation 27 -> 485 (the first-step road-wheel angle / rate check,
+  retried with gentler lateral jerk), truly infeasible solves unchanged (213 -> 189). The measured l_dot with the plan's
+  l_ddot implies a curvature the car does not have.
+* **H1': the whole measured lateral state (l, l_dot, l_ddot) at the stitch.** Worse: 17.6 -> 5.3 points on the 19
+  scenarios, steering violations 1,038, level-4 stops 97 -> 616, at-fault 2 -> 6, no-progress 0 -> 6. The measured
+  lateral acceleration (body acceleration plus yaw rate x speed) is too noisy to start a plan from.
+* **H1'': a soft pull w (l_dot_1 - measured l_dot)^2 in the QP cost (the entry stays the plan's).** Feasibility kept,
+  no effect: w = 2: 17.6 (unchanged), w = 10: 15.8, w = 50: 6.4 with road failures 14 -> 16; heading gap 0.139 -> 0.132 at
+  best.
+* **Output headings along the lane (as PDM-Closed's path proposals), planned positions unchanged.** Worse: 17.6 -> 9.2,
+  infeasible solves 213 -> 629, level-4 stops 97 -> 230; the heading gap unchanged (0.139 -> 0.138). The heading moves the
+  rear-axle reference the LQR tracks, and the car ends in states the next QP cannot solve.
+
+Conclusion: the mismatch is not fixed through the QP's entry state, its cost or the output headings; it most likely
+arises in how the devkit's LQR tracker follows the plan in turns. The remedies that work select among trajectories by
+simulating them through a tracker model (candidate scoring against HAE-Sync, the hybrid below against PDM-Closed). Also
+tried and not kept: HAE-Sync's QP steered by PDM-Closed's choice (each cycle the best PDM proposal's lateral offset and
+speed fraction as the QP's targets, the QP's plan executed): 86.22 / 88.44 against HAE-Sync's 88.27 / 89.11 and
+PDM-Closed's 94.23 / 93.52 (-8.01 [-11.84, -4.79] / -5.08 [-7.86, -2.68]); road failures 16 / 11, comfort 0.86. PDM-Closed's
+advantage lies in executing tracker-checked trajectories, not in its decision rules.
+
 ## Hybrid: PDM-Closed with HAE-Sync (`hybrid_pdm_hae_planner`, opt-in, under development)
 
 On the 434 Val14-disjoint mini scenarios, the better of candidate-scoring HAE-Sync and PDM-Closed per scenario would
