@@ -1,7 +1,7 @@
 """Paired comparison of two completed Val14 arms (official aggregator tables), pooled over whole logs.
 
   python -m nuplan_official.val14_paired --out val14_cutin_relax.json \
-      --pair NAME=OLD_EXP_DIR:NEW_EXP_DIR [--pair ...] [--arm LABEL=EXP_DIR ...]
+      --pair NAME=OLD_EXP_DIR:NEW_EXP_DIR [--pair ...] [--arm LABEL=EXP_DIR ...] [--source SOURCE.json]
 
 An EXP_DIR is `<root>/exp/<run name>` of a verified run: it holds `<job>/<timestamp>/runner_report.parquet`, the
 `aggregator_metric` table and `metrics/no_ego_at_fault_collisions.parquet`. For every pair the CLS change (points out of
@@ -123,6 +123,8 @@ def main(argv=None) -> None:
     parser.add_argument("--arm", action="append", default=[], metavar="LABEL=EXP_DIR")
     parser.add_argument("--bases", metavar="TOK,TOK,...|FILE",
                         help="interPlan only: keep the scenarios of these base tokens (comma list or a file, one per line)")
+    parser.add_argument("--source", metavar="JSON_FILE",
+                        help="a JSON object (run directory, source revision, settings, caveat) stored under 'source'")
     parser.add_argument("--breakdown", action="store_true",
                         help="interPlan only: failure counts per arm by base scenario and modifier code")
     args = parser.parse_args(argv)
@@ -148,6 +150,9 @@ def main(argv=None) -> None:
             parser.error(f"--pair expects NAME=OLD_EXP_DIR:NEW_EXP_DIR, got {spec!r}")
         pairs[name] = compare(load(old), load(new))
     out = dict(arms={label: summarize(arm) for label, arm in arms.items()}, pairs=pairs)
+    if args.source:
+        with open(args.source) as handle:
+            out = dict(source=json.load(handle), **out)
     if bases:
         out["bases"] = bases
     if args.breakdown:

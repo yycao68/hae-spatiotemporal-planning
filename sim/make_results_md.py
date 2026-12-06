@@ -303,7 +303,7 @@ def official(out):
     for k, name in OFFICIAL:
         for mode in ("nr", "r"):
             run = runs.get(f"{k}/{mode}")
-            if run is None or "planner" not in run or not run["planner"].get("latency_ms"):
+            if run is None or not (run.get("planner") or {}).get("latency_ms"):
                 continue
             p = run["planner"]
             lv = p.get("scenarios_using_level", {})
