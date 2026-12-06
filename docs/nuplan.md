@@ -223,11 +223,12 @@ and a lower comfort pass rate (0.854 against 0.938). Per-scenario outcomes are a
 
 Tracker: the runs above used the project's `AEBReleaseTracker` (the old `run_official.sh` default). The merged
 `run_official.sh` uses the devkit LQR tracker unless `AEB_TRACKER=1` is set, so set it to reproduce these numbers. A rerun of
-the tuned profile with the LQR tracker scored 81.02 / 83.08 (-0.18 / -0.15 points, intervals include zero;
+the tuned profile with the LQR tracker (the control of the cut-in check) scored 81.02 / 83.08 (-0.18 / -0.15 points, intervals include zero;
 [RESULTS.md, section 10](../RESULTS.md#10-full-val14-1118-scenarios)). `cutin_relax=0.5` changed +0.06 / +0.04 points on the same
 source (intervals include zero) and stays off.
 
-Final code, LQR tracker: the three tuned defaults were run once each per mode on one frozen source
+Final code, LQR tracker: the three tuned defaults were run once each per mode on one frozen source (a separate run from
+the cut-in control above, hence 83.07 rather than 83.08 reactive)
 (`val14_tuned_final.json`, `val14-tuned-20261205`, source `a8cf293`; the eleventh look at Val14, not a holdout):
 
 | Planner (devkit LQR tracker) | NR CLS | R CLS | Road failures NR / R | At-fault scenarios NR / R | No-progress NR / R |
@@ -247,8 +248,9 @@ holdout. The settings were chosen on the mini logs, on Singapore training drives
 Val14-disjoint mini logs first. The tuned profile (`comfort_a_max=2.2`, `comfort_j_max=3.8`, `comfort_a_min=-3.8`,
 `yaw_rate_max=0.85`, `comfort_w_j=0.6`, `lateral_shift=true`, `shift_tracking=0.5`, `heading_extent=true`,
 `turn_limit=true`) is now the default of `hae_planner`, `async_hae_planner` and `no_hae_planner`; the previous settings
-(called untuned; this profile is called tuned) are kept as `hae_planner_baseline`, `async_hae_planner_baseline` and `no_hae_planner_baseline`, and every result in
-[RESULTS.md](../RESULTS.md) was produced with those (the Val14 option rows with the listed options switched on). The Python constructors keep their old defaults.
+(called untuned; this profile is called tuned) are kept as `hae_planner_baseline`, `async_hae_planner_baseline` and `no_hae_planner_baseline`, and the RESULTS.md rows
+not labelled tuned were produced with those (the Val14 option rows with the listed options switched on); the tuned rows of
+[RESULTS.md](../RESULTS.md) (sections 6 and 10) use the current defaults. The Python constructors keep their old defaults.
 
 ## Candidate scoring (`scored_hae_planner`, opt-in, under evaluation)
 

@@ -165,6 +165,8 @@ class ScoredHAEPlanner(HAENuPlanPlanner):
                 if not flagged(k_hard[1], k_ttc[1]):
                     scoring['kept'] = scoring.get('kept', 0) + 1
                     return self._switch(kept, 1, k_hard, k_ttc, t_now)
+            # otherwise the full search below solves it again (from another warm start); kept that way in the frozen
+            # setting of the pre-registered test, since reusing this solution can change the plan slightly
         tic = perf_counter()
         plans += list(self._candidates(view, X_lon, X_lat, t_now, info.get('homotopy')))
         scoring.setdefault('solve_ms', []).append((perf_counter() - tic) * 1e3)
@@ -220,8 +222,10 @@ class ScoredHAEPlanner(HAENuPlanPlanner):
         if self._alternative is None:
             self._alternative = _planner_class(PlannerVariant.NO_HAE.value, self._qp_limits)(self._model)
             nominal = getattr(self._alternative, 'qp_comfort', self._alternative.qp)
-            if hasattr(nominal, 'set_max_iter'):
-                nominal.set_max_iter(ALT_ITERS)    # private solver: an alternative that does not converge is skipped
+            if hasattr(nominal, 'set_max_iter'):  # private solver: an alternative that does not converge is skipped
+                nominal.set_max_iter(ALT_ITERS)   # direct OSQP backend
+            else:
+                nominal.osqp_max_iter = ALT_ITERS  # CVXPY backend (as HAE-Async's primary)
         set_centripetal(self._alternative, view, X_lon)
         qp = getattr(self._alternative, 'qp_comfort', self._alternative.qp)
         a_min = (self._qp_limits or {}).get('a_min')

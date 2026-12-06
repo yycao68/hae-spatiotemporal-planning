@@ -218,6 +218,7 @@ Opt-in per-cycle OSQP iteration budget of the primary loop (Python HAE-async, cl
 
 | Budget per cycle | Collisions / at fault | Windows with L4 | Mean speed (m/s) |
 | --- | ---: | ---: | ---: |
+| off | 8 / 4 | 35 | 4.326 |
 | 2000 | 8 / 4 | 35 | 4.326 |
 | 1000 | 8 / 4 | 36 | 4.320 |
 | 500 | 9 / 5 | 31 | 4.315 |
@@ -304,7 +305,7 @@ Source: `val14_cutin_relax.json` (`val14-cutin-20261205.BNyXM9`, source `6624322
 | `cutin_relax=0.5` against the control | +0.056 [-0.092, +0.190] / +0.035 [-0.255, +0.307] | 43 / 32 | 57 -> 56 / 53 -> 54 | 75 -> 74 (+1/-2) / 45 -> 44 (+1/-2) | 31 -> 31 / 36 -> 35 | 0.8506 -> 0.8542 / 0.8569 -> 0.8560 |
 | Control (LQR) against archived tuned (AEBReleaseTracker) | -0.178 [-0.451, +0.043] / -0.147 [-0.438, +0.113] | 87 / 65 | 55 -> 57 / 51 -> 53 | 74 -> 75 (+2/-1) / 41 -> 45 (+4/-0) | 30 -> 31 / 36 -> 36 | 0.8497 -> 0.8506 / 0.8542 -> 0.8569 |
 
-CLS of the four runs: control 81.02 / 83.08, `cutin_relax` 81.07 / 83.12, archived tuned 81.19 / 83.23. `cutin_relax` changes about 3-4 % of the scenarios and its interval includes zero in both modes, so it stays off by default; the swap of tracker changes more scenarios and moves the mean by about -0.15 to -0.18 points, also within the interval.
+CLS of the four runs: control 81.02 / 83.08, `cutin_relax` 81.07 / 83.12, archived tuned 81.19 / 83.23 (the control is a separate run from the final-code rerun in the next subsection, which scored 81.02 / 83.07). `cutin_relax` changes about 3-4 % of the scenarios and its interval includes zero in both modes, so it stays off by default; the swap of tracker changes more scenarios and moves the mean by about -0.15 to -0.18 points, also within the interval.
 
 ### Tuned defaults on the final code, devkit LQR tracker
 

@@ -607,7 +607,8 @@ def val14_cutin(out):
     out.append("CLS of the four runs: control " + " / ".join(f"{arms['control_' + m]['cls']:.2f}" for m in ("nr", "r"))
                + ", `cutin_relax` " + " / ".join(f"{arms['cutin_relax_' + m]['cls']:.2f}" for m in ("nr", "r"))
                + ", archived tuned " + " / ".join(f"{arms['archived_best_' + m]['cls']:.2f}" for m in ("nr", "r"))
-               + ". `cutin_relax` changes about 3-4 % of the scenarios and its interval includes zero in both modes, "
+               + " (the control is a separate run from the final-code rerun in the next subsection, which scored "
+               "81.02 / 83.07). `cutin_relax` changes about 3-4 % of the scenarios and its interval includes zero in both modes, "
                "so it stays off by default; the swap of tracker changes more scenarios and moves the mean by about "
                "-0.15 to -0.18 points, also within the interval.\n")
 

@@ -2344,6 +2344,28 @@ class ScoredPlanner(unittest.TestCase):
         self.assertEqual((p.stats['scoring']['waited'], p.stats['scoring']['switched'], p._following), (1, 2, None))
         self.assertEqual(p.stats['scoring']['kept'], 1)
 
+    def test_candidates_solve_every_alternative_without_the_backstop(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        import coupled_planner, scenarios
+        from nuplan_official.scored_planner import ScoredHAEPlanner
+        p = ScoredHAEPlanner()
+        p._alternative, p._qp_limits = SimpleNamespace(qp=object()), {}
+        p._model = SimpleNamespace(N=4)
+        calls = []
+        def solve(qp, build, entry, target, speed, **kw):
+            calls.append((round(target, 2), round(speed, 2), kw.get('backstop')))
+            return None, np.zeros((6, 5)), 'optimal'
+        build = lambda path: SimpleNamespace(name='h')
+        with mock.patch.object(coupled_planner, 'set_centripetal', lambda *a: None), \
+             mock.patch.object(coupled_planner, 'solve_footprint_consistent', solve), \
+             mock.patch.object(scenarios, 'homotopy_builders', lambda *a, **k: [(0., build)]), \
+             mock.patch.object(scenarios, 'reach_max', lambda *a: 0.):
+            args = (SimpleNamespace(desired_speed=10.), np.zeros(3), np.zeros(3), 0., 'h')
+            every = list(p._candidates(*args))
+            self.assertEqual((len(every), len(calls)), (14, 14))
+            self.assertTrue(all(backstop is False for *_, backstop in calls))
+
     def test_fast_state_array_matches_the_trajectory_interpolation(self):
         from nuplan_official.scored_planner import ScoredHAEPlanner
         p = ScoredHAEPlanner()
